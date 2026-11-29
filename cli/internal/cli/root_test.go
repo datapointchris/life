@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/datapointchris/goselfupdate/autoupdate"
+	"github.com/spf13/cobra"
 )
 
 func TestExitCodeFor(t *testing.T) {
@@ -161,4 +162,19 @@ func TestCommandTree_ExitCodes(t *testing.T) {
 			}
 		})
 	}
+}
+
+// No help passes a file's text through $(cat ...), which a command guard can
+// refuse. Each text flag's -file twin is the form help shows instead.
+func TestNoHelpCatsAFile(t *testing.T) {
+	var walk func(*cobra.Command)
+	walk = func(cmd *cobra.Command) {
+		if strings.Contains(cmd.Example, "$(cat ") || strings.Contains(cmd.Long, "$(cat ") {
+			t.Errorf("%s's help passes a file's text through $(cat ...)", cmd.CommandPath())
+		}
+		for _, child := range cmd.Commands() {
+			walk(child)
+		}
+	}
+	walk(NewRootCommand())
 }

@@ -191,8 +191,13 @@ func Execute() int {
 // it and every 404 prints the API's status line again, which is what
 // TestA404FromTheRealTreeCarriesItsRecoveryHints catches.
 func run(root *cobra.Command, config autoupdate.Config) error {
-	return goclikit.Execute(context.Background(), root, config, goclikit.WithNotFound(notFound))
+	return goclikit.Execute(context.Background(), root, config,
+		goclikit.WithNotFound(notFound), goclikit.WithTextFileFlags(textFlags...))
 }
+
+// textFlags carry long text or a JSON payload, so each one has a -file twin
+// wherever a command takes it.
+var textFlags = []string{"description", "notes", "instructions", "review", "summary", "body", "candidate-json"}
 
 // exitCodeFor maps a command error to a process exit code: 0 success, 2 for a
 // usage mistake (bad flag/args), an explicit exitCode's own value, else 1 for a

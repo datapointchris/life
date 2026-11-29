@@ -5,7 +5,7 @@ go 1.26.8
 toolchain go1.26.11
 
 require (
-	github.com/datapointchris/goclikit v0.7.0
+	github.com/datapointchris/goclikit v0.9.0
 	github.com/datapointchris/goselfupdate v0.11.0
 	github.com/datapointchris/gotermstyle v0.6.0
 	github.com/spf13/cobra v1.10.2

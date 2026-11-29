@@ -487,7 +487,7 @@ func newRecipesAISaveCommand() *cobra.Command {
 		Use:     "ai-save --candidate-json <json>",
 		Short:   "Persist an AI recipe candidate",
 		Long:    "Save a candidate object (one element from `ai-suggest`) to the recipe catalog.",
-		Example: "  life recipes ai-save --candidate-json \"$(cat candidate.json)\"",
+		Example: "  life recipes ai-save --candidate-json-file candidate.json",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			candidate, err := validJSONFlag("--candidate-json", candidateJSON)
@@ -561,7 +561,7 @@ func newRecipesAISaveImportCommand() *cobra.Command {
 		Short: "Persist a reviewed URL-import candidate",
 		Long: "Save the candidate returned by `ai-import` (recipe and/or technique). For\n" +
 			"kind=both, the technique_mention is appended to the recipe's notes.",
-		Example: "  life recipes ai-save-import --candidate-json \"$(cat candidate.json)\"",
+		Example: "  life recipes ai-save-import --candidate-json-file candidate.json",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			candidate, err := validJSONFlag("--candidate-json", candidateJSON)
