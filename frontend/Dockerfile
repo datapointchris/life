@@ -24,14 +24,14 @@ RUN npm run build
 # Production stage — Caddy serves static files with SPA routing
 FROM caddy:2-alpine
 
-# The app image's account, so neither image runs as root or as a person. The
-# image's caddy binary carries cap_net_bind_service, so it still binds :80.
-RUN addgroup -S -g 10300 ichrisbirch \
- && adduser -S -D -H -u 10300 -G ichrisbirch -s /sbin/nologin ichrisbirch \
- && chown -R ichrisbirch:ichrisbirch /data /config
+# An account of its own, apart from the API's, so it runs neither as root nor as
+# a person. The image's caddy binary carries cap_net_bind_service, so it still binds :80.
+RUN addgroup -S -g 10028 life-frontend \
+ && adduser -S -D -H -u 10028 -G life-frontend -s /sbin/nologin life-frontend \
+ && chown -R life-frontend:life-frontend /data /config
 
 COPY --from=builder /app/dist /srv
 COPY frontend/Caddyfile /etc/caddy/Caddyfile
 
-USER 10300:10300
+USER 10028:10028
 EXPOSE 80
