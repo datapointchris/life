@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"text/tabwriter"
+	"unicode/utf8"
 
 	"github.com/datapointchris/goclikit"
 	"github.com/spf13/cobra"
@@ -339,13 +341,32 @@ func printEventsTable(out io.Writer, events []api.Event, scope api.EventScope) {
 		}
 		return
 	}
-	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "ID\tDATE\tGOING\tVENUE\tNAME")
-	for _, e := range events {
-		_, _ = fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\n", e.ID, api.EventWhen(e), yesNo(e.Attending), e.Venue, e.Name)
+	header := []string{"ID", "DATE", "GOING"}
+	rows := make([][]string, len(events))
+	nameNeed, venueNeed := len("NAME"), len("VENUE")
+	for i, e := range events {
+		rows[i] = []string{strconv.Itoa(e.ID), api.EventWhen(e), yesNo(e.Attending)}
+		nameNeed = max(nameNeed, utf8.RuneCountInString(strings.Join(strings.Fields(e.Name), " ")))
+		venueNeed = max(venueNeed, utf8.RuneCountInString(strings.Join(strings.Fields(e.Venue), " ")))
+	}
+	// NAME takes the free columns first and VENUE what is left, so a cut
+	// shortens the venue before it touches the name.
+	free := listWidth - leadingWidth(header, rows) - columnGap
+	venueWidth := max(min(venueNeed, eventVenueWidth, free-nameNeed), len("VENUE"))
+	nameWidth := max(free-venueWidth, minFreeTextWidth)
+
+	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
+	_, _ = fmt.Fprintln(tw, strings.Join(header, "\t")+"\tNAME\tVENUE")
+	for i, e := range events {
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\n", strings.Join(rows[i], "\t"),
+			truncateTitle(e.Name, nameWidth), truncateTitle(e.Venue, venueWidth))
 	}
 	_ = tw.Flush()
 }
+
+// eventVenueWidth is the most of an events table row VENUE takes, which fits
+// most venue names whole.
+const eventVenueWidth = 20
 
 func printEventDetail(out io.Writer, e api.Event) {
 	_, _ = fmt.Fprintf(out, "%s\n", e.Name)

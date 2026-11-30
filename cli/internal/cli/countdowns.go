@@ -3,6 +3,8 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -243,10 +245,17 @@ func printCountdownsTable(out io.Writer, countdowns []api.Countdown) {
 		_, _ = fmt.Fprintln(out, "No countdowns.")
 		return
 	}
-	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "ID\tDUE\tIN\tNAME")
-	for _, c := range countdowns {
-		_, _ = fmt.Fprintf(tw, "%d\t%s\t%s\t%s\n", c.ID, c.DueDate, daysUntil(c.DueDate), c.Name)
+	header := []string{"ID", "DUE", "IN"}
+	rows := make([][]string, len(countdowns))
+	for i, c := range countdowns {
+		rows[i] = []string{strconv.Itoa(c.ID), c.DueDate, daysUntil(c.DueDate)}
+	}
+	nameWidth := max(listWidth-leadingWidth(header, rows), minFreeTextWidth)
+
+	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
+	_, _ = fmt.Fprintln(tw, strings.Join(header, "\t")+"\tNAME")
+	for i, c := range countdowns {
+		_, _ = fmt.Fprintf(tw, "%s\t%s\n", strings.Join(rows[i], "\t"), truncateTitle(c.Name, nameWidth))
 	}
 	_ = tw.Flush()
 }
