@@ -1,6 +1,6 @@
 """Structlog configuration.
 
-All logs go to stderr, where Docker's logging driver and Loki collect them.
+All logs go to stderr, where Docker's logging driver keeps them for the host's log collector.
 Configuration is controlled by environment variables:
 - LOG_FORMAT: 'console' (default) or 'json'
 - LOG_LEVEL: 'DEBUG' (default), 'INFO', 'WARNING', 'ERROR', 'CRITICAL'

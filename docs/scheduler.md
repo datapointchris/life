@@ -10,9 +10,8 @@ avoid duplicate job runs.
 Every job execution is persisted as a `SchedulerJobRun` record (job id,
 `job_run_id` correlation token, started/finished timestamps, duration, success,
 error details) via the `job_logger` decorator. The decorator binds the
-`job_run_id` into structlog contextvars for the duration of the run, so every
-log line emitted during the job is queryable in Loki by
-`{job_run_id="..."}` and joins back to the DB row of the same id.
+`job_run_id` into structlog contextvars for the duration of the run. The job's
+log lines all carry that id. A log store uses it to join them to the DB row.
 Exceptions inside a job are logged but swallowed so one failing job cannot
 take down the whole scheduler.
 

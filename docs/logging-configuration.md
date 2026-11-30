@@ -24,7 +24,7 @@ Controls the output format for log messages.
 | `json` | Structured JSON output |
 
 `json` is the default for dev, test, and production and is required by the
-CLI viewer (`ops/log_viewer.py`) and by Loki's pipeline. The dev and test
+CLI viewer (`ops/log_viewer.py`) and by a log store that reads fields by name. The dev and test
 compose files set `LOG_FORMAT=${LOG_FORMAT:-json}` so the viewer always
 receives structured input. Override per-service by exporting
 `LOG_FORMAT=console` for raw colored output without the viewer.
@@ -159,9 +159,9 @@ The `@job_logger` decorator in `life/scheduler/jobs.py` opens a span named for
 the job, holding a per-invocation `job_run_id` (8-hex) as `job.run_id`. It binds
 the same id into structlog contextvars for the lifetime of the job, and
 persists it on the `SchedulerJobRun` row written at the end. Every log line a
-job emits carries the `job_run_id` and the span's `trace_id`, so a single
-execution is queryable in Loki via `{job_run_id="..."}`, and joins back to the
-DB record and the trace by the same ids.
+job emits carries the `job_run_id` and the span's `trace_id`. A log store finds
+a single execution by its `job_run_id`, and joins it to the DB record and the
+trace by the same ids.
 
 ## Viewing Logs
 

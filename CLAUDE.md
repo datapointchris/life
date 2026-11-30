@@ -312,7 +312,7 @@ Unit tests mock the API with `vi.mock`; E2E runs through `app.test.localhost`, n
 ### Logging
 
 Python logs through structlog into the stdlib root logger, which writes to stderr alone.
-Docker's logging driver keeps that output, and Grafana Alloy ships it to Loki.
+Docker's logging driver keeps that output. The host's log collector reads it from there.
 `LOG_FORMAT` (`console`/`json`), `LOG_LEVEL` and `LOG_COLORS` configure the logger.
 A request's `request_id` is its trace ID, echoed as `X-Request-ID`, and every line written inside a span carries `trace_id` and `span_id`.
 The API and the scheduler start under `opentelemetry-instrument` in production and dev, which loads `life/opentelemetry_distro.py` through this package's entry points. A process with no `OTEL_EXPORTER_OTLP_ENDPOINT` instruments nothing and exports nothing. `docs/logging-configuration.md` § "Traces" has the variables.

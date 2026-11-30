@@ -81,5 +81,5 @@ It is a workbench for the design-style switcher rather than an admin function.
 ## Logs
 
 The admin area has no log viewer.
-Service logs are read in Loki, or from a terminal with `./ops/lifeops {dev,testing,prod} logs [service]`.
+Service logs are read in the host's log store, or from a terminal with `./ops/lifeops {dev,testing,prod} logs [service]`.
 [Logging Configuration](logging-configuration.md) covers both.
