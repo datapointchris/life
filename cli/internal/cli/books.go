@@ -15,6 +15,14 @@ import (
 	"github.com/datapointchris/life/cli/internal/api"
 )
 
+// The values --ownership and --progress take, named once so that `books list`,
+// `books create` and `books edit` describe each flag the same way. They match
+// the API's book_ownership and book_progress lookup tables.
+const (
+	bookOwnershipValues = "owned, to_purchase, sold, donated, rejected"
+	bookProgressValues  = "unread, reading, read, abandoned"
+)
+
 // bookFlagVars holds the flag targets shared by `books create` and `books edit`.
 type bookFlagVars struct {
 	title, author, isbn, goodreadsURL             string
@@ -84,8 +92,8 @@ func newBooksListCommand() *cobra.Command {
 			})
 		},
 	}
-	cmd.Flags().StringVar(&filter.Ownership, "ownership", "", "Filter by ownership: owned, to_purchase, sold, donated, rejected")
-	cmd.Flags().StringVar(&filter.Progress, "progress", "", "Filter by reading progress: unread, reading, read, abandoned")
+	cmd.Flags().StringVar(&filter.Ownership, "ownership", "", "Filter by ownership: "+bookOwnershipValues)
+	cmd.Flags().StringVar(&filter.Progress, "progress", "", "Filter by reading progress: "+bookProgressValues)
 	addWindowFlags(cmd, "books finished")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output books as JSON to stdout")
 	addLimitFlag(cmd, &limit)
@@ -342,8 +350,8 @@ func addBookFlags(cmd *cobra.Command, v *bookFlagVars) {
 	f.IntVar(&v.rating, "rating", 0, "Rating")
 	f.StringVar(&v.location, "location", "", "Physical/shelf location")
 	f.StringVar(&v.notes, "notes", "", "Notes")
-	f.StringVar(&v.ownership, "ownership", "", "Ownership (e.g. owned, want, rejected)")
-	f.StringVar(&v.progress, "progress", "", "Progress (e.g. unread, reading, read)")
+	f.StringVar(&v.ownership, "ownership", "", "Ownership: "+bookOwnershipValues)
+	f.StringVar(&v.progress, "progress", "", "Reading progress: "+bookProgressValues)
 	f.StringVar(&v.review, "review", "", "Review text")
 	f.StringVar(&v.rejectReason, "reject-reason", "", "Reason for rejecting the book")
 	f.StringVar(&v.purchaseDate, "purchase-date", "", "Purchase date")

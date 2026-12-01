@@ -185,7 +185,7 @@ func newCookingTechniquesCreateCommand() *cobra.Command {
 		Long:  "Create a technique. --name, --category, --summary, and --body are required.\n--body is markdown.",
 		Example: "  life cooking-techniques create --name \"Bloom Spices\" --category flavor_development \\\n" +
 			"    --summary \"Toast ground spices in fat to unlock fat-soluble aroma.\" \\\n" +
-			"    --body \"## Steps\\n1. Heat fat...\" --tag spices --rating 5",
+			"    --body $'## Steps\\n1. Heat fat...' --tag spices --rating 5",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			f := cmd.Flags()
