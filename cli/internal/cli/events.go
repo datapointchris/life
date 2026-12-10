@@ -349,23 +349,22 @@ func printEventsTable(out io.Writer, events []api.Event, scope api.EventScope) {
 		nameNeed = max(nameNeed, utf8.RuneCountInString(strings.Join(strings.Fields(e.Name), " ")))
 		venueNeed = max(venueNeed, utf8.RuneCountInString(strings.Join(strings.Fields(e.Venue), " ")))
 	}
-	// NAME takes the free columns first and VENUE what is left, so a cut
-	// shortens the venue before it touches the name.
-	free := listWidth - leadingWidth(header, rows) - columnGap
-	venueWidth := max(min(venueNeed, eventVenueWidth, free-nameNeed), len("VENUE"))
+	// NAME takes the free columns first and VENUE what is left, down to the
+	// width that keeps a venue readable, so the venue wraps before the name does.
+	free := listWidth() - leadingWidth(header, rows) - columnGap
+	venueWidth := max(min(venueNeed, eventVenueWidth, free-nameNeed), min(venueNeed, minFreeTextWidth))
 	nameWidth := max(free-venueWidth, minFreeTextWidth)
 
 	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
 	_, _ = fmt.Fprintln(tw, strings.Join(header, "\t")+"\tNAME\tVENUE")
 	for i, e := range events {
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\n", strings.Join(rows[i], "\t"),
-			truncateTitle(e.Name, nameWidth), truncateTitle(e.Venue, venueWidth))
+		writeRow(tw, append(oneLine(rows[i]...), wrapCell(e.Name, nameWidth), wrapCell(e.Venue, venueWidth))...)
 	}
 	_ = tw.Flush()
 }
 
-// eventVenueWidth is the most of an events table row VENUE takes, which fits
-// most venue names whole.
+// eventVenueWidth is the most of an events table row VENUE takes before it
+// wraps, which fits most venue names whole.
 const eventVenueWidth = 20
 
 func printEventDetail(out io.Writer, e api.Event) {

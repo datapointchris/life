@@ -424,19 +424,18 @@ func printBooksTable(out io.Writer, books []api.Book) {
 		authorWidth = max(authorWidth, utf8.RuneCountInString(strings.Join(strings.Fields(b.Author), " ")))
 	}
 	authorWidth = min(authorWidth, bookAuthorWidth)
-	titleWidth := max(listWidth-leadingWidth(header, rows)-columnGap-authorWidth, minFreeTextWidth)
+	titleWidth := max(listWidth()-leadingWidth(header, rows)-columnGap-authorWidth, minFreeTextWidth)
 
 	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
 	_, _ = fmt.Fprintln(tw, strings.Join(header, "\t")+"\tTITLE\tAUTHOR")
 	for i, b := range books {
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\n", strings.Join(rows[i], "\t"),
-			truncateTitle(b.Title, titleWidth), truncateTitle(b.Author, authorWidth))
+		writeRow(tw, append(oneLine(rows[i]...), wrapCell(b.Title, titleWidth), wrapCell(b.Author, authorWidth))...)
 	}
 	_ = tw.Flush()
 }
 
-// bookAuthorWidth is the most of a books table row AUTHOR takes, which fits
-// most names whole and leaves TITLE the larger share.
+// bookAuthorWidth is the most of a book row AUTHOR takes before it wraps, which
+// fits most names whole and leaves TITLE the larger share.
 const bookAuthorWidth = 20
 
 func printBookDetail(out io.Writer, b api.Book) {

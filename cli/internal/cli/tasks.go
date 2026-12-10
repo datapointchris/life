@@ -659,12 +659,12 @@ func printTaskList(out io.Writer, tasks []api.Task) {
 	for i, t := range tasks {
 		rows[i] = []string{strconv.Itoa(i + 1), strconv.Itoa(t.ID), pinMark(t), taskStatus(t), t.Category}
 	}
-	nameWidth := max(listWidth-leadingWidth(header, rows), minFreeTextWidth)
+	nameWidth := max(listWidth()-leadingWidth(header, rows), minFreeTextWidth)
 
 	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
 	_, _ = fmt.Fprintln(tw, strings.Join(header, "\t")+"\tNAME")
 	for i, t := range tasks {
-		_, _ = fmt.Fprintf(tw, "%s\t%s\n", strings.Join(rows[i], "\t"), truncateTitle(t.Name, nameWidth))
+		writeRow(tw, append(oneLine(rows[i]...), wrapCell(t.Name, nameWidth))...)
 	}
 	_ = tw.Flush()
 }

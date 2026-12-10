@@ -250,12 +250,12 @@ func printCountdownsTable(out io.Writer, countdowns []api.Countdown) {
 	for i, c := range countdowns {
 		rows[i] = []string{strconv.Itoa(c.ID), c.DueDate, daysUntil(c.DueDate)}
 	}
-	nameWidth := max(listWidth-leadingWidth(header, rows), minFreeTextWidth)
+	nameWidth := max(listWidth()-leadingWidth(header, rows), minFreeTextWidth)
 
 	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
 	_, _ = fmt.Fprintln(tw, strings.Join(header, "\t")+"\tNAME")
 	for i, c := range countdowns {
-		_, _ = fmt.Fprintf(tw, "%s\t%s\n", strings.Join(rows[i], "\t"), truncateTitle(c.Name, nameWidth))
+		writeRow(tw, append(oneLine(rows[i]...), wrapCell(c.Name, nameWidth))...)
 	}
 	_ = tw.Flush()
 }

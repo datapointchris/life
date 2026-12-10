@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -454,12 +455,18 @@ func printTaskSection(out io.Writer, section taskSection) {
 		_, _ = fmt.Fprintln(out, "  (none)")
 		return
 	}
-	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	for i, task := range section.Items {
-		if i >= printListCap {
-			break
-		}
-		_, _ = fmt.Fprintf(tw, "  %d\t%s\t%s\n", i+1, truncateTitle(task.Name, overviewTitleWidth), task.Category)
+	tasks := section.Items[:min(len(section.Items), printListCap)]
+	numbers := make([]string, len(tasks))
+	categories := make([]string, len(tasks))
+	for i, task := range tasks {
+		numbers[i] = fmt.Sprintf("  %d", i+1)
+		categories[i] = task.Category
+	}
+	nameWidth := max(listWidth()-cellWidth(numbers...)-cellWidth(categories...)-2*columnGap, minFreeTextWidth)
+
+	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
+	for i, task := range tasks {
+		writeRow(tw, []string{numbers[i]}, wrapCell(task.Name, nameWidth), []string{task.Category})
 	}
 	_ = tw.Flush()
 }
@@ -483,15 +490,23 @@ func printBookSection(out io.Writer, section bookSection) {
 		_, _ = fmt.Fprintln(out, "  (none)")
 		return
 	}
-	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	for _, book := range section.Reading {
-		_, _ = fmt.Fprintf(tw, "  reading:\t%s\t%s\n", truncateTitle(book.Title, overviewTitleWidth), book.Author)
-	}
-	for i, book := range section.NextUp {
-		if i >= printListCap {
-			break
+	books := slices.Concat(section.Reading, section.NextUp[:min(len(section.NextUp), printListCap)])
+	labels := make([]string, len(books))
+	authorWidth := 0
+	for i, book := range books {
+		labels[i] = "  next:"
+		if i < len(section.Reading) {
+			labels[i] = "  reading:"
 		}
-		_, _ = fmt.Fprintf(tw, "  next:\t%s\t%s\n", truncateTitle(book.Title, overviewTitleWidth), book.Author)
+		authorWidth = max(authorWidth, cellWidth(strings.Join(strings.Fields(book.Author), " ")))
+	}
+	// TITLE and AUTHOR share the free columns as a books list row does.
+	authorWidth = min(authorWidth, bookAuthorWidth)
+	titleWidth := max(listWidth()-cellWidth(labels...)-2*columnGap-authorWidth, minFreeTextWidth)
+
+	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
+	for i, book := range books {
+		writeRow(tw, []string{labels[i]}, wrapCell(book.Title, titleWidth), wrapCell(book.Author, authorWidth))
 	}
 	_ = tw.Flush()
 }
@@ -513,15 +528,18 @@ func printArticleSection(out io.Writer, section articleSection) {
 		_, _ = fmt.Fprintln(out, "  (none)")
 		return
 	}
-	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+	var labels, titles []string
 	if section.Current != nil {
-		_, _ = fmt.Fprintf(tw, "  reading:\t%s\n", truncateTitle(section.Current.Title, overviewTitleWidth))
+		labels, titles = append(labels, "  reading:"), append(titles, section.Current.Title)
 	}
-	for i, article := range section.Unread {
-		if i >= printListCap {
-			break
-		}
-		_, _ = fmt.Fprintf(tw, "  next:\t%s\n", truncateTitle(article.Title, overviewTitleWidth))
+	for _, article := range section.Unread[:min(len(section.Unread), printListCap)] {
+		labels, titles = append(labels, "  next:"), append(titles, article.Title)
+	}
+	titleWidth := max(listWidth()-cellWidth(labels...)-columnGap, minFreeTextWidth)
+
+	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
+	for i, title := range titles {
+		writeRow(tw, []string{labels[i]}, wrapCell(title, titleWidth))
 	}
 	_ = tw.Flush()
 }
@@ -546,12 +564,18 @@ func printUpcomingSection(out io.Writer, countdowns countdownSection, events eve
 	}
 	sort.SliceStable(entries, func(a, b int) bool { return entries[a].date < entries[b].date })
 
-	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+	entries = entries[:min(len(entries), printListCap)]
+	dates := make([]string, len(entries))
+	kinds := make([]string, len(entries))
 	for i, entry := range entries {
-		if i >= printListCap {
-			break
-		}
-		_, _ = fmt.Fprintf(tw, "  %s\t%s\t%s\n", entry.date, truncateTitle(entry.name, overviewTitleWidth), entry.kind)
+		dates[i] = "  " + entry.date
+		kinds[i] = entry.kind
+	}
+	nameWidth := max(listWidth()-cellWidth(dates...)-cellWidth(kinds...)-2*columnGap, minFreeTextWidth)
+
+	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
+	for i, entry := range entries {
+		writeRow(tw, []string{dates[i]}, wrapCell(entry.name, nameWidth), []string{entry.kind})
 	}
 	_ = tw.Flush()
 }
@@ -561,7 +585,3 @@ type upcomingEntry struct {
 	name string
 	kind string
 }
-
-// overviewTitleWidth is where the overview cuts a title, so one long scraped
-// title cannot widen every row of its section.
-const overviewTitleWidth = 60

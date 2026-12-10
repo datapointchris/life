@@ -3,6 +3,8 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -243,10 +245,17 @@ func printPatternsTable(out io.Writer, patterns []api.Pattern) {
 		_, _ = fmt.Fprintln(out, "No patterns.")
 		return
 	}
-	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "ID\tWHEN\tMESSAGE")
-	for _, p := range patterns {
-		_, _ = fmt.Fprintf(tw, "%d\t%s\t%s\n", p.ID, shortTimestamp(p.RecordedAt), truncate(p.Message, 80))
+	header := []string{"ID", "WHEN"}
+	rows := make([][]string, len(patterns))
+	for i, p := range patterns {
+		rows[i] = []string{strconv.Itoa(p.ID), shortTimestamp(p.RecordedAt)}
+	}
+	messageWidth := max(listWidth()-leadingWidth(header, rows), minFreeTextWidth)
+
+	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
+	_, _ = fmt.Fprintln(tw, strings.Join(header, "\t")+"\tMESSAGE")
+	for i, p := range patterns {
+		writeRow(tw, append(oneLine(rows[i]...), wrapCell(p.Message, messageWidth))...)
 	}
 	_ = tw.Flush()
 }
