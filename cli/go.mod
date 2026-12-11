@@ -2,7 +2,7 @@ module github.com/datapointchris/life/cli
 
 go 1.26.8
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/datapointchris/goclikit v0.9.0
