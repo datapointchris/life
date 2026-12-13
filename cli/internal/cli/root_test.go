@@ -140,7 +140,7 @@ func TestCommandTree_ExitCodes(t *testing.T) {
 		{"events create without --venue is usage error", []string{"events", "create", "--name", "x", "--date", "2026-09-01"}, 2},
 		{"events edit with no fields is usage error", []string{"events", "edit", "1"}, 2},
 		{"bare habits shows help (success)", []string{"habits"}, 0},
-		{"habits create without --name is usage error", []string{"habits", "create", "--category", "1"}, 2},
+		{"habits create without --name is usage error", []string{"habits", "create", "--category", "Health"}, 2},
 		{"habits create without --category is usage error", []string{"habits", "create", "--name", "x"}, 2},
 		{"habits edit with no fields is usage error", []string{"habits", "edit", "1"}, 2},
 		{"bare books shows help (success)", []string{"books"}, 0},

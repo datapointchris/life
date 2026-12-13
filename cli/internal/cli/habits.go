@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/datapointchris/life/cli/internal/api"
+	"github.com/datapointchris/life/cli/internal/prompt"
 )
 
 // habitHints and habitAndCategoryHints are the commands that find a valid id
@@ -46,7 +48,7 @@ func newHabitsCommand() *cobra.Command {
 		newHabitsCompletedCommand(),
 	)...)
 	cmd.AddCommand(inGroup(groupChanging,
-		// create and edit take a category id as well as a habit id, so a 404
+		// create and edit take a category as well as a habit, so a refusal
 		// under either can be about a category the group's hints never mention.
 		goclikit.WithRecoveryHints(newHabitsCreateCommand(), habitAndCategoryHints...),
 		goclikit.WithRecoveryHints(newHabitsEditCommand(), habitAndCategoryHints...),
@@ -236,29 +238,33 @@ func newHabitsShowCommand() *cobra.Command {
 func newHabitsCreateCommand() *cobra.Command {
 	var (
 		name      string
-		category  int
+		category  string
 		isCurrent bool
 		asJSON    bool
 	)
 	cmd := &cobra.Command{
-		Use:     "create --name <name> --category <category-id> [flags]",
+		Use:     "create --name <name> --category <category> [flags]",
 		Short:   "Create a new habit",
-		Example: "  life habits create --name \"Stretch\" --category 2",
+		Example: "  life habits create --name \"Stretch\" --category Health",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if name == "" {
 				return goclikit.UsageError(fmt.Errorf("--name is required"))
 			}
 			if !cmd.Flags().Changed("category") {
-				return goclikit.UsageError(fmt.Errorf("--category (category id) is required"))
-			}
-			in := api.HabitCreateInput{Name: name, CategoryID: category}
-			if cmd.Flags().Changed("is-current") {
-				in.IsCurrent = &isCurrent
+				return goclikit.UsageError(fmt.Errorf("--category (category name) is required"))
 			}
 			client, err := newAPIClient(cmd.Context())
 			if err != nil {
 				return handleAPIError(err)
+			}
+			categoryID, err := habitCategoryID(cmd.Context(), client, category)
+			if err != nil {
+				return err
+			}
+			in := api.HabitCreateInput{Name: name, CategoryID: categoryID}
+			if cmd.Flags().Changed("is-current") {
+				in.IsCurrent = &isCurrent
 			}
 			habit, err := client.CreateHabit(cmd.Context(), in)
 			if err != nil {
@@ -272,7 +278,7 @@ func newHabitsCreateCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&name, "name", "", "Habit name (required)")
-	cmd.Flags().IntVar(&category, "category", 0, "Category id (required) — life habits categories prints them")
+	cmd.Flags().StringVar(&category, "category", "", "Category name (required) — life habits categories prints them")
 	cmd.Flags().BoolVar(&isCurrent, "is-current", true, "Whether the habit is currently tracked")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the created habit as JSON to stdout")
 	return cmd
@@ -281,7 +287,7 @@ func newHabitsCreateCommand() *cobra.Command {
 func newHabitsEditCommand() *cobra.Command {
 	var (
 		name      string
-		category  int
+		category  string
 		isCurrent bool
 		asJSON    bool
 	)
@@ -289,7 +295,7 @@ func newHabitsEditCommand() *cobra.Command {
 		Use:     "edit <habit-id> [flags]",
 		Short:   "Change fields on an existing habit",
 		Long:    "Update only the fields whose flags you pass.",
-		Example: "  life habits edit 5 --is-current=false",
+		Example: "  life habits edit 5 --is-current=false\n  life habits edit 5 --category Health",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseIntArg("habit id", args[0])
@@ -297,22 +303,26 @@ func newHabitsEditCommand() *cobra.Command {
 				return err
 			}
 			f := cmd.Flags()
-			in := api.HabitUpdateInput{}
-			if f.Changed("name") {
-				in.Name = &name
-			}
-			if f.Changed("category") {
-				in.CategoryID = &category
-			}
-			if f.Changed("is-current") {
-				in.IsCurrent = &isCurrent
-			}
-			if in == (api.HabitUpdateInput{}) {
+			if !f.Changed("name") && !f.Changed("category") && !f.Changed("is-current") {
 				return goclikit.UsageError(fmt.Errorf("nothing to change — pass at least one of --name/--category/--is-current"))
 			}
 			client, err := newAPIClient(cmd.Context())
 			if err != nil {
 				return handleAPIError(err)
+			}
+			in := api.HabitUpdateInput{}
+			if f.Changed("name") {
+				in.Name = &name
+			}
+			if f.Changed("category") {
+				categoryID, err := habitCategoryID(cmd.Context(), client, category)
+				if err != nil {
+					return err
+				}
+				in.CategoryID = &categoryID
+			}
+			if f.Changed("is-current") {
+				in.IsCurrent = &isCurrent
 			}
 			habit, err := client.UpdateHabit(cmd.Context(), id, in)
 			if err != nil {
@@ -326,10 +336,31 @@ func newHabitsEditCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&name, "name", "", "New habit name")
-	cmd.Flags().IntVar(&category, "category", 0, "New category id — life habits categories prints them")
+	cmd.Flags().StringVar(&category, "category", "", "New category name — life habits categories prints them")
 	cmd.Flags().BoolVar(&isCurrent, "is-current", true, "Set current-tracking status")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the updated habit as JSON to stdout")
 	return cmd
+}
+
+// habitCategoryID resolves --category to the id the habits API takes. The flag
+// holds a category name, matched case-insensitively, as every --category in this
+// binary does. The names are the ones `life habits categories` prints, and an
+// unknown one is refused with the names that would have worked.
+func habitCategoryID(ctx context.Context, client *api.Client, name string) (int, error) {
+	categories, err := client.ListHabitCategories(ctx, nil, nil)
+	if err != nil {
+		return 0, handleAPIError(err)
+	}
+	names := make([]string, len(categories))
+	for i, c := range categories {
+		names[i] = c.Name
+	}
+	canonical, err := prompt.OneOf(names)(name)
+	if err != nil {
+		return 0, goclikit.UsageError(fmt.Errorf("--category: %w", err))
+	}
+	i := slices.IndexFunc(categories, func(c api.HabitCategory) bool { return c.Name == canonical })
+	return categories[i].ID, nil
 }
 
 func newHabitsDeleteCommand() *cobra.Command {

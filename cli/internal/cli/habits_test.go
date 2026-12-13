@@ -1,7 +1,11 @@
 package cli
 
 import (
+	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -199,5 +203,49 @@ func TestPrintHabitsDay_DropsTheHintWhenEverythingIsDone(t *testing.T) {
 
 	if strings.Contains(out.String(), "life habits complete") {
 		t.Errorf("output offers a completion with nothing due:\n%s", out.String())
+	}
+}
+
+// --category takes the name `life habits categories` prints, and the API takes
+// that category's id, so the name is resolved before anything is written.
+func TestHabitsCreate_ResolvesTheCategoryNameToItsID(t *testing.T) {
+	cases := []struct {
+		name     string
+		category string
+		wantID   float64
+		wantExit int
+	}{
+		{"a name in any case sends its id", "health", 2, 0},
+		{"an unknown name writes nothing", "Gardening", 0, 2},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var created map[string]any
+			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.Method == http.MethodGet {
+					_, _ = w.Write([]byte(`[{"id":1,"name":"Home","is_current":true},{"id":2,"name":"Health","is_current":true}]`))
+					return
+				}
+				body, _ := io.ReadAll(r.Body)
+				_ = json.Unmarshal(body, &created)
+				_, _ = w.Write([]byte(`{"id":9,"name":"Stretch","category_id":2,"category":{"id":2,"name":"Health","is_current":true},"is_current":true}`))
+			}))
+			t.Cleanup(api.Close)
+			asService(t, serviceIDP(t).URL, api.URL, serviceSecret)
+
+			if got := runTree(t, "habits", "create", "--name", "Stretch", "--category", c.category); got != c.wantExit {
+				t.Fatalf("exit = %d, want %d", got, c.wantExit)
+			}
+			if c.wantExit != 0 {
+				if created != nil {
+					t.Errorf("created %v, want no write", created)
+				}
+				return
+			}
+			if created["category_id"] != c.wantID {
+				t.Errorf("category_id = %v, want %v", created["category_id"], c.wantID)
+			}
+		})
 	}
 }
