@@ -18,6 +18,7 @@ from life.api.exceptions import Refusal
 from life.api.oidc_auth import OIDCIdentity
 from life.api.oidc_auth import ScopedClient
 from life.api.oidc_auth import get_oidc_identity
+from tests.factories import BookFactory
 from tests.util import show_status_and_response
 
 OVERVIEW = 'life.overview.read'
@@ -31,11 +32,14 @@ FORGED_HEADERS = {'Remote-User': 'testloginadmin', 'Remote-Email': 'testloginadm
 SCOPES_DOCUMENT = Path(__file__).parent / 'testdata' / 'client-scopes.json'
 
 # One request per route any scope lists, keyed by its template. The windowed lists carry the
-# `--since` and `--until` a day's or a week's history is read with.
+# `--since` and `--until` a day's or a week's history is read with. `{book_id}` is a book the test
+# creates.
 SCOPED_URLS = {
     f'{API_PREFIX}/articles': f'/articles?{SINCE}',
     f'{API_PREFIX}/articles/current': '/articles/current',
     f'{API_PREFIX}/books': f'/books?{SINCE}',
+    f'{API_PREFIX}/books/search': '/books/search?q=Test',
+    f'{API_PREFIX}/books/{{id}}': '/books/{book_id}',
     f'{API_PREFIX}/countdowns': '/countdowns',
     f'{API_PREFIX}/events': '/events?when=upcoming',
     f'{API_PREFIX}/habits/completed': f'/habits/completed?{SINCE}',
@@ -79,6 +83,8 @@ def as_caller(txn_api):
 @pytest.mark.parametrize(('scope', 'method', 'template'), SCOPED_ROUTES)
 def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, method, template):
     url, body = SCOPED_WRITES[(method, template)] if (method, template) in SCOPED_WRITES else (SCOPED_URLS[template], None)
+    if '{book_id}' in url:
+        url = url.format(book_id=BookFactory.create().id)
     response = as_caller.caller(scoped(scope)).request(method, url, json=body)
     assert response.is_success, show_status_and_response(response)
 
@@ -96,6 +102,7 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, m
         (ARTICLES, 'GET', '/articles/current'),
         (ARTICLES, 'POST', '/articles'),
         (BOOKS, 'GET', '/articles'),
+        (BOOKS, 'PATCH', '/books/1'),
     ],
     ids=[
         'overview-write-on-a-scoped-router',
@@ -108,6 +115,7 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, m
         'articles-a-read-only-overview-lists',
         'articles-read-cannot-write',
         'books-another-scopes-route',
+        'books-read-cannot-write',
     ],
 )
 def test_a_scoped_client_is_refused_off_its_scopes(as_caller, scope, method, url):

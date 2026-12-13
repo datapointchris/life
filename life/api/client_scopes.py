@@ -15,8 +15,15 @@ from life.api import API_PREFIX
 TASKS_READ = frozenset({('GET', f'{API_PREFIX}/tasks')})
 # The read `life articles list` makes, `--since` and `--until` included.
 ARTICLES_READ = frozenset({('GET', f'{API_PREFIX}/articles')})
-# The read `life books list` makes, `--since` and `--until` included.
-BOOKS_READ = frozenset({('GET', f'{API_PREFIX}/books')})
+# The reads `life books list`, `life books search` and `life books show` make, `--since` and
+# `--until` included.
+BOOKS_READ = frozenset(
+    {
+        ('GET', f'{API_PREFIX}/books'),
+        ('GET', f'{API_PREFIX}/books/search'),
+        ('GET', f'{API_PREFIX}/books/{{id}}'),
+    }
+)
 
 SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # Every read `life overview` fans out to, for a service computing the same lanes: the tasks,

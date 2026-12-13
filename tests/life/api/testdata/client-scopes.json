@@ -6,7 +6,9 @@
     "POST /api/v1/articles"
   ],
   "life.books.read": [
-    "GET /api/v1/books"
+    "GET /api/v1/books",
+    "GET /api/v1/books/search",
+    "GET /api/v1/books/{id}"
   ],
   "life.habits.read": [
     "GET /api/v1/habits/completed"
@@ -15,6 +17,8 @@
     "GET /api/v1/articles",
     "GET /api/v1/articles/current",
     "GET /api/v1/books",
+    "GET /api/v1/books/search",
+    "GET /api/v1/books/{id}",
     "GET /api/v1/countdowns",
     "GET /api/v1/events",
     "GET /api/v1/habits/day",
