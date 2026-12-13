@@ -498,10 +498,11 @@ cleanup_docker() {
   # pulled by digest alone is not dangling on Docker's containerd image store,
   # so a plain prune would keep every release the host ever ran. The host runs
   # only this app, and the live color and the infrastructure hold theirs.
-  # Build cache prune dropped — images are built on GHA, no cache on host.
+  # Images are built in GitHub Actions, so the host holds no build cache.
+  # The host is an unprivileged container, which may not trim its own
+  # filesystem. The hypervisor trims it instead.
   log_info "docker_cleanup_started" | tee -a "$LOG_FILE"
   docker image prune --all --force 2>&1 | tail -1 | tee -a "$LOG_FILE" || true
-  sudo fstrim -v / 2>&1 | tee -a "$LOG_FILE" || true
   log_info "docker_cleanup_completed" | tee -a "$LOG_FILE"
 }
 
