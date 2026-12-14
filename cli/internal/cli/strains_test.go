@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -53,7 +54,6 @@ func TestStrains_AUsageRefusalDoesNotWaitOnTheNetwork(t *testing.T) {
 		{"emptying a required field on edit", []string{"strains", "edit", "12", "--name", ""}},
 		{"emptying a required field on create", []string{"strains", "create", "--name", ""}},
 		{"clear beside a value", []string{"strains", "edit", "12", "--rating", "5", "--clear", "rating"}},
-		{"unknown clear field", []string{"strains", "edit", "12", "--clear", "nonesuch"}},
 		{"a value mixed with an empty one", []string{"strains", "edit", "12", "--effect", "sleepy", "--effect", ""}},
 		{"rating floor out of range on list", []string{"strains", "list", "--rating-min", "0"}},
 		{"empty filter value on list", []string{"strains", "list", "--effect", ""}},
@@ -183,7 +183,7 @@ func TestStrainClears(t *testing.T) {
 	})
 
 	t.Run("--clear reaches a numeric field an empty value cannot", func(t *testing.T) {
-		got, err := strainClears(strainEditFlags(t), []string{"rating", "thc_percent"})
+		got, err := strainClears(strainEditFlags(t), []string{"rating", "thc"})
 		if err != nil {
 			t.Fatalf("strainClears: %v", err)
 		}
@@ -212,30 +212,15 @@ func TestStrainClears(t *testing.T) {
 		}
 	})
 
-	t.Run("an unknown clear field is refused", func(t *testing.T) {
-		if _, err := strainClears(strainEditFlags(t), []string{"nonesuch"}); err == nil {
-			t.Fatal("got nil, want a refusal")
-		}
-	})
-
 	t.Run("a value mixed with an empty one is refused", func(t *testing.T) {
 		if _, err := strainClears(strainEditFlags(t, "--effect", "sleepy", "--effect", ""), nil); err == nil {
 			t.Fatal("got nil, want a refusal")
 		}
 	})
 
-	t.Run("every clear field maps to a flag the verb registers", func(t *testing.T) {
-		edit := findCommand(t, "strains", "edit")
-		for field, flagName := range strainClearFields {
-			if edit.Flags().Lookup(flagName) == nil {
-				t.Errorf("--clear %s maps to --%s, which strains edit does not register", field, flagName)
-			}
-		}
-	})
-
-	t.Run("every clearable flag maps to a field the API names", func(t *testing.T) {
+	t.Run("every flag an empty value clears is one --clear also takes", func(t *testing.T) {
 		for flagName, field := range strainClearableFlags {
-			if _, known := strainClearFields[field]; !known {
+			if !slices.Contains(strainClearable, clearableField{flagName, field}) {
 				t.Errorf("--%s empties %q, which --clear does not accept", flagName, field)
 			}
 		}

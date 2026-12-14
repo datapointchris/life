@@ -300,8 +300,9 @@ func newRecipesEditCommand() *cobra.Command {
 		Short: "Change fields on an existing recipe",
 		Long: "Update only the fields whose flags you pass. --ingredients-json replaces the\n" +
 			"whole ingredient list. --clear <field> sets a field to null (repeatable) —\n" +
-			"use it for numeric fields an empty string cannot clear.",
-		Example: "  life recipes edit 2 --rating 5\n  life recipes edit 2 --clear cuisine --clear rating",
+			"use it for numeric fields an empty string cannot clear. It takes the\n" +
+			"field's flag, as --clear cook-time.",
+		Example: "  life recipes edit 2 --rating 5\n  life recipes edit 2 --clear cuisine --clear cook-time",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseIntArg("recipe id", args[0])
@@ -309,6 +310,10 @@ func newRecipesEditCommand() *cobra.Command {
 				return err
 			}
 			f := cmd.Flags()
+			clearing, err := resolveClears(f, "recipes edit", recipeClearable, clear)
+			if err != nil {
+				return goclikit.UsageError(err)
+			}
 			in := api.RecipeUpdateInput{}
 			in.Name = strFlag(f, "name", &name)
 			in.Instructions = strFlag(f, "instructions", &instructions)
@@ -335,7 +340,7 @@ func newRecipesEditCommand() *cobra.Command {
 				in.Ingredients = &ingredients
 			}
 
-			if isEmptyRecipeUpdate(in) && len(clear) == 0 {
+			if isEmptyRecipeUpdate(in) && len(clearing) == 0 {
 				return goclikit.UsageError(fmt.Errorf("nothing to change — pass at least one field flag or --clear"))
 			}
 
@@ -343,7 +348,7 @@ func newRecipesEditCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			recipe, err := client.UpdateRecipe(cmd.Context(), id, in, clear)
+			recipe, err := client.UpdateRecipe(cmd.Context(), id, in, clearing)
 			if err != nil {
 				return handleAPIError(err)
 			}
@@ -358,7 +363,7 @@ func newRecipesEditCommand() *cobra.Command {
 	cmd.Flags().StringVar(&instructions, "instructions", "", "Instructions (markdown)")
 	cmd.Flags().StringVar(&ingredientsJSON, "ingredients-json", "", "JSON array of ingredient objects (replaces the list)")
 	cmd.Flags().IntVar(&servings, "servings", 0, "Number of servings")
-	cmd.Flags().StringArrayVar(&clear, "clear", nil, "Empty a field, e.g. --clear rating (repeatable; underscored field name)")
+	cmd.Flags().StringArrayVar(&clear, "clear", nil, clearFlagUsage)
 	addRecipeScalarFlags(cmd, &description, &sourceURL, &sourceName, &prepTime, &cookTime, &totalTime, &difficulty, &cuisine, &mealType, &tags, &notes, &rating)
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the updated recipe as JSON to stdout")
 	return cmd
@@ -644,6 +649,23 @@ func printRecipeVocabulary(out io.Writer, v api.RecipeVocabulary) {
 
 // addRecipeScalarFlags registers the create/edit scalar flags shared by both so
 // they stay in lockstep.
+// recipeClearable is every field `recipes edit --clear` can empty. Name,
+// instructions and servings are absent, because every recipe carries them.
+var recipeClearable = []clearableField{
+	{"description", "description"},
+	{"source-url", "source_url"},
+	{"source-name", "source_name"},
+	{"prep-time", "prep_time_minutes"},
+	{"cook-time", "cook_time_minutes"},
+	{"total-time", "total_time_minutes"},
+	{"difficulty", "difficulty"},
+	{"cuisine", "cuisine"},
+	{"meal-type", "meal_type"},
+	{"tag", "tags"},
+	{"notes", "notes"},
+	{"rating", "rating"},
+}
+
 func addRecipeScalarFlags(cmd *cobra.Command, description, sourceURL, sourceName *string, prepTime, cookTime, totalTime *int, difficulty, cuisine, mealType *string, tags *[]string, notes *string, rating *int) {
 	cmd.Flags().StringVar(description, "description", "", "Short description")
 	cmd.Flags().StringVar(sourceURL, "source-url", "", "Source URL")

@@ -242,7 +242,7 @@ func newCookingTechniquesEditCommand() *cobra.Command {
 		Short: "Change fields on an existing technique",
 		Long: "Update only the fields whose flags you pass. --clear <field> empties a field\n" +
 			"(repeatable) — use it for the rating, which an empty string cannot clear.\n" +
-			"It takes the underscored field name, not the flag spelling.",
+			"It takes the field's flag, as --clear why-it-works.",
 		Example: "  life cooking-techniques edit 3 --rating 4 --tag legumes\n  life cooking-techniques edit 3 --clear rating",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -251,6 +251,10 @@ func newCookingTechniquesEditCommand() *cobra.Command {
 				return err
 			}
 			f := cmd.Flags()
+			clearing, err := resolveClears(f, "cooking-techniques edit", cookingTechniqueClearable, clear)
+			if err != nil {
+				return goclikit.UsageError(err)
+			}
 			in := api.CookingTechniqueUpdateInput{}
 			in.Name = strFlag(f, "name", &name)
 			in.Category = strFlag(f, "category", &category)
@@ -265,7 +269,7 @@ func newCookingTechniquesEditCommand() *cobra.Command {
 			}
 			in.Rating = intFlag(f, "rating", &rating)
 
-			if isEmptyTechniqueUpdate(in) && len(clear) == 0 {
+			if isEmptyTechniqueUpdate(in) && len(clearing) == 0 {
 				return goclikit.UsageError(fmt.Errorf("nothing to change — pass at least one field flag or --clear"))
 			}
 
@@ -273,7 +277,7 @@ func newCookingTechniquesEditCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			technique, err := client.UpdateCookingTechnique(cmd.Context(), id, in, clear)
+			technique, err := client.UpdateCookingTechnique(cmd.Context(), id, in, clearing)
 			if err != nil {
 				return handleAPIError(err)
 			}
@@ -285,7 +289,7 @@ func newCookingTechniquesEditCommand() *cobra.Command {
 		},
 	}
 	addTechniqueContentFlags(cmd, &name, &category, &summary, &body, &whyItWorks, &commonPitfalls, &sourceURL, &sourceName, &tags, &rating)
-	cmd.Flags().StringArrayVar(&clear, "clear", nil, "Empty a field, e.g. --clear rating (repeatable; underscored field name)")
+	cmd.Flags().StringArrayVar(&clear, "clear", nil, clearFlagUsage)
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the updated technique as JSON to stdout")
 	return cmd
 }
@@ -334,6 +338,18 @@ func newCookingTechniquesDeleteCommand() *cobra.Command {
 
 // addTechniqueContentFlags registers the shared create/edit content flags so the
 // two commands stay in lockstep.
+// cookingTechniqueClearable is every field `cooking-techniques edit --clear`
+// can empty. Name, category, summary and body are absent, because every
+// cooking technique carries them.
+var cookingTechniqueClearable = []clearableField{
+	{"why-it-works", "why_it_works"},
+	{"common-pitfalls", "common_pitfalls"},
+	{"source-url", "source_url"},
+	{"source-name", "source_name"},
+	{"tag", "tags"},
+	{"rating", "rating"},
+}
+
 func addTechniqueContentFlags(cmd *cobra.Command, name, category, summary, body, whyItWorks, commonPitfalls, sourceURL, sourceName *string, tags *[]string, rating *int) {
 	cmd.Flags().StringVar(name, "name", "", "Technique name")
 	cmd.Flags().StringVar(category, "category", "", "Category — life cooking-techniques categories prints them")

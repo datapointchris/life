@@ -416,7 +416,7 @@ func newStrainsEditCommand() *cobra.Command {
 		Example: "  life strains edit 12 --status tried --rating 8\n" +
 			"  life strains edit 12 --effect relaxed --effect sleepy\n" +
 			"  life strains edit 12 --breeder \"\" --effect \"\"\n" +
-			"  life strains edit 12 --clear rating --clear thc_percent",
+			"  life strains edit 12 --clear rating --clear thc",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseIntArg("strain id", args[0])
@@ -540,7 +540,7 @@ func addStrainFlags(cmd *cobra.Command, v *strainFlagVars) {
 	f.StringVar(&v.notes, "notes", "", "Notes")
 	f.StringVar(&v.review, "review", "", "Review text")
 	f.StringVar(&v.lastTried, "last-tried", "", "Date last tried, as YYYY-MM-DD")
-	f.StringArrayVar(&v.clear, "clear", nil, "Empty a field, e.g. --clear rating (repeatable; underscored field name)")
+	f.StringArrayVar(&v.clear, "clear", nil, clearFlagUsage)
 }
 
 // rawFlagValues reads every value a flag holds, empties included — which is the
@@ -610,14 +610,22 @@ var strainClearableFlags = map[string]string{
 // strainRequiredFlags are the two whose column cannot hold a null.
 var strainRequiredFlags = []string{"name", "status"}
 
-// strainClearFields maps a --clear argument to the flag setting the same field,
-// so asking for both can be refused rather than silently resolved either way.
-var strainClearFields = map[string]string{
-	"breeder": "breeder", "lineage": "lineage", "strain_type": "type",
-	"thc_percent": "thc", "cbd_percent": "cbd", "rating": "rating",
-	"effects": "effect", "flavors": "flavor", "terpenes": "terpene",
-	"tags": "tag", "source": "source", "notes": "notes",
-	"review": "review", "last_tried_date": "last-tried",
+// strainClearable is every field `strains edit --clear` can empty.
+var strainClearable = []clearableField{
+	{"breeder", "breeder"},
+	{"lineage", "lineage"},
+	{"type", "strain_type"},
+	{"thc", "thc_percent"},
+	{"cbd", "cbd_percent"},
+	{"rating", "rating"},
+	{"effect", "effects"},
+	{"flavor", "flavors"},
+	{"terpene", "terpenes"},
+	{"tag", "tags"},
+	{"source", "source"},
+	{"notes", "notes"},
+	{"review", "review"},
+	{"last-tried", "last_tried_date"},
 }
 
 // strainClears resolves everything this run empties: the fields --clear names,
@@ -629,15 +637,12 @@ func strainClears(f *pflag.FlagSet, explicit []string) ([]string, error) {
 		}
 	}
 
+	named, err := resolveClears(f, "strains edit", strainClearable, explicit)
+	if err != nil {
+		return nil, err
+	}
 	clearing := map[string]bool{}
-	for _, field := range explicit {
-		flagName, known := strainClearFields[field]
-		if !known {
-			return nil, fmt.Errorf("--clear %s is not a clearable strain field — use the underscored name, such as --clear strain_type", field)
-		}
-		if readFlagIntent(f, flagName) == flagCarriesValues {
-			return nil, fmt.Errorf("--clear %s and --%s both given — pass one", field, flagName)
-		}
+	for _, field := range named {
 		clearing[field] = true
 	}
 
