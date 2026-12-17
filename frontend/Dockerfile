@@ -26,7 +26,12 @@ FROM caddy:2-alpine
 
 # An account of its own, apart from the API's, so it runs neither as root nor as
 # a person. The image's caddy binary carries cap_net_bind_service, so it still binds :80.
-RUN addgroup -S -g 10028 life-frontend \
+# The upgrade moves every Alpine package the base image carries to the branch's
+# current security release, because the base tag is rebuilt less often than
+# Alpine ships fixes. The caddy binary is no Alpine package, so it stays as the
+# base image ships it.
+RUN apk upgrade --no-cache \
+ && addgroup -S -g 10028 life-frontend \
  && adduser -S -D -H -u 10028 -G life-frontend -s /sbin/nologin life-frontend \
  && chown -R life-frontend:life-frontend /data /config
 
