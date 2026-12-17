@@ -78,7 +78,13 @@ FROM python:3.14-slim-bookworm AS production
 
 # Install only runtime system dependencies
 # PostgreSQL 16 client from official repo (Debian 12 only has v15)
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# The upgrade moves every package the base image carries to Debian's current
+# security release, because the base tag is rebuilt less often than Debian
+# ships fixes. The app runs from /app/.venv, which uv builds, so the base
+# image's own pip is removed: nothing here runs it, and it carries a vendored
+# setuptools of its own.
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
     ca-certificates \
     libpq5 \
     curl \
@@ -88,7 +94,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get update \
     && apt-get install -y --no-install-recommends postgresql-client-16 \
     && rm -rf /var/lib/apt/lists/* \
-    && apt-get clean
+    && apt-get clean \
+    && python -m pip uninstall --yes pip
 
 # A uid no other app uses, so files it writes on a host or a k3s volume read as
 # ichrisbirch's, never as a person's. Its host declares the same account by
