@@ -4,8 +4,9 @@
 #
 # The cluster supplies what this directory does not create:
 #
-# - A route sending every path on life's hosts to this Service. The API is
-#   reached through it, so the API's own route carries only its probes.
+# - A route sending every path on life's hosts to this Service, ranked below
+#   the API's route for /health and /ready. Every other API path reaches
+#   life-api through it.
 # - The NetworkPolicies that let the route reach this pod, let this pod reach
 #   life-api on port 8000 and the cluster's DNS, and let life-api accept it.
 apiVersion: v1

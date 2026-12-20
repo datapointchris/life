@@ -78,34 +78,39 @@ release.yml
 ├── images                  life and life-web, tagged sha-<12> and latest
 │   └── deploy-directory    life/deploy:sha-<12>, which life-lxc's webhook deploys
 ├── release                 vX.Y.Z on the repository's root, through go-semantic-release
-│   └── publish-manifests   needs release and images, and runs only when a version was cut:
-│                             tags both images X.Y.Z, pushes life/manifests:X.Y.Z,
-│                             signs all three with cosign and verifies them
+│   └── app-version         the version release cut, or the v* tag already on the commit
+│       └── publish-manifests   needs app-version and images, and runs only where one names a version:
+│                                 tags both images X.Y.Z, pushes life/manifests:X.Y.Z,
+│                                 signs all three with cosign and verifies them
 └── version                 cli/vX.Y.Z through svu, from commits under cli/
     ├── build               the CLI for linux and darwin, amd64 and arm64
     └── publish             its GitHub release with the archives and checksums
 ```
 
-- **life-lxc's deploy waits on three jobs by name.** They are `Build & Push
-  Image — life`, `Build & Push Image — life-web` and `Push the deploy
-  directory`. Renaming one stops its deploys. A failure in any other job does
-  not hold the gate, because the gate reads those jobs rather than the run.
-- **The app's stream continues from `v0.9.0` with the major held at 0.**
-  go-semantic-release reads only tags that parse as semver, so `cli/v*` neither
-  feeds it nor is cut by it. A push whose commits call for no version
-  publishes no manifests.
+- **life-lxc's deploy waits on each `images` job and on `deploy-directory` by
+  name.** They are `Build & Push Image — life`, `Build & Push Image — life-web`
+  and `Push the deploy directory`. Renaming one stops its deploys. homelab's
+  `containers/app-ops-lxc/webhooks/scripts/deploy-life.sh` names them.
+- **The app's stream holds the major at 0.** go-semantic-release reads only
+  tags that parse as semver, so `cli/v*` neither feeds it nor is cut by it. A
+  push whose commits call for no version publishes no manifests.
+- **A re-run of a released commit publishes its version again.** On a re-run of
+  every job, or a dispatch, `release` finds no change since the tag and names no
+  version. `app-version` then reads the `v*` tag on the commit. So
+  `publish-manifests` pushes `manifests:X.Y.Z` again, with `--reproducible`.
 - **The manifests are `deploy/` with both images pinned by digest.**
   `release/pin-manifests` copies the directory, sets each image with
   `kustomize edit set image`, labels every object `app.kubernetes.io/version`,
   and builds each path. `release/install-tools` installs flux, kustomize and
   cosign at the versions and SHA-256 sums it pins.
 - **Each signature is keyless.** Its certificate names `release.yml` on
-  `refs/heads/main`. The cluster's OCIRepository follows
-  `ghcr.io/datapointchris/life/manifests` by semver range and verifies that
-  identity before it applies `migrate/`, then `app/`.
-- **The CLI's GitHub releases share the repository's release list.** `life
-  update` and dotfiles each filter on the `cli/` prefix, so an app release
-  never stands in for the CLI.
+  `refs/heads/main`. homelab's `k3s-cluster/apps/life/flux.yaml` says how the
+  cluster follows `ghcr.io/datapointchris/life/manifests`, which identity it
+  verifies, and in what order it applies `migrate/` and `app/`.
+- **The CLI's GitHub releases share the repository's release list.** Each
+  reader of them filters on the `cli/` prefix: `TagPrefix` in
+  `cli/internal/cli/update.go` for `life update`, and `release_tag_prefix` on
+  dotfiles' `life` entry in `install/packages.yml`.
 
 ## Deploy MkDocs Workflow
 

@@ -15,8 +15,9 @@
 # - A Secret named life-secrets, holding AI_ANTHROPIC_OAUTH_TOKEN,
 #   YPL_CLIENT_SECRET and EDGE_SECRET. Production refuses to start without
 #   EDGE_SECRET.
-# - A route for /health and /ready on each of life's hosts. Every other path
-#   reaches the API through life-web, in web.yaml.
+# - A route for /health and /ready on each of life's hosts, ranked above
+#   life-web's catch-all, for a reader outside the cluster. life-web's Caddy
+#   would answer /ready with the page. The kubelet probes the pod directly.
 # - Each NetworkPolicy the pod reaches Postgres, ypl, the telemetry collector
 #   and the outside web through, and the one letting life-web reach it.
 apiVersion: v1
@@ -162,8 +163,9 @@ spec:
             preStop:
               sleep:
                 seconds: 5
-          # Four interpreters importing the app take seconds, so liveness waits
-          # until /health first answers, for up to two minutes.
+          # Each uvicorn worker imports the app on start, which takes seconds.
+          # So liveness waits until /health first answers, for up to two
+          # minutes.
           startupProbe:
             httpGet:
               path: /health
@@ -187,9 +189,10 @@ spec:
             timeoutSeconds: 3
             failureThreshold: 3
           # At rest, `docker stats` read life-lxc's API at 1004 MiB with
-          # --workers 4 on 2026-12-19. On 2026-12-20 the same command, run from
-          # a checkout against a local Postgres, summed 838 MiB proportional and
-          # 986 MiB resident over uvicorn and its workers. Each AI call adds a
+          # --workers 4 on 2026-12-19. On 2026-12-20, the same uvicorn command
+          # ran from a checkout against a local Postgres. Pss and Rss from
+          # /proc/<pid>/smaps_rollup, summed over uvicorn and its workers, read
+          # 838 MiB proportional and 986 MiB resident. Each AI call adds a
           # Claude Code process, whose memory is not yet measured, and the
           # 532 MiB above the reading is for it. The limit equals the request,
           # so the pod never uses more memory than the scheduler set aside for
