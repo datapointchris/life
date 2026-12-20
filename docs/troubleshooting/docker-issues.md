@@ -59,7 +59,7 @@ either one without the other is what breaks this.
 services:
   api:
     environment:
-      - DATABASE_URL=postgresql://user:pass@postgres:5432/db
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/db
       # Use service name 'postgres', not 'localhost'
     networks:
       - app-network

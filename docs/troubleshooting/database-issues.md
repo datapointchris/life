@@ -20,10 +20,10 @@ This document covers database-related issues encountered during development, tes
 
 ```python
 # Wrong: Using localhost in containerized environment
-DATABASE_URL = "postgresql://user:pass@localhost:5432/db"
+DATABASE_URL = "postgresql://user@localhost:5432/db"
 
 # Correct: Using Docker service name
-DATABASE_URL = "postgresql://user:pass@postgres:5432/db"
+DATABASE_URL = "postgresql://user@postgres:5432/db"
 ```
 
 ### 2. Database Service Not Ready
@@ -397,10 +397,10 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 ```python
 # Update connection string for SSL
-DATABASE_URL = "postgresql://user:pass@host:5432/db?sslmode=require"
+DATABASE_URL = "postgresql://user@host:5432/db?sslmode=require"
 
 # For development with self-signed certificates
-DATABASE_URL = "postgresql://user:pass@host:5432/db?sslmode=require&sslcert=client.crt&sslkey=client.key&sslrootcert=ca.crt"
+DATABASE_URL = "postgresql://user@host:5432/db?sslmode=require&sslcert=client.crt&sslkey=client.key&sslrootcert=ca.crt"
 ```
 
 ## Backup and Recovery
