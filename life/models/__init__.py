@@ -26,6 +26,7 @@ from life.models.habitchecklist import HabitChecklistItem
 from life.models.habitchecklist import HabitItemTick
 from life.models.habitcompleted import HabitCompleted
 from life.models.job import Job
+from life.models.job import JobKindPause
 from life.models.money_wasted import MoneyWasted
 from life.models.pattern import Pattern
 from life.models.recipe import CookingTechnique
@@ -82,6 +83,7 @@ __all__ = [
     'HabitCompleted',
     'HabitItemTick',
     'Job',
+    'JobKindPause',
     'MoneyWasted',
     'Pattern',
     'CookingTechnique',

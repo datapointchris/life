@@ -110,7 +110,6 @@ def configure_structlog():
 def configure_stdlib_logging():
     """Suppress noisy third-party loggers."""
     third_party_levels = {
-        'apscheduler': logging.WARNING,
         'asyncio': logging.INFO,
         'claude_agent_sdk': logging.WARNING,
         'faker': logging.INFO,

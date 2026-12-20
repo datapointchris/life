@@ -17,7 +17,7 @@ Internet → Cloudflare (SSL/CDN) → Cloudflare Tunnel → Traefik (port 80) �
 
 - **Infrastructure**: A self-hosted Linux container running Docker
 - **Database**: PostgreSQL, in the always-running `life-infra` project
-- **Containers**: All services running (postgres, redis, api, app, scheduler, traefik)
+- **Containers**: All services running (postgres, redis, api, app, traefik)
 - **External Access**: Via Cloudflare Tunnel
 
 ## Quick Start (Bootstrap Script)
@@ -263,7 +263,7 @@ If you need to restore from a `.dump` or `.sql.gz` file:
 
 ```bash
 # Stop app services first
-docker stop life-<color>-api life-<color>-web life-<color>-scheduler
+docker stop life-<color>-api life-<color>-web
 
 # Terminate existing connections and recreate database
 docker exec life-infra-postgres psql -U postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'life' AND pid <> pg_backend_pid();"
@@ -277,7 +277,7 @@ cat /path/to/backup.dump | docker exec -i life-infra-postgres pg_restore -U life
 gunzip -c /path/to/backup.sql.gz | docker exec -i life-infra-postgres psql -U postgres -d life --set ON_ERROR_STOP=1
 
 # Start services
-docker start life-<color>-api life-<color>-web life-<color>-scheduler
+docker start life-<color>-api life-<color>-web
 ```
 
 ### SSL/Protocol Errors
@@ -321,6 +321,5 @@ You may need to copy data between volumes or update the project name.
 - **App Services** (project `life-blue` or `life-green`, alternates per deploy):
   - `life-{color}-api` (8000, Docker internal)
   - `life-{color}-web` (8080, Docker internal; proxies the API's paths to `life-{color}-api`)
-  - `life-{color}-scheduler` (no port)
 - **System Services**:
   - cloudflared (tunnel daemon, systemd service)

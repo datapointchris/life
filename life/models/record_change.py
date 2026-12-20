@@ -4,8 +4,9 @@ A row trigger on each table writes the entry, so every path that reaches the dat
 the ORM, a Core statement, raw SQL, and an `ON DELETE` action Postgres takes itself. The trigger
 reads who is writing from three transaction-local settings, which `name_the_writer` sets each time
 a session begins a transaction. The API binds the signed-in user's email or the service client's
-id to the session where it resolves the caller. A scheduler job is named by the `job_name` its
-wrapper binds into structlog's context, which also carries `request_id` and `job_run_id`.
+id to the session where it resolves the caller. The queue binds each job's `actor` the same way,
+such as `jobs/autotasks`. structlog's context carries the `request_id`, and a queued job's
+`job_id`, which the trail keeps as `job_run_id`.
 
 A table opts out with `'info': {'record_changes': False}` in its `__table_args__`, and a column
 with the same key in its `info`. Once the migrations reach head, `declare_audit_trail` writes
@@ -80,13 +81,12 @@ def bind_actor(session: Session, actor: str) -> None:
 
 def set_writer_settings(session: Session, connection: Connection) -> None:
     bound = structlog.contextvars.get_contextvars()
-    job_name = bound.get('job_name')
-    actor = session.info.get(ACTOR) or (f'scheduler/{job_name}' if job_name else '')
+    job_id = bound.get('job_id')
     connection.execute(
         select(
-            func.set_config('life.actor', actor, True),
+            func.set_config('life.actor', session.info.get(ACTOR) or '', True),
             func.set_config('life.request_id', bound.get('request_id') or '', True),
-            func.set_config('life.job_run_id', bound.get('job_run_id') or '', True),
+            func.set_config('life.job_run_id', '' if job_id is None else str(job_id), True),
         )
     )
 

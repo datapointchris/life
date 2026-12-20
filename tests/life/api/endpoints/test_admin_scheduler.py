@@ -1,162 +1,84 @@
-"""Tests for admin scheduler API endpoints.
+"""The scheduler page's routes, over the queue's recurring kinds."""
 
-These tests verify scheduler job listing, pause/resume/delete actions,
-and run history retrieval. The jobstore is mocked to isolate the API layer.
-"""
+import datetime as dt
+from zoneinfo import ZoneInfo
 
-from unittest.mock import MagicMock
-from unittest.mock import patch
-
-import pendulum
+import pytest
 from fastapi import status
+from sqlalchemy import delete
+from sqlalchemy import select
 
+from life import models
+from life.api import jobs
+from life.database.session import create_session
 from tests.util import show_status_and_response
+from tests.utils.database import delete_test_data
+from tests.utils.database import insert_test_data
+from tests.utils.database import test_settings
 
-SCHEDULER_ENDPOINT = '/admin/scheduler/jobs'
-HISTORY_ENDPOINT = '/admin/scheduler/history'
-
-
-def make_mock_job(job_id='test_job', name='test_job', next_run_time=None, trigger_str='cron[day="*", hour="1"]'):
-    """Create a mock APScheduler Job object."""
-    job = MagicMock()
-    job.id = job_id
-    job.name = name
-    job.next_run_time = next_run_time
-    job.trigger = MagicMock()
-    job.trigger.__str__ = lambda self: trigger_str
-    job.trigger.get_next_fire_time = MagicMock(return_value=pendulum.tomorrow())
-    return job
+SCHEDULER = '/admin/scheduler/jobs'
+HISTORY = '/admin/scheduler/history'
 
 
-class TestSchedulerJobsAuth:
-    """Test scheduler endpoint authentication and authorization."""
-
-    def test_list_jobs_unauthenticated(self, test_api):
-        response = test_api.get(SCHEDULER_ENDPOINT)
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED, show_status_and_response(response)
-
-
-class TestSchedulerJobsList:
-    """Test scheduler job listing."""
-
-    @patch('life.api.endpoints.admin.get_jobstore')
-    def test_list_jobs_returns_all_jobs(self, mock_get_jobstore, test_api_logged_in_admin):
-        mock_jobstore = MagicMock()
-        mock_jobstore.get_all_jobs.return_value = [
-            make_mock_job('job_a', 'job_a', next_run_time=pendulum.tomorrow()),
-            make_mock_job('job_b', 'job_b'),
-        ]
-        mock_get_jobstore.return_value = mock_jobstore
-
-        response = test_api_logged_in_admin.get(SCHEDULER_ENDPOINT)
-        assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
-        data = response.json()
-        assert len(data) == 2
-        assert data[0]['id'] == 'job_a'
-        assert data[0]['is_paused'] is False
-        assert data[1]['id'] == 'job_b'
-        assert data[1]['is_paused'] is True
-        assert data[1]['time_until_next_run'] == 'Paused'
-
-    @patch('life.api.endpoints.admin.get_jobstore')
-    def test_list_jobs_empty(self, mock_get_jobstore, test_api_logged_in_admin):
-        mock_jobstore = MagicMock()
-        mock_jobstore.get_all_jobs.return_value = []
-        mock_get_jobstore.return_value = mock_jobstore
-
-        response = test_api_logged_in_admin.get(SCHEDULER_ENDPOINT)
-        assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
-        assert response.json() == []
+@pytest.fixture(autouse=True)
+def no_recurring_rows_left():
+    yield
+    with create_session(test_settings) as session:
+        session.execute(delete(models.Job).where(models.Job.kind.in_(list(jobs.recurring_kinds()))))
+        session.execute(delete(models.JobKindPause))
+        session.commit()
 
 
-class TestSchedulerJobPause:
-    """Test pausing scheduler jobs."""
-
-    @patch('life.api.endpoints.admin.get_jobstore')
-    def test_pause_job(self, mock_get_jobstore, test_api_logged_in_admin):
-        mock_job = make_mock_job('daily_task', 'daily_task', next_run_time=pendulum.tomorrow())
-        mock_jobstore = MagicMock()
-        mock_jobstore.lookup_job.return_value = mock_job
-        mock_get_jobstore.return_value = mock_jobstore
-
-        response = test_api_logged_in_admin.post(f'{SCHEDULER_ENDPOINT}/daily_task/pause')
-        assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
-        data = response.json()
-        assert data['is_paused'] is True
-        assert data['time_until_next_run'] == 'Paused'
-        mock_jobstore.update_job.assert_called_once()
-
-    @patch('life.api.endpoints.admin.get_jobstore')
-    def test_pause_nonexistent_job(self, mock_get_jobstore, test_api_logged_in_admin):
-        mock_jobstore = MagicMock()
-        mock_jobstore.lookup_job.return_value = None
-        mock_get_jobstore.return_value = mock_jobstore
-
-        response = test_api_logged_in_admin.post(f'{SCHEDULER_ENDPOINT}/nonexistent/pause')
-        assert response.status_code == status.HTTP_404_NOT_FOUND, show_status_and_response(response)
+def test_the_scheduler_answers_only_the_person(test_api):
+    response = test_api.get(SCHEDULER)
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED, show_status_and_response(response)
 
 
-class TestSchedulerJobResume:
-    """Test resuming scheduler jobs."""
+def test_each_task_is_next_due_at_one_on_the_persons_clock_and_pauses_until_a_time(test_api_logged_in):
+    response = test_api_logged_in.get(SCHEDULER)
+    assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
+    listed = response.json()
+    assert [task['kind'] for task in listed] == ['autotasks', 'autofun']
+    for task in listed:
+        next_due = dt.datetime.fromisoformat(task['next_due_at']).astimezone(ZoneInfo(task['zone']))
+        assert (task['schedule'], next_due.time(), task['paused']) == ('daily at 01:00', dt.time(1), False)
 
-    @patch('life.api.endpoints.admin.get_jobstore')
-    def test_resume_job(self, mock_get_jobstore, test_api_logged_in_admin):
-        mock_job = make_mock_job('paused_task', 'paused_task')
-        mock_jobstore = MagicMock()
-        mock_jobstore.lookup_job.return_value = mock_job
-        mock_get_jobstore.return_value = mock_jobstore
+    until = (dt.datetime.now(dt.UTC) + dt.timedelta(days=7)).replace(microsecond=0)
+    paused = test_api_logged_in.post(f'{SCHEDULER}/autofun/pause', json={'until': until.isoformat()})
+    assert paused.status_code == status.HTTP_200_OK, show_status_and_response(paused)
+    assert paused.json()['paused'] is True
+    assert dt.datetime.fromisoformat(paused.json()['paused_until']) == until
 
-        response = test_api_logged_in_admin.post(f'{SCHEDULER_ENDPOINT}/paused_task/resume')
-        assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
-        data = response.json()
-        assert data['is_paused'] is False
-        mock_jobstore.update_job.assert_called_once()
+    resumed = test_api_logged_in.post(f'{SCHEDULER}/autofun/resume')
+    assert (resumed.json()['paused'], resumed.json()['paused_until']) == (False, None)
 
-    @patch('life.api.endpoints.admin.get_jobstore')
-    def test_resume_nonexistent_job(self, mock_get_jobstore, test_api_logged_in_admin):
-        mock_jobstore = MagicMock()
-        mock_jobstore.lookup_job.return_value = None
-        mock_get_jobstore.return_value = mock_jobstore
-
-        response = test_api_logged_in_admin.post(f'{SCHEDULER_ENDPOINT}/nonexistent/resume')
-        assert response.status_code == status.HTTP_404_NOT_FOUND, show_status_and_response(response)
+    not_recurring = test_api_logged_in.post(f'{SCHEDULER}/article_import/pause')
+    assert not_recurring.status_code == status.HTTP_404_NOT_FOUND, show_status_and_response(not_recurring)
 
 
-class TestSchedulerJobDelete:
-    """Test deleting scheduler jobs."""
-
-    @patch('life.api.endpoints.admin.get_jobstore')
-    def test_delete_job(self, mock_get_jobstore, test_api_logged_in_admin):
-        mock_job = make_mock_job('temp_job', 'temp_job')
-        mock_jobstore = MagicMock()
-        mock_jobstore.lookup_job.return_value = mock_job
-        mock_get_jobstore.return_value = mock_jobstore
-
-        response = test_api_logged_in_admin.delete(f'{SCHEDULER_ENDPOINT}/temp_job')
-        assert response.status_code == status.HTTP_204_NO_CONTENT, show_status_and_response(response)
-        mock_jobstore.remove_job.assert_called_once_with('temp_job')
-
-    @patch('life.api.endpoints.admin.get_jobstore')
-    def test_delete_nonexistent_job(self, mock_get_jobstore, test_api_logged_in_admin):
-        mock_jobstore = MagicMock()
-        mock_jobstore.lookup_job.return_value = None
-        mock_get_jobstore.return_value = mock_jobstore
-
-        response = test_api_logged_in_admin.delete(f'{SCHEDULER_ENDPOINT}/nonexistent')
-        assert response.status_code == status.HTTP_404_NOT_FOUND, show_status_and_response(response)
+@pytest.fixture
+def autotasks():
+    insert_test_data('tasks')
+    insert_test_data('autotasks')
+    yield
+    delete_test_data('tasks')
+    delete_test_data('autotasks')
 
 
-class TestSchedulerHistory:
-    """Test scheduler run history endpoint."""
+def test_run_now_runs_the_task_and_records_it(test_api_logged_in, autotasks):
+    asked = test_api_logged_in.post(f'{SCHEDULER}/autotasks/run')
+    assert asked.status_code == status.HTTP_202_ACCEPTED, show_status_and_response(asked)
+    assert asked.json()['last_run']['status'] == 'queued'
 
-    def test_history_returns_empty_list(self, test_api_logged_in_admin):
-        """Fresh database should have no run history."""
-        response = test_api_logged_in_admin.get(HISTORY_ENDPOINT)
-        assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
-        assert response.json() == []
+    with jobs.queue_session(test_settings) as session:
+        assert jobs.run_one(session, dt.datetime.now(dt.UTC), 'test')
 
-    def test_history_with_job_id_filter(self, test_api_logged_in_admin):
-        """Filtering by nonexistent job_id returns empty list."""
-        response = test_api_logged_in_admin.get(f'{HISTORY_ENDPOINT}?job_id=nonexistent')
-        assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
-        assert response.json() == []
+    history = test_api_logged_in.get(HISTORY, params={'kind': 'autotasks'})
+    assert history.status_code == status.HTTP_200_OK, show_status_and_response(history)
+    [run] = history.json()
+    assert (run['status'], run['actor'], run['occurrence']) == ('done', 'jobs/autotasks', None)
+    with create_session(test_settings) as session:
+        writers = session.execute(
+            select(models.RecordChange.actor, models.RecordChange.job_run_id).where(models.RecordChange.table_name == 'tasks').distinct()
+        ).all()
+    assert ('jobs/autotasks', str(run['id'])) in writers, "the run's task copies are audited under its kind and its row"

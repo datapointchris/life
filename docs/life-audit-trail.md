@@ -31,10 +31,12 @@ whenever a session begins a transaction, so they end with it.
 - **A person** is recorded by the email `PERSON_EMAIL` names, from the browser and the CLI alike.
   `caller` in `life/api/caller.py` binds it to the request's session.
 - **A service client** is recorded by its client id. `caller` binds that too.
-- **A scheduler job** is recorded as `scheduler/<job_name>`. The job wrapper binds `job_name` and
-  `job_run_id` into structlog's context, and the listener reads them there.
-- **A bulk article import** is recorded by the user who queued it. The queue item carries the
-  email and the request id, and the worker binds both.
+- **A queued job** is recorded by the `actor` its row carries, which the worker binds. A bulk
+  article import's is the user who queued it, and a daily task's is `jobs/<kind>`, such as
+  `jobs/autotasks`. The worker binds the row's id and the queuing request's id into structlog's
+  context, and the listener records them as `job_run_id` and `request_id`.
+- **A run before the job queue** is recorded as `scheduler/<job_name>`, with the scheduler's own
+  8-hex `job_run_id`. Its copy in `jobs` keeps that id in its payload.
 
 A session with none of these bound records no writer.
 
@@ -45,9 +47,9 @@ that user. Only a service client is told apart from the person.
 
 Every column is recorded unless it opts out. A column opts out with
 `info={'record_changes': False}`, and a table opts out with the same key in its `__table_args__`
-info. `users.password` opts out. So do `scheduler_job_runs`, which is itself a record of what ran,
-and the trail itself. `apscheduler_jobs`, which APScheduler creates and no model describes, opts
-out through a row its migration wrote.
+info. `users.password` opts out. So do `jobs` and `scheduler_job_runs`, which are themselves
+records of what ran, and the trail itself. `apscheduler_jobs`, which the retired scheduler created
+and no model describes, opts out through a row its migration wrote.
 
 The declarations live in `life_audit_trail_tables`, one row per table, which the trigger reads to
 know which columns to strip. Once a migration run reaches head, `declare_audit_trail` writes each

@@ -194,7 +194,7 @@ A restore replaces the whole database, so every write since the dump is gone.
 Stop the active color's app services and recreate the database first:
 
 ```bash
-docker stop life-<color>-api life-<color>-web life-<color>-scheduler
+docker stop life-<color>-api life-<color>-web
 docker exec life-infra-postgres psql -U postgres -c "DROP DATABASE life WITH (FORCE);"
 docker exec life-infra-postgres psql -U postgres -c "CREATE DATABASE life OWNER life;"
 ```

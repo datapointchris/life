@@ -1,5 +1,5 @@
 # The dev stack's OpenTelemetry Collector, the `otel-collector` service in
-# docker-compose.dev.yml. The api and the scheduler send it OTLP by service name,
+# docker-compose.dev.yml. The api sends it OTLP by service name,
 # and the browser to the port the compose file publishes, 127.0.0.1:14318.
 #
 # Every record leaves through otlp_http/forward, to LIFE_OTEL_FORWARD_ENDPOINT.

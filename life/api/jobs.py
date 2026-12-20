@@ -16,6 +16,13 @@ instead leaves its row `running`, and the sweep takes it back once the claim
 outlives the kind's lease. The lease is the kind's deadline plus CLAIM_MARGIN.
 Python cannot stop a thread, so a slow run is never ended from outside: the
 sweep would otherwise read it as dead and start a second run beside it.
+
+A kind with a `schedule` recurs. Every worker's idle pass ticks: it queues the
+latest occurrence due of each such kind that is not paused, named by
+`occurrence_name`. The unique index on `occurrence` admits one row per
+occurrence, so no worker leads, as Solid Queue's recurring executions work.
+The latest occurrence at or before now is the only one queued, so an outage
+queues one late run rather than a backlog of days.
 """
 
 import datetime as dt
@@ -27,6 +34,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import structlog
 from opentelemetry import propagate
@@ -36,15 +44,19 @@ from opentelemetry.trace import SpanKind
 from opentelemetry.trace import StatusCode
 from sqlalchemy import delete
 from sqlalchemy import func
+from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from life import models
 from life.api import bulk_article_import
+from life.api import daily_tasks
 from life.config import Settings
 from life.database.session import create_session
 from life.models.record_change import bind_actor
+from life.person import person_calendar_zone
 
 logger = structlog.get_logger()
 tracer = trace.get_tracer(__name__)
@@ -76,33 +88,67 @@ def nothing_kept_beside(session: Session, now: dt.datetime) -> None:
 
 
 @dataclass(frozen=True)
+class Daily:
+    """Once a day at `at`, read on the person's clock in the zone each tick passes."""
+
+    at: dt.time
+
+    def last_due(self, now: dt.datetime, zone: ZoneInfo) -> dt.datetime:
+        """The latest occurrence at or before `now`."""
+        today = now.astimezone(zone).date()
+        due = dt.datetime.combine(today, self.at, tzinfo=zone)
+        return due if due <= now else dt.datetime.combine(today - dt.timedelta(days=1), self.at, tzinfo=zone)
+
+    def next_due(self, now: dt.datetime, zone: ZoneInfo) -> dt.datetime:
+        """The first occurrence after `now`."""
+        return dt.datetime.combine(self.last_due(now, zone).date() + dt.timedelta(days=1), self.at, tzinfo=zone)
+
+    def __str__(self) -> str:
+        return f'daily at {self.at:%H:%M}'
+
+
+@dataclass(frozen=True)
 class JobKind:
     """How the queue runs one kind of job, and how long it keeps what the job leaves.
 
     `run` does the work, and its uncommitted writes commit with the row's `done`.
     `deadline` is the longest one run takes by its own timeouts.
-    `kept` is how long a done or failed row stays.
+    `kept` is how long a done or failed row stays, and None keeps it for good.
     `max_failures` failures end the job, and before that `worth_retrying` picks the errors worth another run.
     `wait_asked` reads the wait an error asks for, such as a `Retry-After`. The job then runs again after
     that wait, with no failure counted, until it is `stops_waiting_after` old.
     `failed` writes what a failure means, in the transaction that fails the row.
     `housekeep` deletes what the kind keeps beside its rows, on an idle pass.
+    `schedule` makes the kind recur, queued by the idle pass's tick.
     """
 
     run: Callable[[Session, models.Job], None]
     deadline: dt.timedelta
-    kept: dt.timedelta
+    kept: dt.timedelta | None
     max_failures: int
     worth_retrying: Callable[[Exception], bool] = never_retry
     wait_asked: Callable[[Exception], dt.timedelta | None] = no_wait_asked
     stops_waiting_after: dt.timedelta = dt.timedelta(0)
     failed: Callable[[Session, models.Job, str], None] = nothing_to_count
     housekeep: Callable[[Session, dt.datetime], None] = nothing_kept_beside
+    schedule: Daily | None = None
 
     @property
     def lease(self) -> dt.timedelta:
         """How long a claim stays live with no ending. Past it, the sweep takes the worker for dead."""
         return self.deadline + CLAIM_MARGIN
+
+
+def daily_task(run: Callable[[Session, models.Job], None]) -> JobKind:
+    """A daily task's policy. Its finished rows are the scheduler page's history, and its occurrences, so they stay."""
+    return JobKind(
+        run=run,
+        deadline=daily_tasks.DAILY_TASK_DEADLINE,
+        kept=None,
+        max_failures=1,
+        failed=daily_tasks.log_failure,
+        schedule=Daily(at=daily_tasks.DAILY_AT),
+    )
 
 
 HANDLERS: dict[str, JobKind] = {
@@ -117,7 +163,27 @@ HANDLERS: dict[str, JobKind] = {
         failed=bulk_article_import.count_failure,
         housekeep=bulk_article_import.delete_finished_batches,
     ),
+    daily_tasks.AUTOTASKS: daily_task(daily_tasks.run_autotasks),
+    daily_tasks.AUTOFUN: daily_task(daily_tasks.run_autofun),
 }
+
+
+def recurring_kinds() -> dict[str, Daily]:
+    """Each kind that recurs, with its schedule."""
+    return {name: kind.schedule for name, kind in HANDLERS.items() if kind.schedule is not None}
+
+
+def occurrence_name(kind: str, due: dt.datetime) -> str:
+    """The `occurrence` of one run of a recurring kind: the kind and its due time on the person's clock.
+
+    Migration 0acf63312520 names each copied scheduler run the same way, and a test holds the two level.
+    """
+    return f'{kind}@{due.isoformat()}'
+
+
+def recurring_actor(kind: str) -> str:
+    """Who a recurring kind's writes are audited as."""
+    return f'jobs/{kind}'
 
 
 def this_process() -> str:
@@ -254,17 +320,89 @@ def sweep(session: Session, now: dt.datetime) -> None:
 def delete_finished(session: Session, now: dt.datetime) -> None:
     """Delete each kind's done and failed rows once they are older than its `kept`, and what it keeps beside them."""
     for name, kind in HANDLERS.items():
-        finished = (models.Job.kind == name, models.Job.status.in_(('done', 'failed')), models.Job.finished_at < now - kind.kept)
-        session.execute(delete(models.Job).where(*finished))
+        if kind.kept is not None:
+            finished = (models.Job.kind == name, models.Job.status.in_(('done', 'failed')), models.Job.finished_at < now - kind.kept)
+            session.execute(delete(models.Job).where(*finished))
         kind.housekeep(session, now)
     session.commit()
 
 
-def idle_pass(session: Session, now: dt.datetime) -> None:
+def paused_kinds(session: Session, now: dt.datetime) -> dict[str, dt.datetime | None]:
+    """Each kind paused at `now`, with when its pause ends. A pause past its `until` holds nothing."""
+    pauses = select(models.JobKindPause.kind, models.JobKindPause.until).where(
+        or_(models.JobKindPause.until.is_(None), models.JobKindPause.until > now)
+    )
+    return {kind: until for kind, until in session.execute(pauses)}
+
+
+def queue_due_occurrences(session: Session, now: dt.datetime, settings: Settings) -> None:
+    """Queue the latest occurrence due of each recurring kind that is not paused, unless a row already holds it.
+
+    Two workers ticking at once both pass the read, and the unique index makes the
+    second insert do nothing. The zone is read on every tick, so a zone changed in
+    settings moves the next occurrence.
+    """
+    recurring = recurring_kinds()
+    if not recurring:
+        return
+    zone = person_calendar_zone(session, settings)
+    paused = paused_kinds(session, now)
+    due = {name: schedule.last_due(now, zone) for name, schedule in recurring.items() if name not in paused}
+    names = {name: occurrence_name(name, at) for name, at in due.items()}
+    held = set(session.scalars(select(models.Job.occurrence).where(models.Job.occurrence.in_(list(names.values())))))
+    for name, at in due.items():
+        if names[name] in held:
+            continue
+        queued = session.scalar(
+            insert(models.Job)
+            .values(kind=name, occurrence=names[name], due_at=at, actor=recurring_actor(name))
+            .on_conflict_do_nothing(index_elements=[models.Job.occurrence])
+            .returning(models.Job.id)
+        )
+        if queued is not None:
+            logger.info('job_occurrence_queued', job_id=queued, job_kind=name, occurrence=names[name])
+    session.commit()
+
+
+def idle_pass(session: Session, now: dt.datetime, settings: Settings) -> None:
     """What a worker does when no job is due. It makes no span, because every worker runs it every few seconds."""
     with suppress_instrumentation():
         sweep(session, now)
         delete_finished(session, now)
+        queue_due_occurrences(session, now, settings)
+
+
+def pause_kind(session: Session, kind: str, until: dt.datetime | None) -> None:
+    """Stop the tick queueing `kind` until `until`, or until it is resumed. A second pause replaces the first."""
+    statement = insert(models.JobKindPause).values(kind=kind, until=until)
+    session.execute(
+        statement.on_conflict_do_update(index_elements=[models.JobKindPause.kind], set_={'paused_at': func.now(), 'until': until})
+    )
+    session.commit()
+    logger.info('job_kind_paused', job_kind=kind, until=until.isoformat() if until else None)
+
+
+def resume_kind(session: Session, kind: str) -> None:
+    """End a pause early. The next tick queues the latest occurrence the pause held back, once."""
+    session.execute(delete(models.JobKindPause).where(models.JobKindPause.kind == kind))
+    session.commit()
+    logger.info('job_kind_resumed', job_kind=kind)
+
+
+def queue_run_now(session: Session, kind: str) -> models.Job:
+    """Queue one run of a recurring kind due now, apart from its schedule, under the request that asked for it."""
+    trace_context: dict[str, str] = {}
+    propagate.inject(trace_context)
+    job = models.Job(
+        kind=kind,
+        actor=recurring_actor(kind),
+        request_id=structlog.contextvars.get_contextvars().get('request_id'),
+        trace_context=trace_context,
+    )
+    session.add(job)
+    session.commit()
+    logger.info('job_run_now_queued', job_id=job.id, job_kind=kind)
+    return job
 
 
 def hand_back(session: Session, worker: str) -> None:
@@ -314,7 +452,7 @@ class JobWorker:
                 with queue_session(self.settings) as session:
                     if run_one(session, dt.datetime.now(dt.UTC), self.name):
                         continue
-                    idle_pass(session, dt.datetime.now(dt.UTC))
+                    idle_pass(session, dt.datetime.now(dt.UTC), self.settings)
                 wait = QUEUE_WAIT_SECONDS
             except Exception:
                 logger.exception('job_worker_error')

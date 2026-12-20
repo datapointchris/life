@@ -113,12 +113,20 @@
         <div class="autofun-scheduler__status">
           <span
             class="autofun-scheduler__status-indicator"
-            :class="
-              schedulerPrefs.is_paused ? 'autofun-scheduler__status-indicator--paused' : 'autofun-scheduler__status-indicator--active'
-            "
+            :class="autofunPaused ? 'autofun-scheduler__status-indicator--paused' : 'autofun-scheduler__status-indicator--active'"
+            data-testid="autofun-paused-status"
           >
-            {{ schedulerPrefs.is_paused ? 'Paused' : 'Active' }}
+            {{ pausedText }}
           </span>
+          <label class="autofun-toggle autofun-scheduler__pause-toggle">
+            <input
+              :checked="autofunPaused"
+              type="checkbox"
+              data-testid="autofun-paused-input"
+              @change="togglePause(($event.target as HTMLInputElement).checked)"
+            />
+            Pause the daily run
+          </label>
         </div>
 
         <form
@@ -161,15 +169,6 @@
             </div>
           </div>
 
-          <label class="autofun-toggle autofun-scheduler__pause-toggle">
-            <input
-              v-model="schedulerPrefs.is_paused"
-              type="checkbox"
-              data-testid="autofun-paused-input"
-            />
-            Pause scheduler
-          </label>
-
           <div class="add-edit-modal__form-buttons">
             <button
               type="submit"
@@ -197,6 +196,7 @@
 import { ref, computed, onMounted, reactive } from 'vue'
 import { useAutoFunStore } from '@/stores/autofun'
 import { useAuthStore } from '@/stores/auth'
+import { useAdminStore } from '@/stores/admin'
 import { useNotifications } from '@/composables/useNotifications'
 import { ApiError } from '@/api/errors'
 import type { AutoFun, AutoFunCreate, AutoFunUpdate, AutoFunPreferences } from '@/api/types'
@@ -209,6 +209,8 @@ import { formatDate } from '@/composables/formatDate'
 
 const store = useAutoFunStore()
 const auth = useAuthStore()
+// autofun's pause is the job queue's, so this page and the admin Scheduler tab read one state.
+const scheduler = useAdminStore()
 const { show: notify } = useNotifications()
 
 const activeTab = ref<'list' | 'scheduler'>('list')
@@ -219,22 +221,39 @@ const showCompleted = ref(false)
 const schedulerPrefs = reactive<AutoFunPreferences>({
   interval_days: 7,
   max_concurrent: 1,
-  is_paused: false,
   task_window_days: 30,
 })
 
 const displayedItems = computed(() => (showCompleted.value ? [...store.activeItems, ...store.completedItems] : store.activeItems))
 
+const autofunTask = computed(() => scheduler.schedulerJobs.find((job) => job.kind === 'autofun'))
+const autofunPaused = computed(() => autofunTask.value?.paused ?? false)
+const pausedText = computed(() => {
+  if (!autofunPaused.value) return 'Active'
+  const until = autofunTask.value?.paused_until
+  return until ? `Paused until ${formatDate(until, 'dateTime')}` : 'Paused'
+})
+
 onMounted(async () => {
-  await store.fetchAll()
+  await Promise.all([store.fetchAll(), scheduler.fetchSchedulerJobs()])
   const saved = auth.preferences?.autofun as AutoFunPreferences | undefined
   if (saved) {
     schedulerPrefs.interval_days = saved.interval_days ?? 7
     schedulerPrefs.max_concurrent = saved.max_concurrent ?? 1
-    schedulerPrefs.is_paused = saved.is_paused ?? false
     schedulerPrefs.task_window_days = saved.task_window_days ?? 30
   }
 })
+
+async function togglePause(paused: boolean) {
+  try {
+    if (paused) await scheduler.pauseJob('autofun')
+    else await scheduler.resumeJob('autofun')
+    notify(paused ? 'AutoFun paused' : 'AutoFun resumed', 'success')
+  } catch (e) {
+    const detail = e instanceof ApiError ? e.userMessage : String(e)
+    notify(`Failed to ${paused ? 'pause' : 'resume'} AutoFun: ${detail}`, 'error')
+  }
+}
 
 function openEdit(item: AutoFun) {
   editTarget.value = item

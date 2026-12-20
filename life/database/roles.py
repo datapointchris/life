@@ -26,7 +26,7 @@ def owner_role(database: str) -> str:
 
 
 def app_role(database: str) -> str:
-    """The role the API and the scheduler log in as, holding DML and no DDL."""
+    """The role the API logs in as, holding DML and no DDL."""
     return f'{database}_app'
 
 

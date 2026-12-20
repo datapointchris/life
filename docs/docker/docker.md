@@ -35,17 +35,12 @@ it.
 the host and run `uv` against it at runtime. Only a root process can write into
 a host-owned mount.
 
-## One image runs both Python services
+## One image runs the one Python service
 
-`docker-compose.yml` declares an `x-app-build` anchor and both `api` and
-`scheduler` merge it. They differ only in their `command`:
-
-- `api` — `uvicorn life.wsgi_api:api`, four workers in production,
-  `--reload` in dev.
-- `scheduler` — `python -m life.wsgi_scheduler`.
-
-The two services share a dependency set and a runtime. A second image would
-duplicate every layer and change nothing, so they share one.
+`docker-compose.yml` declares an `x-app-build` anchor, which `api` merges. Its
+`command` is `uvicorn life.wsgi_api:api`, with four workers in production and
+`--reload` in dev. The daily tasks run in each API process's job queue worker,
+so no second Python service runs.
 
 Production disables uvicorn's access log. Request logging is middleware's job.
 Two loggers writing the same requests is two formats to parse.

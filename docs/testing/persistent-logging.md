@@ -18,7 +18,6 @@ The stack's logs are the e2e suite's. pytest runs the API in-process, so its log
 
 # View specific service logs
 ./ops/lifeops testing logs api
-./ops/lifeops testing logs scheduler
 
 # Filter, or print and exit
 ./ops/lifeops testing logs api --level WARNING

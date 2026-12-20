@@ -121,32 +121,6 @@ services:
         max-file: "3"
         tag: "api-test"
 
-  scheduler:
-    <<: *test-app
-    container_name: ${COMPOSE_PROJECT_NAME}-scheduler
-    command: python -m life.wsgi_scheduler
-    environment:
-      - ENVIRONMENT=testing
-      - LOG_FORMAT=${LOG_FORMAT:-json}
-      - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
-      - LOG_COLORS=${LOG_COLORS:-true}
-    volumes:
-      - .:/app
-      - /app/.venv
-    depends_on:
-      api:
-        condition: service_started
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      disable: true
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-        tag: "scheduler-test"
-
   # The Vite dev server, in place of the production Caddy build. Its image is
   # Playwright's, which carries Node and the browsers, so the e2e suite runs
   # here against this stack at http://127.0.0.1:5173. The tag matches

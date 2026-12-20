@@ -90,7 +90,7 @@ meets ForwardAuth.
 `PERSON_EMAIL` names the person's users row. The database's initialization,
 `insert_person` in `life/database/initialization.py`, creates it on a fresh
 database, writing only its `name` and `email`. `the_person` in
-`life/person.py` reads the row, for `caller` and for the scheduler's daily
+`life/person.py` reads the row, for `caller` and for the job queue's daily
 tasks alike. The API's lifespan raises `PersonMissing` when no users row carries
 the email, so the process stops rather than answering every request 500. In
 production that fails the new color's health check, and the live color keeps

@@ -89,9 +89,9 @@ from life.schemas.recipe import UrlImportRequest
 from life.schemas.recipe import UrlImportResponse
 from life.schemas.recipe import UrlImportSaveResult
 from life.schemas.record_change import RecordChange
-from life.schemas.scheduler import SchedulerJob
-from life.schemas.scheduler import SchedulerJobRun
-from life.schemas.scheduler import SchedulerJobRunCreate
+from life.schemas.scheduler import JobKindPauseRequest
+from life.schemas.scheduler import JobRun
+from life.schemas.scheduler import RecurringJob
 from life.schemas.server import ServerStats
 from life.schemas.shopping import ShoppingItem
 from life.schemas.shopping import ShoppingItemCreate
@@ -204,9 +204,9 @@ __all__ = [
     'UrlImportResponse',
     'UrlImportSaveResult',
     'RecordChange',
-    'SchedulerJob',
-    'SchedulerJobRun',
-    'SchedulerJobRunCreate',
+    'JobKindPauseRequest',
+    'JobRun',
+    'RecurringJob',
     'ServerStats',
     'CookingTechnique',
     'CookingTechniqueCategoryBreakdown',

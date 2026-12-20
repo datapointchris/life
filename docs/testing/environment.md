@@ -21,7 +21,7 @@ It enters `PrivateServices(test_settings)`:
 
 1. It starts a Postgres container from the image production runs, which it reads from `docker-compose.yml`. Postgres keeps its data on tmpfs with `fsync`, `synchronous_commit` and `full_page_writes` off.
 2. It points `test_settings` at the port Docker published for it. Nothing builds an engine at import time, so every later connection reaches it.
-3. It runs `full_initialization()` from `life/database/initialization.py`. That migrates the database to head, creates the APScheduler jobstore table, and inserts the admin settings row and the person's users row.
+3. It runs `full_initialization()` from `life/database/initialization.py`. That migrates the database to head and inserts the admin settings row and the person's users row.
 
 testcontainers' reaper container (Ryuk) removes it when the session ends, however it ends, including a killed process. A container that fails to start ends the session through `pytest.exit`.
 
@@ -46,7 +46,7 @@ checkout A                              checkout B
       Vite: the page                          Vite: the page
             /api/* /.well-known/* /health           /api/* /.well-known/* /health
               ──→ api:8000 + Life-Edge-Secret         ──→ api:8000 + Life-Edge-Secret
-    postgres  scheduler                     postgres  scheduler
+    postgres                                postgres
   web, api on 127.0.0.1:<Docker-picked>   web, api on 127.0.0.1:<Docker-picked>
 ```
 
@@ -54,7 +54,7 @@ checkout A                              checkout B
 
 The page and the API share one origin, as they do in production. The web container's Vite dev server serves the page. `server.proxy` in `web/vite.config.ts` sends `/api/*`, `/.well-known/*` and `/health` to `LIFE_API_UPSTREAM`, the same paths production's Caddyfile sends. The proxy adds `Life-Edge-Secret` from the container's `EDGE_SECRET`, which compose fills from `tests/testing.env`, so each request runs as the person, as it does behind production's edge. The api port answers without the secret, so only a bearer token gets in there.
 
-The API and the scheduler run `life:life-test-<checkout>`, which the stack builds on its first start. So each stack's venv comes from its own checkout's lockfile, and a `testing rebuild` in one checkout reaches no other.
+The API runs `life:life-test-<checkout>`, which the stack builds on its first start. So each stack's venv comes from its own checkout's lockfile, and a `testing rebuild` in one checkout reaches no other.
 
 The installed `lifeops` is a symlink into the checkout that ran `lifeops install`. Run through it inside another checkout, it hands over to that checkout's `ops/lifeops`, so a bare `lifeops test e2e` tests the code it is run beside.
 

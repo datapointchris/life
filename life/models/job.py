@@ -30,13 +30,16 @@ class Job(Base):
         CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name='status_known'),
         Index('ix_jobs_queued_due_at', 'due_at', postgresql_where=text("status = 'queued'")),
         Index('ix_jobs_running_claimed_at', 'claimed_at', postgresql_where=text("status = 'running'")),
+        # Not partial, so an `ON CONFLICT (occurrence)` infers it. Nulls never conflict, so work queued once is never refused.
+        Index('ix_jobs_occurrence', 'occurrence', unique=True),
         {'info': {'record_changes': False}},
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     kind: Mapped[str] = mapped_column(Text, nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(postgresql.JSONB, nullable=False, server_default=text("'{}'::jsonb"))
-    # Which run of a recurring kind the row stands for. Work queued once leaves it null.
+    # Which run of a recurring kind the row stands for, as `occurrence_name` in `life/api/jobs.py` writes it.
+    # Work queued once, and a run started by hand, leave it null.
     occurrence: Mapped[str | None] = mapped_column(Text, nullable=True)
     due_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default='queued')
@@ -57,3 +60,19 @@ class Job(Base):
 
     def __repr__(self) -> str:
         return f'Job(id={self.id!r}, kind={self.kind!r}, status={self.status!r}, attempt={self.attempt!r})'
+
+
+class JobKindPause(Base):
+    """A recurring kind that the queue's tick leaves unqueued. A row means paused, until `until` passes.
+
+    A pause with no `until` holds until it is resumed, which deletes the row.
+    """
+
+    __tablename__ = 'job_kinds_paused'
+
+    kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    paused_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    until: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    def __repr__(self) -> str:
+        return f'JobKindPause(kind={self.kind!r}, until={self.until!r})'

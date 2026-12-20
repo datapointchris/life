@@ -13,7 +13,6 @@ from tests.test_data import habitcategories
 from tests.test_data import money_wasted
 from tests.test_data import patterns
 from tests.test_data import recipes
-from tests.test_data import scheduler
 from tests.test_data import shopping
 from tests.test_data import strains
 from tests.test_data import tasks
@@ -39,7 +38,6 @@ __all__ = [
     # 'habitscompleted' - now inserted via HabitCategory.completed_habits relationship
     'money_wasted',
     'recipes',
-    'scheduler',
     'shopping',
     'strains',
     'tasks',

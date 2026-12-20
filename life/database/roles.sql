@@ -1,6 +1,6 @@
 -- Brings the database's two login roles to what life declares, run as the server's superuser
 -- before the migrations. The owner is named for the database: it owns every object and the
--- migrations log in as it. `<database>_app` is what the API and the scheduler log in as: it holds
+-- migrations log in as it. `<database>_app` is what the API logs in as: it holds
 -- DML on every table and usage on every sequence, now and on what the owner creates later, and no
 -- DDL. A migration narrows it further, as the audit trail's reconcile does, and the convergence ends
 -- by running that reconcile, so a convergence no migration follows leaves the trail read-only too.

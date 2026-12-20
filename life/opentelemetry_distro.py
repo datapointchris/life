@@ -1,6 +1,6 @@
 """The distro and configurator `opentelemetry-instrument` loads for this app.
 
-The API and the scheduler start under `opentelemetry-instrument`, which finds
+The API starts under `opentelemetry-instrument`, which finds
 these two through this package's entry points. A process whose environment
 names an OTLP endpoint exports its traces there over HTTP. One that names none
 keeps the SDK disabled and instruments no library, so an install that sets no

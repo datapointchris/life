@@ -94,14 +94,14 @@ X-Request-ID: abc12345 (optional)
 
 ### Traces
 
-The API and the scheduler start under `opentelemetry-instrument`, which loads the distro in `life/opentelemetry_distro.py`. Where `OTEL_EXPORTER_OTLP_ENDPOINT` names a collector, each process exports its spans there over OTLP/HTTP: the request's route, its SQL, each queued job's run, and each page `get_page` fetches. Where none is named, nothing is instrumented and nothing is exported. `/health` is never traced.
+The API starts under `opentelemetry-instrument`, which loads the distro in `life/opentelemetry_distro.py`. Where `OTEL_EXPORTER_OTLP_ENDPOINT` names a collector, each process exports its spans there over OTLP/HTTP: the request's route, its SQL, each queued job's run, and each page `get_page` fetches. Where none is named, nothing is instrumented and nothing is exported. `/health` is never traced.
 
 A bulk article import stores the enqueuing request's `traceparent` and `baggage` on each queued item. The worker imports each item in an `article_import` span under that request, so the import shows in the caller's trace. Its poll of the empty queue every few seconds makes no span.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | The collector's OTLP/HTTP base URL. Unset turns tracing off. |
-| `OTEL_SERVICE_NAME` | `unknown_service` | The spans' `service.name`. Production sets `life-api` and `life-scheduler`. |
+| `OTEL_SERVICE_NAME` | `unknown_service` | The spans' `service.name`. Production sets `life-api`. |
 | `OTEL_RESOURCE_ATTRIBUTES` | unset | Extra resource attributes. Production adds the environment and the deploy color. |
 
 Every other `OTEL_*` variable the SDK reads still applies, and overrides the distro's defaults.
@@ -140,7 +140,7 @@ A log record carries the trace of the span active when it was written, else of t
 
 #### The dev stack's Collector
 
-The dev stack runs an OpenTelemetry Collector of its own, the `otel-collector` service, configured by `deploy-containers/otel-collector/dev.yaml`. The dev api and scheduler send to it at `http://otel-collector:4318`, as `life-api` and `life-scheduler`. The browser posts to its published port, `http://127.0.0.1:14318`, which the dev `web` service passes as `VITE_OTEL_ENDPOINT`. The host port is not 4318, so a Collector the host runs keeps that one. Its receiver answers CORS for the dev page's origin, so the browser needs no token.
+The dev stack runs an OpenTelemetry Collector of its own, the `otel-collector` service, configured by `deploy-containers/otel-collector/dev.yaml`. The dev api sends to it at `http://otel-collector:4318`, as `life-api`. The browser posts to its published port, `http://127.0.0.1:14318`, which the dev `web` service passes as `VITE_OTEL_ENDPOINT`. The host port is not 4318, so a Collector the host runs keeps that one. Its receiver answers CORS for the dev page's origin, so the browser needs no token.
 
 The Collector stamps every record `deployment.environment.name=development`, so dev records sit beside production's in one store and one filter separates them.
 
@@ -152,16 +152,16 @@ The Collector stamps every record `deployment.environment.name=development`, so 
 
 A change to the variable takes effect on the next `lifeops dev restart`.
 
-### Scheduler Job Correlation
+### Queued Job Correlation
 
-Scheduler jobs are not request-scoped, so they get their own correlation token.
-The `@job_logger` decorator in `life/scheduler/jobs.py` opens a span named for
-the job, holding a per-invocation `job_run_id` (8-hex) as `job.run_id`. It binds
-the same id into structlog contextvars for the lifetime of the job, and
-persists it on the `SchedulerJobRun` row written at the end. Every log line a
-job emits carries the `job_run_id` and the span's `trace_id`. A log store finds
-a single execution by its `job_run_id`, and joins it to the DB record and the
-trace by the same ids.
+Each queued job runs in a `SpanKind.CONSUMER` span named for its kind, with
+`job.id`, `job.kind`, `job.attempt` and `job.failures`. `run` in
+`life/api/jobs.py` binds `job_id`, `job_kind` and the queuing request's
+`request_id` into structlog's context for the run. Every log line a job emits
+carries them and the span's `trace_id`. A log store finds one run by its
+`job_id`, which is the row's id in `jobs` and the audit trail's `job_run_id`.
+A daily task's run has no request behind it, so its span starts a trace of its
+own.
 
 ## Viewing Logs
 
@@ -175,7 +175,6 @@ Use the CLI to view colored logs that persist across container restarts:
 
 # Specific service
 ./ops/lifeops dev logs api
-./ops/lifeops dev logs scheduler
 ./ops/lifeops dev logs web
 ```
 

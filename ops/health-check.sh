@@ -124,7 +124,6 @@ check_containers() {
         "life-dev-api"
         "life-dev-web"
         "life-dev-postgres"
-        "life-dev-scheduler"
         "life-dev-otel-collector"
       )
       ;;
@@ -138,7 +137,6 @@ check_containers() {
         "${LIFE_TEST_PROJECT}-api"
         "${LIFE_TEST_PROJECT}-web"
         "${LIFE_TEST_PROJECT}-postgres"
-        "${LIFE_TEST_PROJECT}-scheduler"
       )
       ;;
     prod)
@@ -156,7 +154,6 @@ check_containers() {
           "life-infra-redis"
           "life-${active_color}-api"
           "life-${active_color}-web"
-          "life-${active_color}-scheduler"
         )
         print_info "Blue/green active color: $active_color"
       else
@@ -167,7 +164,6 @@ check_containers() {
           "life-prod-web"
           "life-prod-postgres"
           "life-prod-redis"
-          "life-prod-scheduler"
         )
       fi
       ;;

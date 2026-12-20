@@ -16,7 +16,6 @@ and nothing fails when it does.
 | `traefik`   | Production's reverse proxy        |
 | `api`       | FastAPI backend                   |
 | `web`       | Vue 3 SPA, and the proxy to `api` |
-| `scheduler` | APScheduler background jobs       |
 | `postgres`  | Application database              |
 | `redis`     | Production files only, unread     |
 
@@ -31,7 +30,7 @@ Each file stands alone. `docker-compose.yml` is life-lxc's single-color producti
 | `docker-compose.dev.yml`   | Local development, on fixed 127.0.0.1 ports                 |
 | `docker-compose.test.yml`  | Each checkout's test stack, on 127.0.0.1 ports Docker picks |
 | `docker-compose.infra.yml` | Production Traefik, Postgres and Redis                      |
-| `docker-compose.app.yml`   | Production api, vue and scheduler, one color                |
+| `docker-compose.app.yml`   | Production api and vue, one color                           |
 
 `lifeops {dev,testing,prod} docker [service]` prints the resolved result for
 an environment.
@@ -71,7 +70,7 @@ in place. See [Configuration](../configuration.md).
 Two Dockerfiles, because the Python services and the frontend are built
 differently.
 
-`Dockerfile` at the root builds `api` and `scheduler`. It is multi-stage —
+`Dockerfile` at the root builds `api`. It is multi-stage —
 `base`, `development`, `testing`, `production-builder`, `production` — so a
 build always passes `--target`. Dependencies are installed with `uv`. The
 `production` stage runs as a non-root user. `development` and `testing` run as

@@ -166,35 +166,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.services.web.loadbalancer.server.port=8080"
 
-  # Scheduler Service - Production configuration
-  scheduler:
-    <<: *app-build
-    container_name: life-prod-scheduler
-    # Production scheduler command
-    command: python -m life.wsgi_scheduler
-    env_file: .env
-    environment:
-      - ENVIRONMENT=production
-      - LOG_FORMAT=${LOG_FORMAT:-json}
-      - LOG_LEVEL=${LOG_LEVEL:-INFO}
-      - LOG_COLORS=${LOG_COLORS:-false}
-    networks:
-      - default
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: always
-    # Disable health check for scheduler (no HTTP server)
-    healthcheck:
-      disable: true
-    working_dir: /app
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-        tag: "scheduler"
-
 # Production volumes with explicit names (prevents project-name prefix issues)
 volumes:
   postgres_data:

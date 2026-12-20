@@ -7,9 +7,10 @@ The API mounts the admin router behind `caller`, like every other router.
 
 ## Scheduler
 
-`/admin/scheduler` lists the APScheduler jobs in the jobstore with their next run.
-Each can be paused, resumed or deleted.
-The page also shows the run history the scheduler records in the database.
+`/admin/scheduler` lists the job queue's recurring tasks, autotasks and autofun.
+Each row shows the next due time, the pause, the last run and its outcome, with a failed run's error.
+Each task can be paused, until a day or until resumed, and run now.
+Its history is the task's finished rows in `jobs`. `docs/scheduler.md` describes the queue's tick.
 
 ## Config
 
