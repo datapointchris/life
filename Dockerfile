@@ -112,3 +112,9 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:$PATH"
+
+# Left to its defaults, glibc keeps what each of the threadpool's request
+# threads frees, and resident memory climbs to the container's limit. Two
+# arenas, and every buffer of 128 KiB or more mapped on its own, keep it level.
+ENV MALLOC_ARENA_MAX=2 \
+    MALLOC_MMAP_THRESHOLD_=131072

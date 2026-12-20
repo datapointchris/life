@@ -1,0 +1,134 @@
+# The web app: Caddy serving the built page, and passing /api, /.well-known and
+# /health to the life-api Service beside it. So the browser sees one origin,
+# and nothing needs CORS.
+#
+# The cluster supplies what this directory does not create:
+#
+# - A route sending every path on life's hosts to this Service, ranked below
+#   the API's route for /health and /ready. Every other API path reaches
+#   life-api through it.
+# - The NetworkPolicies that let the route reach this pod, let this pod reach
+#   life-api on port 8000 and the cluster's DNS, and let life-api accept it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: life-web
+  labels:
+    app.kubernetes.io/instance: life-web
+    app.kubernetes.io/component: web
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: life-web
+  labels:
+    app.kubernetes.io/instance: life-web
+    app.kubernetes.io/component: web
+spec:
+  selector:
+    app.kubernetes.io/name: life
+    app.kubernetes.io/instance: life-web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: life-web
+  labels:
+    app.kubernetes.io/instance: life-web
+    app.kubernetes.io/component: web
+  annotations:
+    kubernetes.io/description: The life web app, serving its page and passing the API's paths to life-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: life
+      app.kubernetes.io/instance: life-web
+  # The new pod is ready before the old one stops, so a release drops no requests.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: life-web
+        app.kubernetes.io/component: web
+    spec:
+      serviceAccountName: life-web
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The pod names its uid, because an admission policy reads the pod spec and
+      # never the image's USER. 10028 is the image's USER too.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10028
+        runAsGroup: 10028
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: life-web
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          # The image refuses to start without it.
+          env:
+            - name: LIFE_API_UPSTREAM
+              value: life-api:8000
+          # Endpoints drop a terminating pod a moment after TERM reaches it, so
+          # the sleep keeps it accepting until no proxy routes to it.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          # The page, which Caddy serves itself. /health would read the API
+          # through the proxy, and restart this pod whenever the API is down.
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          # The limit equals the request, so the pod never uses more memory
+          # than the scheduler set aside for it. It starts from projects-web's
+          # measured 96Mi, the same Caddy serving a built page, until life-web's
+          # own working set is read with `kubectl top pod --containers`.
+          resources:
+            requests:
+              cpu: 10m
+              memory: 96Mi
+            limits:
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          # Caddy writes its instance id under /data and its config state under
+          # /config, so each is a writable volume over the read-only root.
+          volumeMounts:
+            - name: caddy-data
+              mountPath: /data
+            - name: caddy-config
+              mountPath: /config
+      volumes:
+        - name: caddy-data
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: caddy-config
+          emptyDir:
+            sizeLimit: 16Mi

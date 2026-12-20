@@ -1,0 +1,225 @@
+# The life API: a Deployment behind a Service. Its job queue runs as a thread
+# inside each uvicorn worker, against the same Postgres, so it holds no state
+# a replacement pod would lose.
+#
+# The cluster supplies what this directory does not create:
+#
+# - A ConfigMap named life-settings, holding every setting life/config.py reads
+#   as an environment variable, except the Postgres login and the three
+#   secrets below. ENVIRONMENT, PERSON_EMAIL, PUBLIC_URL and
+#   OTEL_EXPORTER_OTLP_ENDPOINT are among them.
+# - A Secret named postgres-app, holding the Postgres login as POSTGRES_HOST,
+#   POSTGRES_PORT, POSTGRES_USERNAME, POSTGRES_PASSWORD and POSTGRES_DB, for
+#   role life_app. It reads and writes every table and changes no schema. The
+#   migration Job alone logs in as the owner.
+# - A Secret named life-secrets, holding AI_ANTHROPIC_OAUTH_TOKEN,
+#   YPL_CLIENT_SECRET and EDGE_SECRET. Production refuses to start without
+#   EDGE_SECRET.
+# - A route for /health and /ready on each of life's hosts, ranked above
+#   life-web's catch-all, for a reader outside the cluster. life-web's Caddy
+#   would answer /ready with the page. The kubelet probes the pod directly.
+# - Each NetworkPolicy the pod reaches Postgres, ypl, the telemetry collector
+#   and the outside web through, and the one letting life-web reach it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: life-api
+  labels:
+    app.kubernetes.io/instance: life-api
+    app.kubernetes.io/component: api
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: life-api
+  labels:
+    app.kubernetes.io/instance: life-api
+    app.kubernetes.io/component: api
+spec:
+  selector:
+    app.kubernetes.io/name: life
+    app.kubernetes.io/instance: life-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: life-api
+  labels:
+    app.kubernetes.io/instance: life-api
+    app.kubernetes.io/component: api
+  annotations:
+    kubernetes.io/description: The life HTTP API, serving /api/v1 to the web app and the CLI over Postgres, and running its job queue
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: life
+      app.kubernetes.io/instance: life-api
+  # The new pod is ready before the old one stops, so a release drops no requests.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: life-api
+        app.kubernetes.io/component: api
+    spec:
+      serviceAccountName: life-api
+      automountServiceAccountToken: false
+      # Service links would put POSTGRES_PORT=tcp://<ip>:5432 in the environment
+      # wherever a Service named postgres shares the namespace, and the API reads
+      # POSTGRES_PORT as a number.
+      enableServiceLinks: false
+      # The pod names its uid, because an admission policy reads the pod spec and
+      # never the image's USER. 10300 is the image's USER too.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10300
+        runAsGroup: 10300
+        seccompProfile:
+          type: RuntimeDefault
+      # Covers the preStop sleep, uvicorn finishing the requests already open,
+      # and the job worker's three seconds to hand back the rows it holds.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: api
+          image: life
+          imagePullPolicy: IfNotPresent
+          # The image sets no command. Each uvicorn worker is a fresh interpreter
+          # that runs the launcher's sitecustomize again, so every worker
+          # installs and flushes its own tracer.
+          command:
+            - opentelemetry-instrument
+            - uvicorn
+            - life.wsgi_api:api
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8000"
+            - --workers
+            - "4"
+            - --no-access-log
+          ports:
+            - name: http
+              containerPort: 8000
+          # Listed last, the Secret wins over any key of the same name in the ConfigMap.
+          envFrom:
+            - configMapRef:
+                name: life-settings
+            - secretRef:
+                name: life-secrets
+          # An env entry wins over envFrom, so the login always comes from postgres-app.
+          env:
+            # The Claude Code CLI that each AI call starts keeps its state here.
+            - name: HOME
+              value: /home/ichrisbirch
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            # The span contracts read ServiceName life-api.
+            - name: OTEL_SERVICE_NAME
+              value: life-api
+            # The telemetry forwarder makes k8s.node.name a span's host.name.
+            # NODE_NAME has to come first in this list for $(NODE_NAME) to expand.
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: deployment.environment.name=production,k8s.node.name=$(NODE_NAME)
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-app
+                  key: POSTGRES_HOST
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-app
+                  key: POSTGRES_PORT
+            - name: POSTGRES_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-app
+                  key: POSTGRES_USERNAME
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-app
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-app
+                  key: POSTGRES_DB
+          # Endpoints drop a terminating pod a moment after TERM reaches it, so
+          # the sleep keeps it accepting until no proxy routes to it.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          # Each uvicorn worker imports the app on start, which takes seconds.
+          # So liveness waits until /health first answers, for up to two
+          # minutes.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          # /ready answers 503 until Postgres has answered the worker once, and
+          # 200 after, so a Postgres outage is answered per request with the
+          # API's own error rather than taking the pod out of the Service.
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # At rest, `docker stats` read life-lxc's API at 1004 MiB with
+          # --workers 4 on 2026-12-19. On 2026-12-20, the same uvicorn command
+          # ran from a checkout against a local Postgres. Pss and Rss from
+          # /proc/<pid>/smaps_rollup, summed over uvicorn and its workers, read
+          # 838 MiB proportional and 986 MiB resident. Each AI call adds a
+          # Claude Code process, whose memory is not yet measured, and the
+          # 532 MiB above the reading is for it. The limit equals the request,
+          # so the pod never uses more memory than the scheduler set aside for
+          # it.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 1536Mi
+            limits:
+              memory: 1536Mi
+              ephemeral-storage: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          # The Claude Code CLI writes its config and session files under the
+          # home directory, and it and Python write scratch files under /tmp.
+          volumeMounts:
+            - name: home
+              mountPath: /home/ichrisbirch
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: home
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

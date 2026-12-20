@@ -29,7 +29,9 @@ generated from declared components
 ├── go-cli      build, vet, test, golangci-lint, govulncheck
 ├── vue-web     eslint, npm run build (vue-tsc + vite)
 ├── terraform   fmt, init, validate, test
-└── shell       shellcheck, shfmt, bats
+├── shell       shellcheck, shfmt, bats
+└── kubernetes  kustomize build of each path under deploy/, then
+                  kubeconform and kube-linter on what it rendered
 
 custom, because no generated block covers them
 ├── vue-unit          vitest run
@@ -64,6 +66,51 @@ The project is `life-test-<repository name>`, after the checkout's directory. Ea
 runs on its own hosted VM, so no two jobs share a Docker daemon. The job saves
 the stack's logs to `web/test-results/stack.log` and uploads that
 directory with the JSON report, on a pass as well as a failure.
+
+## Release Workflow
+
+`release.yml` runs on every push to main, once `validate` passes. It publishes
+two deployments of the app and the CLI, and each carries a version of its own.
+
+```text
+release.yml
+├── validate                validate.yml, called
+├── images                  life and life-web, tagged sha-<12> and latest
+│   └── deploy-directory    life/deploy:sha-<12>, which life-lxc's webhook deploys
+├── release                 vX.Y.Z on the repository's root, through go-semantic-release
+│   └── app-version         the version release cut, or the v* tag already on the commit
+│       └── publish-manifests   needs app-version and images, and runs only where one names a version:
+│                                 tags both images X.Y.Z, pushes life/manifests:X.Y.Z,
+│                                 signs all three with cosign and verifies them
+└── version                 cli/vX.Y.Z through svu, from commits under cli/
+    ├── build               the CLI for linux and darwin, amd64 and arm64
+    └── publish             its GitHub release with the archives and checksums
+```
+
+- **life-lxc's deploy waits on each `images` job and on `deploy-directory` by
+  name.** They are `Build & Push Image — life`, `Build & Push Image — life-web`
+  and `Push the deploy directory`. Renaming one stops its deploys. homelab's
+  `containers/app-ops-lxc/webhooks/scripts/deploy-life.sh` names them.
+- **The app's stream holds the major at 0.** go-semantic-release reads only
+  tags that parse as semver, so `cli/v*` neither feeds it nor is cut by it. A
+  push whose commits call for no version publishes no manifests.
+- **A re-run of a released commit publishes its version again.** On a re-run of
+  every job, or a dispatch, `release` finds no change since the tag and names no
+  version. `app-version` then reads the `v*` tag on the commit. So
+  `publish-manifests` pushes `manifests:X.Y.Z` again, with `--reproducible`.
+- **The manifests are `deploy/` with both images pinned by digest.**
+  `release/pin-manifests` copies the directory, sets each image with
+  `kustomize edit set image`, labels every object `app.kubernetes.io/version`,
+  and builds each path. `release/install-tools` installs flux, kustomize and
+  cosign at the versions and SHA-256 sums it pins.
+- **Each signature is keyless.** Its certificate names `release.yml` on
+  `refs/heads/main`. homelab's `k3s-cluster/apps/life/flux.yaml` says how the
+  cluster follows `ghcr.io/datapointchris/life/manifests`, which identity it
+  verifies, and in what order it applies `migrate/` and `app/`.
+- **The CLI's GitHub releases share the repository's release list.** Each
+  reader of them filters on the `cli/` prefix: `TagPrefix` in
+  `cli/internal/cli/update.go` for `life update`, and `release_tag_prefix` on
+  dotfiles' `life` entry in `install/packages.yml`.
 
 ## Deploy MkDocs Workflow
 

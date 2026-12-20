@@ -10,6 +10,9 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 logger = structlog.get_logger()
 
+# The container's probes, which call these every few seconds and are logged nowhere.
+PROBE_PATHS = frozenset({'/health', '/ready'})
+
 
 def request_trace_id(request: Request) -> str | None:
     """The trace the request runs in: this server's span where it has one, else the caller's traceparent."""
@@ -45,7 +48,7 @@ class ResponseLoggerMiddleware(BaseHTTPMiddleware):
         if trace.get_current_span().get_span_context().is_valid:
             TraceContextTextMapPropagator().inject(response.headers)
 
-        if request.method == 'GET' and request.url.path == '/health':
+        if request.method == 'GET' and request.url.path in PROBE_PATHS:
             structlog.contextvars.clear_contextvars()
             return response
 

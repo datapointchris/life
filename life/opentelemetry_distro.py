@@ -26,9 +26,10 @@ from opentelemetry.sdk.environment_variables import OTEL_EXPORTER_OTLP_TRACES_EN
 from opentelemetry.sdk.environment_variables import OTEL_SDK_DISABLED
 from opentelemetry.sdk.trace import SpanProcessor
 
-# The container healthcheck calls it every thirty seconds, and its span would
-# name neither a caller nor any work. A pattern is searched for in the full URL.
-UNTRACED_URLS = '/health$'
+# The container's probes call these every few seconds, and their spans would
+# name neither a caller nor any work. Each comma-separated pattern is searched
+# for in the full URL.
+UNTRACED_URLS = '/health$,/ready$'
 RESOURCE_DETECTORS = 'otel,host,process,service_instance'
 
 

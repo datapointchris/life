@@ -140,8 +140,6 @@ class Settings:
         self.global_timezone = 'US/Eastern'
         self.protocol = os.environ['PROTOCOL']
         self.domain: str = os.environ.get('DOMAIN', 'ichrisbirch.com')
-        # The blue/green color the deploy started this process as; unset outside production.
-        self.deploy_color: str | None = os.environ.get('DEPLOY_COLOR') or None
 
         self.ai = AISettings()
         self.auth = AuthSettings()
