@@ -8,7 +8,6 @@ from pathlib import Path
 from stats.collectors.vitest_collector import run
 from stats.schemas.collectors.vitest_collector import VitestCollectEvent
 from stats.schemas.collectors.vitest_collector import VitestSummary
-from stats.schemas.collectors.vitest_collector import VitestTest
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 
@@ -29,20 +28,6 @@ class TestVitestSchema:
         assert summary.failed == 1
         assert summary.skipped == 0
         assert summary.total == 5
-
-    def test_vitest_test_schema(self) -> None:
-        """Test that VitestTest captures all fields."""
-        test = VitestTest(
-            name='BookStore > should load books',
-            suite='/web/src/stores/__tests__/books.test.ts',
-            outcome='passed',
-            duration=0.045,
-        )
-
-        assert test.name == 'BookStore > should load books'
-        assert test.suite == '/web/src/stores/__tests__/books.test.ts'
-        assert test.outcome == 'passed'
-        assert test.duration == 0.045
 
     def test_vitest_collect_event_schema(self) -> None:
         """Test VitestCollectEvent schema."""

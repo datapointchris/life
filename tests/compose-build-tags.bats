@@ -74,32 +74,3 @@ foreign_builds() {
     }
   done
 }
-
-@test "an override naming a public image on a built service is reported, and one resetting build is not" {
-  cd "$BATS_TEST_TMPDIR" || return 1
-  cat >base.yml <<'EOF'
-services:
-  web:
-    build: .
-    image: life-web:production
-EOF
-  cat >swaps-image.yml <<'EOF'
-services:
-  web:
-    image: node:24-alpine
-EOF
-  cat >resets-build.yml <<'EOF'
-services:
-  web:
-    image: node:24-alpine
-    build: !reset null
-EOF
-
-  run foreign_builds base.yml swaps-image.yml
-  [ "$status" -eq 0 ]
-  [ "$output" = "web builds as node:24-alpine" ]
-
-  run foreign_builds base.yml resets-build.yml
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-}

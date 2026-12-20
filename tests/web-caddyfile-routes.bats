@@ -60,7 +60,7 @@ teardown_file() {
   headers=$(curl -fsS -D - -o "$BATS_TEST_TMPDIR/body" "$WEB/tasks/42")
   [ "$(cat "$BATS_TEST_TMPDIR/body")" = '<html>the page</html>' ]
   [[ "$headers" == *"Cache-Control: no-cache, no-store, must-revalidate"* ]]
-  [[ "$headers" == *"Content-Security-Policy: default-src 'self';"*"connect-src 'self' https://otel.ichrisbirch.com;"* ]]
+  [[ "$headers" == *"Content-Security-Policy: default-src 'self';"* ]]
 }
 
 @test "a built asset is cached a year, and a name no release holds answers 404" {

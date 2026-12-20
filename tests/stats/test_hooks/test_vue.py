@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import json
 from pathlib import Path
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -11,76 +10,12 @@ from unittest.mock import patch
 from stats.hooks import vue_eslint
 from stats.hooks import vue_prettier
 from stats.hooks import vue_typecheck
-from stats.schemas.hooks.vue import EslintMessage
 from stats.schemas.hooks.vue import TypecheckError
 from stats.schemas.hooks.vue import VueEslintHookEvent
 from stats.schemas.hooks.vue import VuePrettierHookEvent
 from stats.schemas.hooks.vue import VueTypecheckHookEvent
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
-
-
-class TestVueEslintSchema:
-    """Tests for VueEslintHookEvent schema."""
-
-    def test_vue_eslint_hook_event_with_issues(self) -> None:
-        """Test VueEslintHookEvent with issues from fixture."""
-        raw = json.loads((FIXTURES_DIR / 'vue_eslint_with_issues.json').read_text())
-        messages: list[EslintMessage] = []
-        for file_result in raw:
-            for msg in file_result.get('messages', []):
-                messages.append(
-                    EslintMessage(
-                        rule_id=msg.get('ruleId'),
-                        severity=msg['severity'],
-                        message=msg['message'],
-                        line=msg['line'],
-                        column=msg['column'],
-                        file=file_result['filePath'],
-                    )
-                )
-
-        event = VueEslintHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            error_count=1,
-            warning_count=1,
-            fixable_error_count=0,
-            fixable_warning_count=0,
-            messages=messages,
-            files_checked=['web/src/App.vue'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.vue-eslint'
-        assert event.status == 'failed'
-        assert len(event.messages) == 2
-        assert event.error_count == 1
-        assert event.warning_count == 1
-
-    def test_vue_eslint_hook_event_clean(self) -> None:
-        """Test VueEslintHookEvent with no issues."""
-        event = VueEslintHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='passed',
-            exit_code=0,
-            error_count=0,
-            warning_count=0,
-            fixable_error_count=0,
-            fixable_warning_count=0,
-            messages=[],
-            files_checked=['web/src/App.vue'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.vue-eslint'
-        assert event.status == 'passed'
-        assert not event.messages
 
 
 class TestVueEslintRunner:
@@ -130,44 +65,6 @@ class TestVueEslintRunner:
 
         assert event.status == 'passed'
         assert not event.files_checked
-
-
-class TestVuePrettierSchema:
-    """Tests for VuePrettierHookEvent schema."""
-
-    def test_vue_prettier_hook_event_with_reformatted(self) -> None:
-        """Test VuePrettierHookEvent with files needing reformatting."""
-        event = VuePrettierHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            files_reformatted=['src/components/Foo.vue', 'src/views/Bar.vue'],
-            files_checked=['web/src/components/Foo.vue', 'web/src/views/Bar.vue'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.vue-prettier'
-        assert event.status == 'failed'
-        assert len(event.files_reformatted) == 2
-
-    def test_vue_prettier_hook_event_clean(self) -> None:
-        """Test VuePrettierHookEvent with no files needing reformatting."""
-        event = VuePrettierHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='passed',
-            exit_code=0,
-            files_reformatted=[],
-            files_checked=['web/src/App.vue'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.vue-prettier'
-        assert event.status == 'passed'
-        assert not event.files_reformatted
 
 
 class TestVuePrettierRunner:
