@@ -109,10 +109,10 @@ EOF
   grep -q "^compose --project-name ${PROJECT} .* exec --user $(id -u):$(id -g) --env HOME=/tmp --env LIFE_WEB_STACK_URL=http://127.0.0.1:5173 -T web npx playwright test e2e/tasks.spec.ts --trace on\$" "$DOCKER_CALLS"
 }
 
-@test "under CI the stack takes the CI compose file and Playwright sees CI" {
+@test "under CI Playwright sees CI, on the stack a workstation runs" {
   CI=true run "$REPO_ROOT/ops/lifeops" test e2e
   [ "$status" -eq 0 ]
-  grep -q "^compose --project-name ${PROJECT} .* -f docker-compose.ci.yml exec .* --env CI=true web npx playwright test\$" "$DOCKER_CALLS"
+  grep -q "^compose --project-name ${PROJECT} .* -f docker-compose.test.yml exec .* --env CI=true web npx playwright test\$" "$DOCKER_CALLS"
 }
 
 @test "every verb that brings the stack up or writes its database refuses a same-named clone's stack" {

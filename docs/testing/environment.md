@@ -124,7 +124,7 @@ The migrations create every schema they write into, so a database needs nothing 
 
 The Python job runs pytest on the runner, which starts its own Postgres and Redis exactly as a workstation does. It needs nothing but Docker: its configuration is the committed `tests/testing.env`.
 
-The e2e job runs `./ops/lifeops testing start` and then `./ops/lifeops test e2e`, the same commands as a workstation. Under `CI=true`, `lifeops` adds `docker-compose.ci.yml`, which drops the API's Docker socket mount, and passes `CI` into the web container, where the Playwright config turns on retries and forbids `.only`. On a runner the checkout directory is the repository's name, so the project is `life-test-<repository name>`.
+The e2e job runs `./ops/lifeops testing start` and then `./ops/lifeops test e2e`, the same commands as a workstation. Under `CI=true`, `lifeops` passes `CI` into the web container, where the Playwright config turns on retries and forbids `.only`. On a runner the checkout directory is the repository's name, so the project is `life-test-<repository name>`.
 
 ## Troubleshooting
 
@@ -161,7 +161,6 @@ gh run view <run-id> --log-failed
 | --- | --- |
 | `docker-compose.yml` | life-lxc's production, and the images pytest's services use |
 | `docker-compose.test.yml` | The per-checkout test stack, standing alone: project-scoped names, 127.0.0.1 ports Docker picks, Playwright's image for web |
-| `docker-compose.ci.yml` | CI-specific overrides, added by `lifeops` under `CI=true` |
 | `web/vite.config.ts` | The dev server's proxy of the API's paths, with the edge secret |
 | `tests/environment.py` | `PrivateServices`, pytest's Postgres and Redis |
 | `tests/conftest.py` | Pytest fixtures |

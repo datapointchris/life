@@ -31,7 +31,6 @@ Each file stands alone, except CI's, which `lifeops` adds over the test file.
 | `docker-compose.yml`       | Single-color production on life-lxc                         |
 | `docker-compose.dev.yml`   | Local development, on fixed 127.0.0.1 ports                 |
 | `docker-compose.test.yml`  | Each checkout's test stack, on 127.0.0.1 ports Docker picks |
-| `docker-compose.ci.yml`    | GitHub Actions, added by `lifeops` under `CI=true`          |
 | `docker-compose.infra.yml` | Production Traefik, Postgres and Redis                      |
 | `docker-compose.app.yml`   | Production api, vue and scheduler, one color                |
 

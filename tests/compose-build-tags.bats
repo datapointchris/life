@@ -8,13 +8,11 @@
 # which applies anchors, !reset, !override and the order the files stack in.
 
 # Each set as its runner passes it: lifeops for prod, dev, test and infra, and
-# for ci when CI=true, and the blue/green deploy for app. The dev and test
-# files each stand alone.
+# the blue/green deploy for app. The dev and test files each stand alone.
 COMPOSE_SETS=(
   "docker-compose.yml"
   "docker-compose.dev.yml"
   "docker-compose.test.yml"
-  "docker-compose.test.yml docker-compose.ci.yml"
   "docker-compose.infra.yml"
   "docker-compose.app.yml"
 )

@@ -53,9 +53,6 @@ export LIFE_TEST_PROJECT
 # port from the service that replaced it.
 COMPOSE_DEV="env COMPOSE_REMOVE_ORPHANS=true docker compose --project-name life-dev -f docker-compose.dev.yml"
 COMPOSE_TEST="env COMPOSE_REMOVE_ORPHANS=true docker compose --project-name $LIFE_TEST_PROJECT --env-file tests/testing.env -f docker-compose.test.yml"
-if [[ "${CI:-}" == true ]]; then
-  COMPOSE_TEST+=" -f docker-compose.ci.yml"
-fi
 COMPOSE_PROD="docker compose --project-name life-prod -f docker-compose.yml"
 
 # Blue/green deployment compose commands

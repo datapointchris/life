@@ -171,13 +171,11 @@ Postgres and Redis on the runner's Docker, so a CI-only pytest failure is rarely
 about the containers.
 
 The e2e job runs `./ops/lifeops testing start` and `./ops/lifeops test e2e`, the
-commands a workstation runs. Under `CI=true`, `lifeops` adds
-`docker-compose.ci.yml`, which removes the API's Docker socket mount. Anything
-in the stack touching container status behaves differently there. The
-Playwright config also retries a failed test and refuses `.only` under CI.
+commands a workstation runs, on the same `docker-compose.test.yml`. Under
+`CI=true` the Playwright config retries a failed test and refuses `.only`.
 
-Read `CI=true ./ops/lifeops testing docker` before blaming a line in the CI
-file. It prints the compose set the job resolves.
+Read `./ops/lifeops testing docker` before blaming a line in the CI file. It
+prints the compose set the job resolves.
 
 ## Related
 
