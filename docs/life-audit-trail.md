@@ -28,9 +28,9 @@ The trigger reads three transaction-local settings: `life.actor`, `life.request_
 `life.job_run_id`. An `after_begin` listener in `life/models/record_change.py` sets them
 whenever a session begins a transaction, so they end with it.
 
-- **A person** is recorded by the user's email. `authenticated_user` binds it to the request's
-  session.
-- **A service client** is recorded by its client id. `get_scoped_client` binds it.
+- **A person** is recorded by the email `PERSON_EMAIL` names, from the browser and the CLI alike.
+  `caller` in `life/api/caller.py` binds it to the request's session.
+- **A service client** is recorded by its client id. `caller` binds that too.
 - **A scheduler job** is recorded as `scheduler/<job_name>`. The job wrapper binds `job_name` and
   `job_run_id` into structlog's context, and the listener reads them there.
 - **A bulk article import** is recorded by the user who queued it. The queue item carries the

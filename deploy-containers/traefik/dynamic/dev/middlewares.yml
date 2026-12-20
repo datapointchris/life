@@ -28,10 +28,6 @@ http:
           - "Authorization"
           - "X-Requested-With"
           - "X-Request-ID"
-          - "X-User-ID"
-          - "X-Application-ID"
-          - "X-Internal-Service"
-          - "X-Service-Key"
           # W3C Trace Context, which the SPA sends on every API request
           - "traceparent"
           - "tracestate"
@@ -54,12 +50,11 @@ http:
           X-Content-Type-Options: "nosniff"
           X-Environment: "development"
 
-    # Simulate Authelia ForwardAuth headers for dev
-    # In production, Authelia injects Remote-User/Remote-Email via ForwardAuth.
-    # In dev, this middleware fakes those headers so Vue can call the API without
-    # running a full Authelia instance.
+    # Send what the production edge sends after Authelia's ForwardAuth passes a
+    # browser request, so Vue calls the API as the person with no Authelia here.
+    # The API reads no identity header, only this secret. The dev .env's
+    # EDGE_SECRET and tests/testing.env hold the same value.
     dev-authelia-sim:
       headers:
         customRequestHeaders:
-          Remote-User: "admin@icb.com"
-          Remote-Email: "admin@icb.com"
+          Life-Edge-Secret: "life-edge-secret-for-dev-and-test"

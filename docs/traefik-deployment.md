@@ -131,18 +131,17 @@ Production's `web` router sends every path on life's hosts to the web container.
 
 ### Dev Auth Simulation
 
-In production, Authelia ForwardAuth injects `Remote-User` and `Remote-Email` headers after authentication. In dev, a Traefik middleware simulates this:
+In production, the edge adds `Life-Edge-Secret` once Authelia's ForwardAuth passes a browser request, and the API takes such a request as the person. In dev, a Traefik middleware sends the same header with a test value:
 
 ```yaml
 # deploy-containers/traefik/dynamic/dev/middlewares.yml
 dev-authelia-sim:
   headers:
     customRequestHeaders:
-      Remote-User: "admin@icb.com"
-      Remote-Email: "admin@icb.com"
+      Life-Edge-Secret: "life-edge-secret-for-dev-and-test"
 ```
 
-This middleware is applied to the API router so Vue's cross-origin API calls are authenticated without running Authelia locally.
+This middleware is applied to the API router so Vue's cross-origin API calls run as the person without running Authelia locally. The dev `.env`'s `EDGE_SECRET` holds the same value.
 
 ## 🌐 Environment URLs
 

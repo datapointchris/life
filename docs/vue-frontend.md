@@ -36,7 +36,7 @@ The Vue service starts automatically with `./ops/lifeops dev start`. It runs as 
 
 ### Auth in Development
 
-Traefik's `dev-authelia-sim` middleware injects `Remote-User` and `Remote-Email` headers on API requests, simulating what Authelia does in production. No login page or token management needed in dev.
+Traefik's `dev-authelia-sim` middleware adds the `Life-Edge-Secret` header the production edge adds, so every API request runs as the person `PERSON_EMAIL` names. No login page or token management needed in dev.
 
 ### Auth in Production
 

@@ -114,7 +114,7 @@ const testConfig: EnvironmentConfigSection[] = [
   },
   {
     name: 'auth',
-    settings: { internal_service_key: '***MASKED***' },
+    settings: { edge_secret: '***MASKED***' },
   },
 ]
 

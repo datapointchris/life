@@ -6,7 +6,7 @@ carrying one costs a constructor rather than a login.
 """
 
 from life import models
-from life.api.oidc_auth import ScopedClient
+from life.api.caller import ScopedClient
 from life.api.request_zone import request_zone
 
 

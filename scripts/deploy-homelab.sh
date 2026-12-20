@@ -407,22 +407,15 @@ run_smoke_tests() {
   fi
   log_info "web_smoke_passed" "color" "$DEPLOY_COLOR" | tee -a "$LOG_FILE"
 
-  # Run the full smoke test suite via the API's built-in endpoint
+  # Run the full smoke test suite via the API's built-in endpoint. The call
+  # reaches the API inside its container rather than through the edge, so it
+  # sends the edge's secret itself and runs as the person. The container's
+  # EDGE_SECRET comes from $INSTALL_DIR/.env, and the API refuses to start
+  # without it. curl reads the header from stdin, so no argv carries it.
   # Use -s (silent) but NOT -f so we get the response body on errors
-  local admin_email
-  admin_email=$(grep '^USERS_DEFAULT_ADMIN_USER_EMAIL=' "$INSTALL_DIR/.env" | cut -d= -f2- | tr -d '"')
-  if [[ -z "$admin_email" ]]; then
-    FAILURE_OUTPUT="USERS_DEFAULT_ADMIN_USER_EMAIL not found in .env"
-    log_error "smoke_admin_email_missing" "color" "$DEPLOY_COLOR" | tee -a "$LOG_FILE"
-    exit 1
-  fi
-  log_info "smoke_using_admin" "email" "$admin_email" | tee -a "$LOG_FILE"
-
   local smoke_output http_code
-  smoke_output=$(docker exec "life-${DEPLOY_COLOR}-api" curl -s -w '\n%{http_code}' \
-    -X POST http://localhost:8000/api/v1/admin/smoke-tests \
-    -H "Remote-User: ${admin_email}" \
-    -H "Remote-Email: ${admin_email}" 2>&1)
+  smoke_output=$(docker exec "life-${DEPLOY_COLOR}-api" sh -c \
+    "printf 'Life-Edge-Secret: %s\\n' \"\$EDGE_SECRET\" | curl -s -w '\\n%{http_code}' -X POST -H @- http://localhost:8000/api/v1/admin/smoke-tests" 2>&1)
   local curl_exit=$?
 
   # Split response body from HTTP status code (appended by -w)

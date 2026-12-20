@@ -57,11 +57,6 @@ class TestAPIErrorHandling:
         errors = error_data['errors']
         assert any(error['loc'][1] == 'name' for error in errors)
 
-    def test_unauthorized_admin_endpoint(self, test_api_logged_in):
-        """A signed-in user who is not an admin is known, so the refusal is a 403 rather than a 401."""
-        response = test_api_logged_in.get('/admin/config')
-        assert response.status_code == status.HTTP_403_FORBIDDEN
-
     def test_admin_endpoint_with_admin_user(self, test_api_logged_in_admin):
         response = test_api_logged_in_admin.get('/admin/config')
         assert response.status_code == status.HTTP_200_OK

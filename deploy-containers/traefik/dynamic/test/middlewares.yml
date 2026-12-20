@@ -30,10 +30,6 @@ http:
           - "Authorization"
           - "X-Requested-With"
           - "X-Request-ID"
-          - "X-User-ID"
-          - "X-Application-ID"
-          - "X-Internal-Service"
-          - "X-Service-Key"
           # W3C Trace Context, which the SPA sends on every API request
           - "traceparent"
           - "tracestate"
@@ -67,17 +63,15 @@ http:
         burst: 500
         period: 1s
 
-    # Simulate Authelia ForwardAuth headers for test (admin user, matching dev)
+    # Send what the production edge sends after Authelia's ForwardAuth passes a
+    # browser request. tests/testing.env's EDGE_SECRET holds the same value.
     test-authelia-sim:
       headers:
         customRequestHeaders:
-          Remote-User: "admin@icb.com"
-          Remote-Email: "admin@icb.com"
+          Life-Edge-Secret: "life-edge-secret-for-dev-and-test"
 
-    # Simulate Authelia ForwardAuth headers for admin routes in test
-    # Applied to a separate higher-priority router matching /admin/* paths.
+    # The same, on the higher-priority router matching /admin/* paths.
     test-authelia-sim-admin:
       headers:
         customRequestHeaders:
-          Remote-User: "admin@icb.com"
-          Remote-Email: "admin@icb.com"
+          Life-Edge-Secret: "life-edge-secret-for-dev-and-test"

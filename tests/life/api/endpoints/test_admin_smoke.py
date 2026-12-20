@@ -13,10 +13,6 @@ SMOKE_ENDPOINT = '/admin/smoke-tests'
 class TestSmokeTestAuth:
     """Test smoke test endpoint authentication."""
 
-    def test_smoke_requires_admin(self, test_api_logged_in):
-        response = test_api_logged_in.post(SMOKE_ENDPOINT)
-        assert response.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(response)
-
     def test_smoke_unauthenticated(self, test_api):
         response = test_api.post(SMOKE_ENDPOINT)
         assert response.status_code == status.HTTP_401_UNAUTHORIZED, show_status_and_response(response)

@@ -1742,9 +1742,9 @@ dependencies = [
     { name = "polars" },
     { name = "psutil" },
     { name = "psycopg" },
+    { name = "pyapiauth", extra = ["fastapi"] },
     { name = "pyarrow" },
     { name = "pydantic" },
-    { name = "pyjwt", extra = ["crypto"] },
     { name = "pypdf" },
     { name = "python-dotenv" },
     { name = "python-json-logger" },
@@ -1801,6 +1801,7 @@ dev = [
 test = [
     { name = "faker" },
     { name = "freezegun" },
+    { name = "pyjwt", extra = ["crypto"] },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
@@ -1837,9 +1838,9 @@ requires-dist = [
     { name = "polars", specifier = ">=0.20.31" },
     { name = "psutil", specifier = ">=7.0.0" },
     { name = "psycopg", specifier = ">=3.1.19" },
+    { name = "pyapiauth", extras = ["fastapi"], specifier = ">=0.1.1" },
     { name = "pyarrow", specifier = ">=16.1.0" },
     { name = "pydantic", specifier = ">=2.7.1" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.8.0" },
     { name = "pypdf", specifier = ">=6.19.0" },
     { name = "python-dotenv", specifier = ">=1.0.1" },
     { name = "python-json-logger", specifier = ">=2.0.7" },
@@ -1896,6 +1897,7 @@ dev = [
 test = [
     { name = "faker", specifier = ">=25.0.1" },
     { name = "freezegun", specifier = ">=1.5.1" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10" },
     { name = "pytest", specifier = ">=8.4.1" },
     { name = "pytest-asyncio", specifier = ">=0.23.6" },
     { name = "pytest-cov", specifier = ">=5.0.0" },
@@ -3115,6 +3117,24 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/98/ff/fec109ceb715d2a6b4c4a85a61af3b40c723a961e8828319fbcb15b868dc/py-1.11.0.tar.gz", hash = "sha256:51c75c4126074b472f746a24399ad32f6053d1b34b68d2fa41e558e6f4a98719", size = 207796, upload-time = "2021-11-04T17:17:01.377Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f6/f0/10642828a8dfb741e5f3fbaac830550a518a775c7fff6f04a007259b0548/py-1.11.0-py2.py3-none-any.whl", hash = "sha256:607c53218732647dff4acdfcd50cb62615cedf612e72d1724fb1a0cc6405b378", size = 98708, upload-time = "2021-11-04T17:17:00.152Z" },
+]
+
+[[package]]
+name = "pyapiauth"
+version = "0.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx2" },
+    { name = "pyjwt", extra = ["crypto"] },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/40/d8/07503997ddf3666df0115a26fb0cb5d947d24f76e8c5f76131f7cdc88d31/pyapiauth-0.1.1.tar.gz", hash = "sha256:41140fb1d85155a6d59c31e5129a9fad4563d7b8f0ddfb8f1e95ac94add130bb", size = 10591, upload-time = "2026-11-15T22:35:31.675Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ca/29/1357dee1f56454a90d5356c0f9e0553e11fa63526c246be711234e254937/pyapiauth-0.1.1-py3-none-any.whl", hash = "sha256:f51c447f68fcc53dd0f4ffac72f7ba80d8bf2f393188157ab8b82bc546a8e3f2", size = 11195, upload-time = "2026-11-15T22:35:30.856Z" },
+]
+
+[package.optional-dependencies]
+fastapi = [
+    { name = "fastapi" },
 ]
 
 [[package]]

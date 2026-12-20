@@ -2,7 +2,7 @@
 
 The admin area is the Vue app's `/admin` pages, and only an admin user reaches them.
 The Vue router checks the `requiresAdmin` route meta, which spares a non-admin a page of errors.
-The API enforces it with a router-level `get_admin_user` dependency on the admin router, in `life/api/main.py`.
+The API mounts the admin router behind `caller`, like every other router, so the page check is the only gate: every browser request is the one person.
 
 ## System
 
@@ -44,7 +44,7 @@ The page also shows the run history the scheduler records in the database.
 ## Users
 
 `/admin/users` lists every user account, and grants or revokes admin through `PATCH /users/{id}`.
-That route answers 403 to `is_admin` from anyone but an admin or the internal service, so a user cannot promote themselves.
+That route answers 403 to `is_admin` from anyone but an admin, so a user cannot promote themselves.
 
 Above the list, the Signups toggle decides who may create an account through `POST /users`.
 While closed, only an admin may.

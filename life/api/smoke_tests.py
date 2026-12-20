@@ -7,6 +7,7 @@ import structlog
 from fastapi.routing import APIRoute
 
 from life import schemas
+from life.api.caller import EDGE_SECRET_HEADER
 from life.config import Settings
 
 logger = structlog.get_logger()
@@ -38,12 +39,12 @@ def discover_get_endpoints(app) -> list[dict]:
     return endpoints
 
 
-async def run_smoke_tests(app, settings: Settings, admin_email: str) -> schemas.admin.SmokeTestReport:
-    """Run smoke tests against all discovered GET endpoints."""
+async def run_smoke_tests(app, settings: Settings) -> schemas.admin.SmokeTestReport:
+    """Run smoke tests against all discovered GET endpoints, each as the person, the way the edge sends a browser request."""
     endpoints = discover_get_endpoints(app)
     results: list[schemas.admin.SmokeTestResult] = []
     start = perf_counter()
-    headers = {'Remote-User': admin_email, 'Remote-Email': admin_email}
+    headers = {EDGE_SECRET_HEADER: settings.auth.edge_secret} if settings.auth.edge_secret else {}
 
     transport = httpx2.ASGITransport(app=app)
     async with httpx2.AsyncClient(transport=transport, base_url='http://smoke-test', timeout=5.0, follow_redirects=False) as client:

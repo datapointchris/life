@@ -6,11 +6,11 @@ These dependencies see more than the code that calls them, so what each one reac
 
 `claude-agent-sdk` receives user content, not metadata, and is the only model provider the app talks to. `life/ai/assistants/anthropic.py` wraps it; the callers are `api/endpoints/articles.py`, `api/endpoints/recipes.py` and `services/url_ingest.py`. Each call runs the Claude Code CLI bundled in the package, authenticated by the subscription OAuth token in `AI_ANTHROPIC_OAUTH_TOKEN`, so usage draws on the Claude plan and never on API credits. `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` outrank that token inside Claude Code, so `options()` blanks both on every call. What crosses the boundary is the full text of each page sent to the summary or insights endpoint, a recipe being imported, and the contents of any URL ingested. Saving an article sends nothing.
 
-The CLI inherits the API process's whole environment, which is the decrypted `.env`: the database and Redis passwords, the internal service key, the Slack webhook and the default users' passwords, beside the OAuth token. That is accepted. The model has no tool that reads the environment, and every library in the API process already holds the same values, so a compromised CLI binary reaches what a compromised Python dependency would. The CLI's nonessential traffic, analytics included, is switched off on every call. It loads no CLAUDE.md, settings, skills or MCP servers, and the only tool any call has is `WebSearch`, on recipe discovery, capped at five calls.
+The CLI inherits the API process's whole environment, which is the decrypted `.env`: the database and Redis passwords, the edge secret and the Slack webhook, beside the OAuth token. That is accepted. The model has no tool that reads the environment, and every library in the API process already holds the same values, so a compromised CLI binary reaches what a compromised Python dependency would. The CLI's nonessential traffic, analytics included, is switched off on every call. It loads no CLAUDE.md, settings, skills or MCP servers, and the only tool any call has is `WebSearch`, on recipe discovery, capped at five calls.
 
 ## docker
 
-`docker` is a *runtime* dependency, and `api/endpoints/admin.py` builds a client with `docker.from_env()` to report container status on the admin page. That gives the API process a handle on the host daemon, which is the widest reach in the list: a daemon socket is root-equivalent on the host. It is narrow in use — status reads only — and the endpoint is behind `get_admin_user`.
+`docker` is a *runtime* dependency, and `api/endpoints/admin.py` builds a client with `docker.from_env()` to report container status on the admin page. That gives the API process a handle on the host daemon, which is the widest reach in the list: a daemon socket is root-equivalent on the host. It is narrow in use — status reads only — and the endpoint is behind `caller`, so only the person and no scoped client reaches it.
 
 ## testcontainers
 
@@ -51,6 +51,6 @@ The token ships inside the bundle every visitor downloads, so it is no secret. I
 
 ## httpx2
 
-`httpx2` makes the app's requests to its own services, never to a third-party page. `api/oidc_auth.py` reads the identity provider's discovery document. `services/ypl_client.py` reads a saved YouTube video's details and transcript from [ypl](https://github.com/datapointchris/ypl), which paces every read it makes of YouTube, so the app sends YouTube nothing itself.
+`httpx2` makes the app's requests to its own services, never to a third-party page. pyapiauth reads the identity provider's discovery document and keys through it. `services/ypl_client.py` reads a saved YouTube video's details and transcript from [ypl](https://github.com/datapointchris/ypl), which paces every read it makes of YouTube, so the app sends YouTube nothing itself.
 
 A ypl read carries the video id from the saved URL, the `traceparent` of the request that asked, and a bearer token for the service client `YPL_CLIENT_ID`. The client takes that token from the identity provider with `YPL_CLIENT_SECRET`, and asks for only `ypl.videos.read` and `ypl.transcripts.read`. ypl answers what YouTube holds for the video: its title, description, channel, duration and captions.

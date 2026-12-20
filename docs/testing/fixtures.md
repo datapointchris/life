@@ -59,7 +59,7 @@ There are two separate sets of users, each serving a different purpose:
 
 | Set | Users | Source | Purpose |
 | --- | --- | --- | --- |
-| **Default users** | `user@icb.com`, `admin@icb.com` | `insert_default_users()` in `initialization.py` | Application users for dev, E2E tests, Authelia auth simulation |
+| **The person** | `admin@icb.com`, which `PERSON_EMAIL` names | `insert_person()` in `initialization.py` | The user every request through the test stack's Traefik, and every CLI token, is |
 | **Test login users** | `sacrifice@testgods.com`, `testloginregular@testuser.com`, `testloginadmin@testadmin.com` | `get_test_login_users()` in `tests/utils/database.py` | Pytest-specific users for Flask login and API auth fixtures |
 
 Default users are re-inserted after truncation, so the API container always has valid users. Test login users are inserted by the `insert_users_for_login` fixture. Both sets must be accounted for in tests that assert user counts.

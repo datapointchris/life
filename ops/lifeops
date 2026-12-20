@@ -137,30 +137,6 @@ fi
 source "$LIFE_HOME/ops/stats"
 source "$LIFE_HOME/ops/db"
 
-# The value of one key in a dotenv file, or nothing where the file lacks it.
-function dotenv-value() {
-  grep -E "^$1=" "$2" | cut -d= -f2 | tr -d '"' || true
-}
-
-function dev-credentials() {
-  local env_file="$LIFE_HOME/.env"
-  if [ -f "$env_file" ]; then
-    local admin_email admin_pass regular_email regular_pass
-    admin_email=$(dotenv-value USERS_DEFAULT_ADMIN_USER_EMAIL "$env_file")
-    admin_pass=$(dotenv-value USERS_DEFAULT_ADMIN_USER_PASSWORD "$env_file")
-    regular_email=$(dotenv-value USERS_DEFAULT_REGULAR_USER_EMAIL "$env_file")
-    regular_pass=$(dotenv-value USERS_DEFAULT_REGULAR_USER_PASSWORD "$env_file")
-
-    echo ""
-    echo "${yellow}Dev Credentials:${reset}"
-    echo "  ${cyan}Regular${reset}: ${regular_email} / ${regular_pass}"
-    echo "  ${green}Admin${reset}:   ${admin_email} / ${admin_pass}"
-  else
-    echo ""
-    echo "${yellow}Dev Credentials:${reset} ${red}.env file not found${reset}"
-  fi
-}
-
 function colored-logs() {
   local RED_REDIS="${red}redis${reset}"
   local GREEN_POSTGRES="${green}postgres${reset}"
@@ -369,7 +345,6 @@ function dev-start() {
   echo "  ${green}API${reset}:  ${cyan}${DEV_API_PORT}${reset}"
   echo "  ${green}PostgreSQL${reset}: ${cyan}localhost:5432${reset}"
   echo "  ${green}Redis${reset}: ${cyan}localhost:6379${reset}"
-  dev-credentials
 }
 
 function dev-stop() {
@@ -383,7 +358,6 @@ function dev-restart() {
   echo "Restarting ${blue}DEV${reset} environment"
   $COMPOSE_DEV up -d --renew-anon-volumes
   env-initialize development || return 1
-  dev-credentials
 }
 
 function dev-rebuild() {
@@ -434,7 +408,6 @@ function dev-rebuild() {
   echo "Seeding database..."
   db-seed development
   echo "${green}DEV environment rebuilt, initialized, and seeded${reset}"
-  dev-credentials
 }
 
 function dev-logs() {
@@ -451,7 +424,6 @@ function dev-status() {
   $COMPOSE_DEV ps --format "table {{.Service}}\t{{.State}}\t{{.Ports}}" | colored-status
   echo ""
   echo "${blue}URLs${reset}: $DEV_API_URL | $DEV_APP_URL"
-  dev-credentials
 }
 
 function dev-health() {
@@ -494,9 +466,8 @@ function dev-usage() {
 function dev-smoke() {
   echo "Running smoke tests on ${blue}DEV${reset} environment"
   local response
+  # The dev Traefik adds the edge secret, so the request runs as the person.
   if ! response=$(curl --silent -X POST "$DEV_API_URL/api/v1/admin/smoke-tests" \
-    -H "Remote-User: user@icb.com" \
-    -H "Remote-Email: user@icb.com" \
     -k 2>/dev/null) || [[ -z "$response" ]]; then
     echo "${red}Error: Could not connect to $DEV_API_URL${reset}"
     return 1

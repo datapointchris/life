@@ -21,7 +21,7 @@ It enters `PrivateServices(test_settings)`:
 
 1. It starts a Redis and a Postgres container from the images production runs, which it reads from `docker-compose.yml`. Postgres keeps its data on tmpfs with `fsync`, `synchronous_commit` and `full_page_writes` off, and Redis persists nothing.
 2. It points `test_settings` at the ports Docker published for them. Nothing builds an engine or a Redis client at import time, so every later connection reaches them.
-3. It runs `full_initialization()` from `life/database/initialization.py`. That migrates the database to head, creates the APScheduler jobstore table, and inserts the admin settings row and the default users.
+3. It runs `full_initialization()` from `life/database/initialization.py`. That migrates the database to head, creates the APScheduler jobstore table, and inserts the admin settings row and the person's users row.
 
 testcontainers' reaper container (Ryuk) removes both when the session ends, however it ends, including a killed process. A container that fails to start ends the session through `pytest.exit`, after stopping the one that did start.
 
@@ -116,7 +116,7 @@ uv run pytest tests/life/api/endpoints/test_tasks.py::test_create -v
 
 | Operation | What it does | When |
 | --- | --- | --- |
-| **Initialize** (`db init`) | Migrate to head, create the jobstore table, insert the admin settings row and the default users. Idempotent. | Every pytest session, and the end of every `testing start`, `testing restart` and `testing rebuild` |
+| **Initialize** (`db init`) | Migrate to head, create the jobstore table, insert the admin settings row and the person's users row. Idempotent. | Every pytest session, and the end of every `testing start`, `testing restart` and `testing rebuild` |
 | **Reset** (`testing db reset`) | Drop every schema, then initialize from scratch, inside the stack's api container | Manual only — a corrupt schema, or a migration edited after it was applied |
 | **Seed** (`testing db seed`) | Generated data, inside the stack's api container | Manual only |
 | **Truncate** (`truncate_tables` fixture) | TRUNCATE all tables, re-insert the rows the app cannot run without | Start of every pytest session |

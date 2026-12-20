@@ -43,10 +43,6 @@ def finish_within[T](seconds: float, probe: Callable[[], T]) -> T:
 class TestSystemHealthAuth:
     """Test system health endpoint authentication."""
 
-    def test_health_requires_admin(self, test_api_logged_in):
-        response = test_api_logged_in.get(HEALTH_ENDPOINT)
-        assert response.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(response)
-
     def test_health_unauthenticated(self, test_api):
         response = test_api.get(HEALTH_ENDPOINT)
         assert response.status_code == status.HTTP_401_UNAUTHORIZED, show_status_and_response(response)
@@ -199,10 +195,6 @@ class TestSystemHealthProbes:
 class TestRecentErrors:
     """Test recent errors endpoint."""
 
-    def test_errors_requires_admin(self, test_api_logged_in):
-        response = test_api_logged_in.get(ERRORS_ENDPOINT)
-        assert response.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(response)
-
     def test_errors_returns_list(self, test_api_logged_in_admin):
         response = test_api_logged_in_admin.get(ERRORS_ENDPOINT)
         assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
@@ -211,10 +203,6 @@ class TestRecentErrors:
 
 class TestEnvironmentConfig:
     """Test environment config endpoint."""
-
-    def test_config_requires_admin(self, test_api_logged_in):
-        response = test_api_logged_in.get(CONFIG_ENDPOINT)
-        assert response.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(response)
 
     def test_config_returns_sections(self, test_api_logged_in_admin):
         response = test_api_logged_in_admin.get(CONFIG_ENDPOINT)
@@ -230,7 +218,7 @@ class TestEnvironmentConfig:
         response = test_api_logged_in_admin.get(CONFIG_ENDPOINT)
         data = response.json()
         auth_section = next(s for s in data if s['name'] == 'auth')
-        assert auth_section['settings']['internal_service_key'] == '***MASKED***'
+        assert auth_section['settings']['edge_secret'] == '***MASKED***'
 
     def test_config_shows_non_sensitive_values(self, test_api_logged_in_admin):
         response = test_api_logged_in_admin.get(CONFIG_ENDPOINT)
