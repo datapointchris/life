@@ -13,7 +13,6 @@
 # # Egress Allow All Traffic Out
 # # Ingress Allow All HTTP IPv4 In
 # # Ingress Allow All TLS IPv4 In
-# # Ingress Allow All SSH IPv4 In
 # # Ingress Allow All ICMP IPv4 In
 # # Ingress Allow Postgres Inside SG
 # Network Interface
@@ -127,14 +126,6 @@ resource "aws_vpc_security_group_ingress_rule" "allow_all_tls_ipv4_in" {
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
-}
-
-resource "aws_vpc_security_group_ingress_rule" "allow_all_ssh_ipv4_in" {
-  security_group_id = aws_security_group.life_webserver.id
-  cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "tcp"
-  from_port         = 22
-  to_port           = 22
 }
 
 resource "aws_vpc_security_group_ingress_rule" "allow_all_icmp_ipv4_in" {
