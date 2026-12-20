@@ -160,8 +160,8 @@ Each queued job runs in a `SpanKind.CONSUMER` span named for its kind, with
 `request_id` into structlog's context for the run. Every log line a job emits
 carries them and the span's `trace_id`. A log store finds one run by its
 `job_id`, which is the row's id in `jobs` and the audit trail's `job_run_id`.
-A daily task's run has no request behind it, so its span starts a trace of its
-own.
+A run that the tick queues has no request behind it, so its span starts a trace
+of its own. A Run now run joins the trace of the request that queued it.
 
 ## Viewing Logs
 

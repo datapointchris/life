@@ -5,8 +5,7 @@ like any other job. Each handler writes through the queue's session and never
 commits. The queue commits its writes with the row's `done`, and rolls them back
 when the claim was lost, so a run that another worker took over leaves nothing.
 
-A failed run stays failed until Run now on the scheduler page, as one a day
-always did, so each kind's `max_failures` is 1.
+A failed run is not retried. The next 01:00, or Run now, queues a new row.
 """
 
 import datetime as dt

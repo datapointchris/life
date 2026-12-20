@@ -17,7 +17,7 @@ Internet → Cloudflare (SSL/CDN) → Cloudflare Tunnel → Traefik (port 80) �
 
 - **Infrastructure**: A self-hosted Linux container running Docker
 - **Database**: PostgreSQL, in the always-running `life-infra` project
-- **Containers**: All services running (postgres, redis, api, app, traefik)
+- **Containers**: Traefik, Postgres and Redis in `life-infra`, and the API and web in the active color
 - **External Access**: Via Cloudflare Tunnel
 
 ## Quick Start (Bootstrap Script)
