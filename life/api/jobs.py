@@ -17,9 +17,9 @@ outlives the kind's lease. The lease is the kind's deadline plus CLAIM_MARGIN.
 Python cannot stop a thread, so a slow run is never ended from outside: the
 sweep would otherwise read it as dead and start a second run beside it.
 
-A kind with a `schedule` recurs. Every worker's idle pass ticks: it queues the
-latest occurrence due of each such kind that is not paused, named by
-`occurrence_name`. The unique index on `occurrence` admits one row per
+A kind with a `schedule` recurs. Every worker ticks every few seconds, busy or
+idle: it queues the latest occurrence due of each such kind that is not paused,
+named by `occurrence_name`. The unique index on `occurrence` admits one row per
 occurrence, so no worker leads, as Solid Queue's recurring executions work.
 The latest occurrence at or before now is the only one queued, so an outage
 queues one late run rather than a backlog of days.
@@ -29,6 +29,7 @@ import datetime as dt
 import os
 import socket
 import threading
+import time
 from collections.abc import Callable
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -103,6 +104,10 @@ class Daily:
         """The first occurrence after `now`."""
         return dt.datetime.combine(self.last_due(now, zone).date() + dt.timedelta(days=1), self.at, tzinfo=zone)
 
+    def occurrence(self, due: dt.datetime) -> str:
+        """Which run `due` is: its day on the person's calendar, so a zone changed after a run names the same day."""
+        return due.date().isoformat()
+
     def __str__(self) -> str:
         return f'daily at {self.at:%H:%M}'
 
@@ -119,7 +124,8 @@ class JobKind:
     that wait, with no failure counted, until it is `stops_waiting_after` old.
     `failed` writes what a failure means, in the transaction that fails the row.
     `housekeep` deletes what the kind keeps beside its rows, on an idle pass.
-    `schedule` makes the kind recur, queued by the idle pass's tick.
+    `schedule` makes the kind recur, queued by the worker's tick.
+    `one_at_a_time` makes a run wait until no other run of the kind is in flight, so it reads what the last one wrote.
     """
 
     run: Callable[[Session, models.Job], None]
@@ -132,6 +138,7 @@ class JobKind:
     failed: Callable[[Session, models.Job, str], None] = nothing_to_count
     housekeep: Callable[[Session, dt.datetime], None] = nothing_kept_beside
     schedule: Daily | None = None
+    one_at_a_time: bool = False
 
     @property
     def lease(self) -> dt.timedelta:
@@ -140,7 +147,10 @@ class JobKind:
 
 
 def daily_task(run: Callable[[Session, models.Job], None]) -> JobKind:
-    """A daily task's policy. Its finished rows are the scheduler page's history, and its occurrences, so they stay."""
+    """A daily task's policy. Its finished rows are the scheduler page's history, and its occurrences, so they stay.
+
+    Run now and the day's occurrence can be due together, and each run counts what the last one added.
+    """
     return JobKind(
         run=run,
         deadline=daily_tasks.DAILY_TASK_DEADLINE,
@@ -148,6 +158,7 @@ def daily_task(run: Callable[[Session, models.Job], None]) -> JobKind:
         max_failures=1,
         failed=daily_tasks.log_failure,
         schedule=Daily(at=daily_tasks.DAILY_AT),
+        one_at_a_time=True,
     )
 
 
@@ -173,12 +184,9 @@ def recurring_kinds() -> dict[str, Daily]:
     return {name: kind.schedule for name, kind in HANDLERS.items() if kind.schedule is not None}
 
 
-def occurrence_name(kind: str, due: dt.datetime) -> str:
-    """The `occurrence` of one run of a recurring kind: the kind and its due time on the person's clock.
-
-    Migration 0acf63312520 names each copied scheduler run the same way, and a test holds the two level.
-    """
-    return f'{kind}@{due.isoformat()}'
+def occurrence_name(kind: str, schedule: Daily, due: dt.datetime) -> str:
+    """The `occurrence` of one run of a recurring kind, such as `autotasks@2026-12-20`. `due` is on the person's clock."""
+    return f'{kind}@{schedule.occurrence(due)}'
 
 
 def recurring_actor(kind: str) -> str:
@@ -230,8 +238,11 @@ def run(session: Session, job: models.Job) -> None:
     ):
         if job.actor:
             bind_actor(session, job.actor)
+        kind = HANDLERS[job.kind]
         try:
-            HANDLERS[job.kind].run(session, job)
+            if kind.one_at_a_time:
+                wait_for_the_kind(session, job.kind)
+            kind.run(session, job)
         except Exception as error:
             session.rollback()
             span.record_exception(error)
@@ -239,6 +250,11 @@ def run(session: Session, job: models.Job) -> None:
             end_after(session, job, attempt, error)
         else:
             end(session, job, attempt, status='done', finished_at=func.now())
+
+
+def wait_for_the_kind(session: Session, kind: str) -> None:
+    """Take the kind's lock for this run's transaction, which commits with the row's ending and releases it."""
+    session.execute(select(func.pg_advisory_xact_lock(func.hashtext(f'jobs:{kind}'))))
 
 
 def end_after(session: Session, job: models.Job, attempt: int, error: Exception) -> None:
@@ -340,7 +356,8 @@ def queue_due_occurrences(session: Session, now: dt.datetime, settings: Settings
 
     Two workers ticking at once both pass the read, and the unique index makes the
     second insert do nothing. The zone is read on every tick, so a zone changed in
-    settings moves the next occurrence.
+    settings moves the next occurrence. A day already run keeps its name in any
+    zone, so the change runs no day twice.
     """
     recurring = recurring_kinds()
     if not recurring:
@@ -348,7 +365,7 @@ def queue_due_occurrences(session: Session, now: dt.datetime, settings: Settings
     zone = person_calendar_zone(session, settings)
     paused = paused_kinds(session, now)
     due = {name: schedule.last_due(now, zone) for name, schedule in recurring.items() if name not in paused}
-    names = {name: occurrence_name(name, at) for name, at in due.items()}
+    names = {name: occurrence_name(name, recurring[name], at) for name, at in due.items()}
     held = set(session.scalars(select(models.Job.occurrence).where(models.Job.occurrence.in_(list(names.values())))))
     for name, at in due.items():
         if names[name] in held:
@@ -364,12 +381,17 @@ def queue_due_occurrences(session: Session, now: dt.datetime, settings: Settings
     session.commit()
 
 
-def idle_pass(session: Session, now: dt.datetime, settings: Settings) -> None:
+def tick(session: Session, now: dt.datetime, settings: Settings) -> None:
+    """Queue what the schedules hold due. It makes no span, because every worker runs it every few seconds."""
+    with suppress_instrumentation():
+        queue_due_occurrences(session, now, settings)
+
+
+def idle_pass(session: Session, now: dt.datetime) -> None:
     """What a worker does when no job is due. It makes no span, because every worker runs it every few seconds."""
     with suppress_instrumentation():
         sweep(session, now)
         delete_finished(session, now)
-        queue_due_occurrences(session, now, settings)
 
 
 def pause_kind(session: Session, kind: str, until: dt.datetime | None) -> None:
@@ -446,13 +468,20 @@ class JobWorker:
         logger.info('job_worker_stopped', worker=self.name)
 
     def _run(self) -> None:
-        """Poll until stopped. An error waits and tries again, so the worker outlives a database not yet ready."""
+        """Poll until stopped. An error waits and tries again, so the worker outlives a database not yet ready.
+
+        The tick keeps a clock of its own, so a backlog of due jobs never holds back a schedule.
+        """
+        next_tick = 0.0
         while not self._stop_event.is_set():
             try:
                 with queue_session(self.settings) as session:
+                    if time.monotonic() >= next_tick:
+                        tick(session, dt.datetime.now(dt.UTC), self.settings)
+                        next_tick = time.monotonic() + QUEUE_WAIT_SECONDS
                     if run_one(session, dt.datetime.now(dt.UTC), self.name):
                         continue
-                    idle_pass(session, dt.datetime.now(dt.UTC), self.settings)
+                    idle_pass(session, dt.datetime.now(dt.UTC))
                 wait = QUEUE_WAIT_SECONDS
             except Exception:
                 logger.exception('job_worker_error')

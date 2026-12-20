@@ -61,12 +61,12 @@ jobs = sa.table(
 
 
 def occurrence_of_run(kind: str, started_at: dt.datetime, zone: ZoneInfo) -> str:
-    """The occurrence the tick names for a daily run that started at `started_at`: the latest 01:00 at or before it."""
+    """The occurrence the tick names for a daily run that started at `started_at`: the day of the latest 01:00 at or before it."""
     today = started_at.astimezone(zone).date()
     due = dt.datetime.combine(today, DAILY_AT, tzinfo=zone)
     if due > started_at:
         due = dt.datetime.combine(today - dt.timedelta(days=1), DAILY_AT, tzinfo=zone)
-    return f'{kind}@{due.isoformat()}'
+    return f'{kind}@{due.date().isoformat()}'
 
 
 def person_zone(bind: sa.Connection, person_email: str) -> ZoneInfo:

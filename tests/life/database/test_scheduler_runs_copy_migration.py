@@ -84,8 +84,8 @@ def test_each_copied_daily_run_holds_its_occurrence_so_the_first_tick_queues_not
         )
     ).all()
     assert [tuple(row) for row in rows] == [
-        ('autotasks', 'autotasks@2026-12-20T01:00:00-05:00', 'done', None, 'scheduler/check_and_run_autotasks'),
-        ('autofun', 'autofun@2026-12-20T01:00:00-05:00', 'failed', 'YplUnreachable: no answer', 'scheduler/check_and_run_autofun'),
+        ('autotasks', 'autotasks@2026-12-20', 'done', None, 'scheduler/check_and_run_autotasks'),
+        ('autofun', 'autofun@2026-12-20', 'failed', 'YplUnreachable: no answer', 'scheduler/check_and_run_autofun'),
         ('autotasks', None, 'done', None, 'scheduler/check_and_run_autotasks'),
         ('docker_prune', None, 'done', None, 'scheduler/docker_prune'),
     ]

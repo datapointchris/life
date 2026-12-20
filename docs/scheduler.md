@@ -7,45 +7,43 @@ queue, `life/api/jobs.py`, whose worker thread runs in every API process. A
 kind whose `JobKind` carries a `schedule` recurs. `life/api/daily_tasks.py`
 holds both handlers.
 
-| Kind | Schedule | Purpose |
-| --- | --- | --- |
-| `autotasks` | daily at 01:00 | Create a Task from each AutoTask template that is due today and under its open-copy limit |
-| `autofun` | daily at 01:00 | Sync AutoFun active tasks and fill open slots from the fun list |
+| Kind | Purpose |
+| --- | --- |
+| `autotasks` | Create a Task from each AutoTask template that is due today and under its open-copy limit |
+| `autofun` | Sync AutoFun active tasks and fill open slots from the fun list |
 
-```python
-# ~/webapps/life/life/api/jobs.py
-def idle_pass(session, now, settings):                    # every worker, whenever no job is due
-    sweep(session, now)
-    delete_finished(session, now)
-    queue_due_occurrences(session, now, settings)         # the tick
+`daily_task` in `life/api/jobs.py` sets each kind's policy, its schedule
+included. The scheduler page shows the schedule as the code holds it.
 
-def queue_due_occurrences(session, now, settings):
-    zone = person_calendar_zone(session, settings)        # read on every tick
-    for kind, schedule in recurring_kinds().items():
-        if kind in paused_kinds(session, now):            # job_kinds_paused, until `until` passes
-            continue
-        due = schedule.last_due(now, zone)                # the latest 01:00 at or before now
-        insert(Job).values(kind=kind, occurrence=occurrence_name(kind, due), due_at=due,
-                           actor=f'jobs/{kind}').on_conflict_do_nothing(index_elements=['occurrence'])
-```
+`queue_due_occurrences` in `life/api/jobs.py` is the tick. Every worker runs it
+every few seconds, between jobs as well as when idle, so a backlog of due work
+never holds back a schedule.
 
 - **No worker leads.** Every worker ticks, and the unique index on
   `jobs.occurrence` admits one row per occurrence, as Solid Queue's recurring
   executions do. Work queued once leaves `occurrence` null, and nulls never
   conflict.
+- **The tick reads before it inserts.** It skips each occurrence a row already
+  holds, so a steady tick spends no identity values. The conflict clause covers
+  two workers racing.
 - **A missed 01:00 runs once, late.** The tick queues only the latest
   occurrence due, so an outage queues no backlog of days.
-- **An occurrence is named for its due time on the person's clock**, such as
-  `autotasks@2026-12-20T01:00:00-05:00`.
-- **A daily run fails once and stays failed.** Each kind's `max_failures` is 1,
-  as the daily run always was. Its `failed` hook logs `life.job.failed` at
-  error level with the kind and the occurrence. Run now on the scheduler page
-  starts it again.
-- **A daily run's deadline is five minutes.** Both handlers read and write
-  life's database alone, so the claim's lease is that plus `CLAIM_MARGIN`.
-- **Finished rows stay.** Each kind's `kept` is None, so its rows are the
-  scheduler page's history. A row deleted would also free its occurrence for
-  the tick to queue again.
+- **An occurrence is named for its day on the person's calendar**, such as
+  `autotasks@2026-12-20`. The row's `due_at` holds the instant. A zone changed
+  after a day's run names that day the same, so the day never runs twice.
+- **Two runs of one kind never overlap.** Run now and the day's occurrence can
+  be due together, and each run counts what the last one added. A kind with
+  `one_at_a_time` takes a Postgres advisory lock for its run's transaction, so
+  the second run waits for the first one's writes.
+- **A failed daily run is not retried.** Its `failed` hook logs
+  `life.job.failed` at error level with the kind and the occurrence. The next
+  01:00, or Run now, queues a new row.
+- **A daily run's deadline is short.** Both handlers read and write life's
+  database alone, so `DAILY_TASK_DEADLINE` allows seconds of work with room to
+  spare. The claim's lease is that plus `CLAIM_MARGIN`.
+- **Finished rows stay.** A daily kind keeps its rows for good, because they
+  are the scheduler page's history. A deleted row would also free its
+  occurrence for the tick to queue again.
 - **A run's writes are audited as `jobs/<kind>`**, with the row's id as the
   trail's `job_run_id`.
 
@@ -83,7 +81,8 @@ belongs to, so the person is the one user a job can ask.
 preference, and while no row carries `PERSON_EMAIL`.
 
 The tick reads the zone on every pass, so a zone changed in settings moves the
-next 01:00 at once. `run_autotasks` reads it on every run too. An autotask's
+next 01:00 at once. A day already run keeps its occurrence, so the change runs
+no day twice. `run_autotasks` reads it on every run too. An autotask's
 first and last runs are instants, and the zone turns each into a day on the
 person's calendar.
 

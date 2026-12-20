@@ -142,8 +142,9 @@ def test_a_queued_import_runs_under_the_request_that_queued_it_and_polling_makes
 
             span_exporter.clear()
             assert not job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test')
-            job_queue.idle_pass(session, dt.datetime.now(dt.UTC), test_settings)
-            assert finished_spans() == (), 'the sweep, the cleanup or the tick made a span'
+            job_queue.tick(session, dt.datetime.now(dt.UTC), test_settings)
+            job_queue.idle_pass(session, dt.datetime.now(dt.UTC))
+            assert finished_spans() == (), 'the tick, the sweep or the cleanup made a span'
         finally:
             delete_batch(session, response.json()['batch_id'])
             session.execute(delete(models.Job).where(models.Job.kind.in_(list(job_queue.recurring_kinds()))))

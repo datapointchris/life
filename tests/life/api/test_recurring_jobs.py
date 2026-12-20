@@ -22,16 +22,21 @@ def at(day: int, hour: int) -> dt.datetime:
 
 
 def occurrence(kind: str, day: int) -> str:
-    return jobs.occurrence_name(kind, at(day, 1))
+    return f'{kind}@2026-12-{day:02d}'
+
+
+def move_the_person_to(zone: str) -> None:
+    with create_session(test_settings) as session:
+        person = the_person(session, test_settings)
+        person.preferences = {**(person.preferences or {}), 'timezone': zone}
+        session.commit()
 
 
 @pytest.fixture
 def person_in_new_york():
     with create_session(test_settings) as session:
-        person = the_person(session, test_settings)
-        held = dict(person.preferences or {})
-        person.preferences = {**held, 'timezone': 'America/New_York'}
-        session.commit()
+        held = dict(the_person(session, test_settings).preferences or {})
+    move_the_person_to('America/New_York')
     yield
     with create_session(test_settings) as session:
         the_person(session, test_settings).preferences = held
@@ -73,6 +78,11 @@ def test_each_due_occurrence_is_queued_once_whoever_ticks(person_in_new_york, no
         thread.join(timeout=30)
     assert not any(thread.is_alive() for thread in pods)
     assert queued('autotasks') == [occurrence('autotasks', 20)], 'two pods ticking together queue one row'
+
+    move_the_person_to('America/Los_Angeles')
+    tick(at(20, 16))
+    move_the_person_to('America/New_York')
+    assert queued('autotasks') == [occurrence('autotasks', 20)], 'a zone changed after the run queues the day no second time'
 
     tick(at(23, 15))
     assert queued('autotasks') == [occurrence('autotasks', 20), occurrence('autotasks', 23)], 'a missed 01:00 runs once, late'

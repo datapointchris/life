@@ -1,4 +1,7 @@
+import dataclasses as dc
 import datetime as dt
+import threading
+import time
 from collections.abc import Callable
 from zoneinfo import ZoneInfo
 
@@ -205,6 +208,47 @@ def test_the_daily_tasks_read_the_persons_zone_and_autofun_settings(test_api_log
     fun_tasks = [task for task in all_tasks(test_api_logged_in) if task['name'].startswith('Fun item')]
     assert len(fun_tasks) == 2, fun_tasks
     assert {task['window_days'] for task in fun_tasks} == {9}
+
+
+def held_open(handler: Callable[[Session, models.Job], None]) -> Callable[[Session, models.Job], None]:
+    """The handler with its writes left uncommitted a moment, as a slow run leaves them."""
+
+    def run(session: Session, job: models.Job) -> None:
+        handler(session, job)
+        time.sleep(0.5)
+
+    return run
+
+
+def test_two_runs_of_a_daily_kind_never_overlap(test_api_logged_in, person_preferences, fun_items, monkeypatch):
+    """Run now twice, claimed by two workers at once: the second run waits for the first and finds the slots full."""
+    person_preferences(autofun={'max_concurrent': 2})
+    autofun = jobs.HANDLERS[daily_tasks.AUTOFUN]
+    monkeypatch.setitem(jobs.HANDLERS, daily_tasks.AUTOFUN, dc.replace(autofun, run=held_open(autofun.run)))
+    with jobs.queue_session(test_settings) as session:
+        runs = [jobs.queue_run_now(session, daily_tasks.AUTOFUN).id for _ in range(2)]
+    together = threading.Barrier(2)
+
+    def worker(name: str) -> None:
+        with jobs.queue_session(test_settings) as session:
+            together.wait(timeout=10)
+            jobs.run_one(session, dt.datetime.now(dt.UTC), name)
+
+    workers = [threading.Thread(target=worker, args=(f'pod-{n}',)) for n in range(2)]
+    try:
+        for thread in workers:
+            thread.start()
+        for thread in workers:
+            thread.join(timeout=30)
+        with create_session(test_settings) as session:
+            statuses = list(session.scalars(select(models.Job.status).where(models.Job.id.in_(runs))))
+            active = list(session.scalars(select(models.AutoFunActiveTask.fun_item_id)))
+        assert statuses == ['done', 'done']
+        assert len(active) == 2, active
+    finally:
+        with create_session(test_settings) as session:
+            session.execute(delete(models.Job).where(models.Job.id.in_(runs)))
+            session.commit()
 
 
 def test_the_calendar_is_utc_before_the_person_has_a_zone():
