@@ -16,7 +16,6 @@ from life.ai.assistants.anthropic import AssistantOutputError
 from life.ai.assistants.anthropic import AssistantUsageLimitReached
 from life.api import jobs as job_queue
 from life.api.bulk_article_import import BATCH_TTL
-from life.api.bulk_article_import import delete_finished_batches
 from life.services.outbound_http import PageFetchError
 from life.services.outbound_http import PageStatusError
 from life.services.url_extraction import ArticlePage
@@ -705,7 +704,7 @@ class TestBulkImport:
             return MagicMock(title='Saved')
 
         with patch(self.SAVE, side_effect=save) as saved:
-            while job_queue.run_one(session, dt.datetime.now(dt.UTC)):
+            while job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test'):
                 pass
 
         assert saved.call_count == 3
@@ -715,8 +714,8 @@ class TestBulkImport:
         assert data['errors'] == [{'url': urls[1], 'error': f'{urls[1]} answered 503'}]
 
         now = dt.datetime.now(dt.UTC)
-        delete_finished_batches(session, now + BATCH_TTL - dt.timedelta(minutes=1))
+        job_queue.delete_finished(session, now + BATCH_TTL - dt.timedelta(minutes=1))
         assert client.get(f'{ENDPOINT}/bulk-import/{batch_id}').status_code == status.HTTP_200_OK
-        delete_finished_batches(session, now + BATCH_TTL + dt.timedelta(minutes=1))
+        job_queue.delete_finished(session, now + BATCH_TTL + dt.timedelta(minutes=1))
         assert client.get(f'{ENDPOINT}/bulk-import/{batch_id}').status_code == status.HTTP_404_NOT_FOUND
         assert session.scalar(select(func.count()).where(models.Job.payload['batch_id'].astext == batch_id)) == 0

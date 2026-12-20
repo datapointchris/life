@@ -2,10 +2,12 @@
 
 A job's payload is `{"batch_id", "url", "notes"}`. Its batch is the row in
 `article_import_batches` with that id. The batch and its jobs are written in one
-transaction, and deleted together BATCH_TTL after the batch completes.
+transaction. The queue deletes each job BATCH_TTL after it ends, and the batch
+BATCH_TTL after it completes.
 
-Up to four workers in each API process finish one batch's jobs at once, so each
-counter changes in one UPDATE, as `processed = processed + 1` and an append to
+Each API process runs its own worker, and two releases run side by side during a
+deploy, so several workers finish one batch's jobs at once. Each counter
+therefore changes in one UPDATE, as `processed = processed + 1` and an append to
 the `jsonb` array. A read, then a write, would lose a count.
 """
 
@@ -16,13 +18,10 @@ from typing import Any
 import structlog
 from opentelemetry import propagate
 from opentelemetry import trace
-from sqlalchemy import Text
 from sqlalchemy import case
-from sqlalchemy import cast
 from sqlalchemy import delete
 from sqlalchemy import func
 from sqlalchemy import literal
-from sqlalchemy import select
 from sqlalchemy import update
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
@@ -34,8 +33,9 @@ from life.services.outbound_http import DEFAULT_TIMEOUT
 from life.services.outbound_http import PageStatusError
 from life.services.url_extraction import PageUnreadable
 from life.services.ypl_client import DETAILS_TIMEOUT_SECONDS
-from life.services.ypl_client import SIGN_IN_TIMEOUT_SECONDS
+from life.services.ypl_client import YplClient
 from life.services.ypl_client import YplError
+from life.services.ypl_client import YplRefused
 from life.services.ypl_client import YplUnreachable
 from life.util import clean_url
 
@@ -43,24 +43,30 @@ logger = structlog.get_logger()
 
 KIND = 'article_import'
 BATCH_TTL = dt.timedelta(days=1)
-# The import's slowest path by its own timeouts: a YouTube URL whose token ypl refuses once, so
-# discovery, two sign-ins and two details reads. A page is one read under DEFAULT_TIMEOUT.
-ARTICLE_IMPORT_DEADLINE = dt.timedelta(seconds=max(DEFAULT_TIMEOUT, 3 * SIGN_IN_TIMEOUT_SECONDS + 2 * DETAILS_TIMEOUT_SECONDS))
+# The import's slowest read by its own timeouts: a page under DEFAULT_TIMEOUT, or a YouTube URL's details through ypl.
+ARTICLE_IMPORT_DEADLINE = dt.timedelta(seconds=max(DEFAULT_TIMEOUT, YplClient.longest_request_seconds(DETAILS_TIMEOUT_SECONDS)))
 
 
 def worth_retrying(error: Exception) -> bool:
     """Whether asking again at once could give a different answer.
 
     A page that is not the article, a duplicate and a 4xx stay the same on a
-    second request. ypl answering at all says when to ask again, or that the
-    answer will not change, so its refusal is not retried at once. A dropped
-    connection or a 5xx can pass, so those are retried, ypl's included.
+    second request. ypl answering at all says when to ask again, which
+    `wait_asked` reads, or that the answer will not change. A dropped connection
+    or a 5xx can pass, so those are retried, ypl's included.
     """
     if isinstance(error, PageUnreadable | ArticleAlreadyExists):
         return False
     if isinstance(error, YplError):
         return isinstance(error, YplUnreachable)
     return not (isinstance(error, PageStatusError) and error.status_code < 500)
+
+
+def wait_asked(error: Exception) -> dt.timedelta | None:
+    """The wait ypl asked for when it refused a read for now, from its `Retry-After`."""
+    if isinstance(error, YplRefused) and error.retry_after is not None:
+        return dt.timedelta(seconds=error.retry_after)
+    return None
 
 
 def enqueue_bulk_import(session: Session, urls: list[str], notes_map: dict[str, str] | None = None, *, actor: str) -> str:
@@ -146,10 +152,6 @@ def appended(column: Any, entry: dict[str, str]) -> Any:
 
 
 def delete_finished_batches(session: Session, now: dt.datetime) -> None:
-    """Delete each batch that completed more than BATCH_TTL ago, with its jobs."""
+    """Delete each batch that completed more than BATCH_TTL ago, in the queue's idle pass."""
     batch = models.ArticleImportBatch
-    expired = (batch.status == 'completed', batch.updated_at < now - BATCH_TTL)
-    batch_ids = select(cast(batch.id, Text)).where(*expired)
-    session.execute(delete(models.Job).where(models.Job.kind == KIND, models.Job.payload['batch_id'].astext.in_(batch_ids)))
-    session.execute(delete(batch).where(*expired))
-    session.commit()
+    session.execute(delete(batch).where(batch.status == 'completed', batch.updated_at < now - BATCH_TTL))

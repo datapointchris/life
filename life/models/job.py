@@ -40,8 +40,12 @@ class Job(Base):
     occurrence: Mapped[str | None] = mapped_column(Text, nullable=True)
     due_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default='queued')
-    # The claims made so far. The one running now is this number.
+    # The claims made so far. The one running now is this number, and only that run may end the row.
     attempt: Mapped[int] = mapped_column(Integer, nullable=False, server_default='0')
+    # The runs that raised, or whose worker stopped answering. A wait the far end asked for and a hand-back count none.
+    failures: Mapped[int] = mapped_column(Integer, nullable=False, server_default='0')
+    # The process that made the latest claim, as host:pid, so a stopping worker hands back what it holds.
+    claimed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     actor: Mapped[str | None] = mapped_column(Text, nullable=True)
     request_id: Mapped[str | None] = mapped_column(Text, nullable=True)

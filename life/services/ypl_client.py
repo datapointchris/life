@@ -178,6 +178,11 @@ class YplClient:
             span.set_status(StatusCode.ERROR)
             raise refused
 
+    @staticmethod
+    def longest_request_seconds(timeout: float) -> float:
+        """How long `request_ypl` can take by its timeouts: discovery, a sign-in and the read, then a sign-in and the read again."""
+        return 3 * SIGN_IN_TIMEOUT_SECONDS + 2 * timeout
+
     def send_signed_in(self, url: str, params: dict[str, str], timeout: float) -> httpx2.Response:
         headers = {'Authorization': f'Bearer {self.access_token()}'}
         propagate.inject(headers)

@@ -149,7 +149,7 @@ def test_a_queued_import_runs_under_the_request_that_queued_it_and_polling_makes
     with job_queue.queue_session(test_settings) as session:
         try:
             with patch.object(bulk_article_import, 'save_article_from_url', return_value=MagicMock(title='Traced')):
-                assert job_queue.run_one(session, dt.datetime.now(dt.UTC))
+                assert job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test')
             (imported,) = [s for s in finished_spans() if s.name == 'article_import']
             assert {s.context.trace_id for s in finished_spans()} == {imported.context.trace_id}, 'the claim made a span'
             assert imported.parent.span_id == queued_by.context.span_id
@@ -157,7 +157,7 @@ def test_a_queued_import_runs_under_the_request_that_queued_it_and_polling_makes
             assert imported.attributes['caller.flow.id'] == FLOW_ID
 
             span_exporter.clear()
-            assert not job_queue.run_one(session, dt.datetime.now(dt.UTC))
+            assert not job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test')
             job_queue.idle_pass(session, dt.datetime.now(dt.UTC))
             assert finished_spans() == ()
         finally:

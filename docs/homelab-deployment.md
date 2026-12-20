@@ -204,7 +204,7 @@ migrations log in as, and of `postgres`, the superuser. It is never decrypted to
 `lifeops prod` commands decrypt it into their own environment instead.
 
 To change a setting, run `sops secrets/secrets.prod.enc.env`, then commit and push.
-`POSTGRES_HOST` points at the `postgres` service in `docker-compose.infra.yml`. The app reads no `REDIS_*` key. `REDIS_PASSWORD` stays only for that file's Redis.
+`POSTGRES_HOST` points at the `postgres` service in `docker-compose.infra.yml`. The app reads no `REDIS_*` key. Only that file's Redis reads `REDIS_PASSWORD`.
 
 ## CLI Commands
 

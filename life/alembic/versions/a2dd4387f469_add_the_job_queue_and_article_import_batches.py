@@ -29,6 +29,8 @@ def upgrade() -> None:
         sa.Column('due_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.Column('status', sa.Text(), server_default='queued', nullable=False),
         sa.Column('attempt', sa.Integer(), server_default='0', nullable=False),
+        sa.Column('failures', sa.Integer(), server_default='0', nullable=False),
+        sa.Column('claimed_by', sa.Text(), nullable=True),
         sa.Column('error', sa.Text(), nullable=True),
         sa.Column('actor', sa.Text(), nullable=True),
         sa.Column('request_id', sa.Text(), nullable=True),
