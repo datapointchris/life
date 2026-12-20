@@ -1,7 +1,5 @@
-import datetime as dt
 import time
 import uuid
-from collections import deque
 
 import structlog
 from fastapi import Request
@@ -20,12 +18,6 @@ def request_trace_id(request: Request) -> str | None:
         if span_context.is_valid:
             return trace.format_trace_id(span_context.trace_id)
     return None
-
-
-# Module-level ring buffer for recent error responses (4xx/5xx).
-# Accessible from admin endpoints to provide "what just happened?" visibility.
-# Resets on process restart; per-worker in multi-worker setups.
-recent_errors: deque[dict] = deque(maxlen=200)
 
 
 class ResponseLoggerMiddleware(BaseHTTPMiddleware):
@@ -70,18 +62,6 @@ class ResponseLoggerMiddleware(BaseHTTPMiddleware):
             logger.warning('request_completed', **log_data)
         else:
             logger.info('request_completed', **log_data)
-
-        if response.status_code >= 400:
-            recent_errors.append(
-                {
-                    'timestamp': dt.datetime.now(dt.UTC).isoformat(),
-                    'method': request.method,
-                    'path': request.url.path,
-                    'status': response.status_code,
-                    'duration_ms': process_time,
-                    'request_id': request_id,
-                }
-            )
 
         structlog.contextvars.clear_contextvars()
         return response

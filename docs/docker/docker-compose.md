@@ -23,35 +23,9 @@ blue/green replaced. `lifeops prod start` falls back to it only when
 `/var/lib/life/bluegreen-state` names no active color. `prod rebuild` refuses to
 run it at all, because rebuilding in place means downtime.
 
-## CI's overlay replaces lists with `!override`
+## Each compose set is one file
 
-`docker-compose.ci.yml` is the one file layered over another. Compose merges a
-later file over an earlier one, and a field's type decides how.
-
-| Field              | How an override combines with the base |
-| ------------------ | -------------------------------------- |
-| `ports`            | Appended                               |
-| `volumes`          | Appended                               |
-| `environment`      | Merged per key                         |
-| `labels`           | Merged per key                         |
-| `command`          | Replaced whole                         |
-| `entrypoint`       | Replaced whole                         |
-| `healthcheck.test` | Replaced whole                         |
-
-`!override` replaces an appended list instead:
-
-```yaml
-services:
-  api:
-    volumes: !override
-      - .:/app
-      - /app/.venv
-```
-
-An `!override` list is a complete list, so anything the earlier file
-contributed has to be written out again. That is why `docker-compose.ci.yml`
-repeats `.:/app` and `/app/.venv` while dropping only the Docker socket.
-
+Every set `lifeops` and the deploy run is a single file.
 `lifeops {dev,testing,prod} docker [service]` prints the resolved result.
 
 ## Services
@@ -160,15 +134,10 @@ containers:
 
 ## CI
 
-CI layers `docker-compose.ci.yml` over the test file. `lifeops` adds it when `CI=true`,
-which GitHub sets on every job. The e2e job runs `./ops/lifeops testing start`
-and `./ops/lifeops test e2e`, the same commands a workstation runs, so the
-project is `life-test-<repository name>`, after the runner's checkout directory.
-
-The file changes one thing. **The API's Docker socket is dropped.** The API
-mounts it to report container status on the admin dashboard, through
-`get_docker_containers()` in `life/api/endpoints/admin.py`. A runner
-has no reason to hand that in.
+CI runs `docker-compose.test.yml` alone, as a workstation does. The e2e job
+runs `./ops/lifeops testing start` and `./ops/lifeops test e2e`, the same
+commands a workstation runs, so the project is `life-test-<repository name>`,
+after the runner's checkout directory.
 
 Do not add a named volume for `.venv` or the uv cache to any of these files.
 Named volumes survive rebuilds, so a stale virtualenv outlives the image meant

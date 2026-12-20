@@ -13,8 +13,8 @@ from sqlalchemy.exc import OperationalError
 
 from life import models
 from life.api.caller import EDGE_SECRET_HEADER
-from life.api.caller import PersonMissing
 from life.api.main import create_api
+from life.person import PersonMissing
 from tests.util import show_status_and_response
 from tests.utils.database import get_test_runner_settings
 from tests.utils.database import test_settings
@@ -33,8 +33,16 @@ NEW_TASK = {'name': 'written by the person', 'category': 'Chore'}
 
 
 def actor_of(session, table: str, record_id: int) -> str | None:
-    query = select(models.RecordChange.actor).where(
-        models.RecordChange.table_name == table, models.RecordChange.record_id == str(record_id)
+    """Who inserted the row. `delete_test_data` restarts a table's ids, so an id an earlier module used holds older changes."""
+    query = (
+        select(models.RecordChange.actor)
+        .where(
+            models.RecordChange.table_name == table,
+            models.RecordChange.record_id == str(record_id),
+            models.RecordChange.operation == 'insert',
+        )
+        .order_by(models.RecordChange.id.desc())
+        .limit(1)
     )
     return session.scalars(query).one()
 

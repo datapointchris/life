@@ -1105,7 +1105,7 @@ jobs:
         if: always()
         run: |
           mkdir -p web/test-results
-          docker compose --env-file tests/testing.env -f docker-compose.test.yml -f docker-compose.ci.yml \
+          docker compose --env-file tests/testing.env -f docker-compose.test.yml \
             --project-name "life-test-$(basename "$PWD")" logs --no-color --timestamps > web/test-results/stack.log
 
       # The reporters are list and JSON, so no HTML report exists. The evidence

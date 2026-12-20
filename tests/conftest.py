@@ -30,7 +30,6 @@ from life.api import API_PREFIX
 from life.api.caller import caller
 from life.api.main import create_api
 from life.config import get_settings
-from life.database.initialization import insert_admin_settings
 from life.database.initialization import insert_lookup_table_data
 from life.database.initialization import insert_person
 from life.database.initialization import truncate_all_tables
@@ -129,7 +128,6 @@ def truncate_tables(setup_test_environment):
     """Empty every table the migrations seeded, then insert the rows the app cannot run without."""
     truncate_all_tables(as_owner(test_settings))
     insert_lookup_table_data(test_settings)
-    insert_admin_settings(test_settings)
     with create_session(test_settings) as session:
         insert_person(session, test_settings)
     logger.info('cleaned all tables (session scope)')
@@ -148,7 +146,7 @@ def insert_users_for_login(truncate_tables):
                 session.add(models.User(**user_data))
         session.commit()
         for user in session.query(models.User).all():
-            logger.info(f'Login user ready: {user.email} with alt ID: {user.alternative_id}')
+            logger.info(f'Login user ready: {user.email} with ID: {user.id}')
 
     # Pre-warm caches after users are ready (avoids first-test latency)
     prewarm_caches()

@@ -135,20 +135,12 @@ def get_test_login_users() -> list[dict]:
     """Return a list of test users for login testing."""
     return [
         {
-            'name': 'Test User to be Sacrificed for Delete Test',
-            'email': 'sacrifice@testgods.com',
-            'password': 'repentance',
-        },
-        {
             'name': 'Test Login Regular User',
             'email': 'testloginregular@testuser.com',
-            'password': 'regularpassword',
         },
         {
             'name': 'Test Login Admin User',
             'email': 'testloginadmin@testadmin.com',
-            'password': 'adminpassword',
-            'is_admin': True,
         },
     ]
 ```

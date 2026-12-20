@@ -119,8 +119,6 @@ services:
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318
       - OTEL_SERVICE_NAME=life-scheduler
       - OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production,life.deploy.color=${DEPLOY_COLOR}
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
     restart: always
     healthcheck:
       disable: true

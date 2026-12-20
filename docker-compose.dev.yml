@@ -23,7 +23,6 @@ x-app: &app
   volumes:
     - .:/app
     - /app/.venv
-    - /var/run/docker.sock:/var/run/docker.sock:ro  # For the docker_prune scheduled job
 
 services:
   postgres:

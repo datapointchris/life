@@ -28,18 +28,6 @@ class TestUserFactory:
         assert user.id is not None
         assert user.name.startswith('Test User')
         assert user.email.startswith('testuser')
-        assert user.is_admin is False
-
-    def test_create_admin_user(self, factory_session):
-        """Test creating an admin user with trait."""
-        admin = UserFactory.create(admin=True)
-        assert admin.is_admin is True
-
-    def test_password_is_hashed(self, factory_session):
-        """Test that password is hashed on insert."""
-        user = UserFactory.create(password='mypassword')
-        assert user.password != 'mypassword'
-        assert user.check_password('mypassword')
 
     def test_unique_emails(self, factory_session):
         """Test that batch users have unique emails."""

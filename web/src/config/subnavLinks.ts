@@ -56,11 +56,8 @@ export const COFFEE_SUBNAV: SubnavLink[] = [
 ]
 
 export const ADMIN_SUBNAV: SubnavLink[] = [
-  { label: 'System Health', to: '/admin', testId: 'admin-subnav-system', icon: 'fa-solid fa-heart-pulse' },
   { label: 'Scheduler', to: '/admin/scheduler', testId: 'admin-subnav-scheduler', icon: 'fa-solid fa-clock' },
-  { label: 'Users', to: '/admin/users', testId: 'admin-subnav-users', icon: 'fa-solid fa-users' },
   { label: 'Config', to: '/admin/config', testId: 'admin-subnav-config', icon: 'fa-solid fa-sliders' },
-  { label: 'Smoke Tests', to: '/admin/smoke', testId: 'admin-subnav-smoke', icon: 'fa-solid fa-vial' },
   { label: 'Design', to: '/admin/design', testId: 'admin-subnav-design', icon: 'fa-solid fa-palette' },
   { label: 'AutoTasks', to: '/autotasks', testId: 'admin-subnav-autotasks', icon: 'fa-solid fa-robot' },
 ]

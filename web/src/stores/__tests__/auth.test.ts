@@ -25,21 +25,10 @@ const testPreferences = {
 
 const testUser = {
   id: 1,
-  alternative_id: 100,
   name: 'Test User',
   email: 'test@example.com',
-  is_admin: false,
   created_on: '2026-01-01T00:00:00Z',
-  last_login: '2026-03-01T00:00:00Z',
   preferences: testPreferences,
-}
-
-const testAdminUser = {
-  ...testUser,
-  id: 2,
-  name: 'Admin User',
-  email: 'admin@example.com',
-  is_admin: true,
 }
 
 describe('useAuthStore', () => {
@@ -53,7 +42,6 @@ describe('useAuthStore', () => {
   it('starts unauthenticated', () => {
     const store = useAuthStore()
     expect(store.isAuthenticated).toBe(false)
-    expect(store.isAdmin).toBe(false)
     expect(store.user).toBeNull()
     expect(store.preferences).toBeNull()
     expect(store.error).toBeNull()
@@ -65,15 +53,8 @@ describe('useAuthStore', () => {
     const store = useAuthStore()
     store.setUser(testUser)
     expect(store.isAuthenticated).toBe(true)
-    expect(store.isAdmin).toBe(false)
     expect(store.user?.name).toBe('Test User')
     expect(store.preferences).toEqual(testPreferences)
-  })
-
-  it('sets admin user correctly', () => {
-    const store = useAuthStore()
-    store.setUser(testAdminUser)
-    expect(store.isAdmin).toBe(true)
   })
 
   it('clears user state', () => {

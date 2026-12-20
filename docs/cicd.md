@@ -56,11 +56,9 @@ runs for that job. [Test Environment](testing/environment.md) covers how.
 ./ops/lifeops test e2e
 ```
 
-GitHub sets `CI=true`, and `lifeops` then adds `docker-compose.ci.yml` after
-`docker-compose.test.yml`.
-That file removes the API's Docker socket mount. `test e2e` passes `CI` into
-the web container, where the Playwright config retries a failed test and
-refuses `.only`.
+The stack is `docker-compose.test.yml` alone, as on a workstation. GitHub sets
+`CI=true`, and `test e2e` passes `CI` into the web container, where the
+Playwright config retries a failed test and refuses `.only`.
 
 The project is `life-test-<repository name>`, after the checkout's directory. Each job
 runs on its own hosted VM, so no two jobs share a Docker daemon. The job saves
@@ -175,5 +173,4 @@ uv run mypy life/
 
 | File | Purpose |
 | --- | --- |
-| `docker-compose.ci.yml` | CI-specific Docker Compose overrides, added by `lifeops` under `CI=true` |
 | `tests/environment.py` | `PrivateServices`, pytest's own Postgres and Redis |

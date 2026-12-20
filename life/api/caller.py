@@ -53,6 +53,8 @@ from life.config import get_settings
 from life.database.session import create_session
 from life.database.session import get_sqlalchemy_session
 from life.models.record_change import bind_actor
+from life.person import PersonMissing
+from life.person import the_person
 
 logger = structlog.get_logger()
 
@@ -75,10 +77,6 @@ class ScopedClient(BaseModel):
     scopes: frozenset[str]
 
 
-class PersonMissing(RuntimeError):
-    """No users row carries `PERSON_EMAIL`, so no request can be the person."""
-
-
 @functools.cache
 def token_caller(issuer: str):
     """pyapiauth's bearer dependency for `issuer`, one per process.
@@ -88,14 +86,6 @@ def token_caller(issuer: str):
     """
     verifier = LazyVerifier(issuer, person_prefix(PRODUCT), service_prefix=service_prefix(PRODUCT), user_agent=USER_AGENT)
     return caller_dependency(verifier)
-
-
-def the_person(session: Session, settings: Settings) -> models.User:
-    """The users row `PERSON_EMAIL` names, or `PersonMissing`."""
-    email = settings.auth.person_email
-    if person := session.scalars(select(models.User).where(models.User.email == email)).first():
-        return person
-    raise PersonMissing(f'no users row carries PERSON_EMAIL {email!r}')
 
 
 def refuse_to_start_without_the_person(settings: Settings) -> None:

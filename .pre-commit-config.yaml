@@ -471,8 +471,8 @@ repos:
         name: docker compose config on each declared project
         entry: bash -c 'docker compose version > /dev/null 2>&1 || { echo "docker compose is not on this machine, and the hook parses compose projects with it" >&2; exit 1; }; for project in "$@"; do read -ra flags <<< "$project"; docker compose "${flags[@]}" config --quiet --no-env-resolution || { echo "docker compose $project config failed" >&2; exit 1; }; done' --
         language: system
-        args: ["--env-file tests/testing.env -f docker-compose.yml", "--env-file tests/testing.env -f docker-compose.dev.yml", "--env-file tests/testing.env -f docker-compose.test.yml", "--env-file tests/testing.env -f docker-compose.test.yml -f docker-compose.ci.yml"]
-        files: '^(tests/testing\.env|docker-compose\.yml|docker-compose\.dev\.yml|docker-compose\.test\.yml|docker-compose\.ci\.yml)$'
+        args: ["--env-file tests/testing.env -f docker-compose.yml", "--env-file tests/testing.env -f docker-compose.dev.yml", "--env-file tests/testing.env -f docker-compose.test.yml"]
+        files: '^(tests/testing\.env|docker-compose\.yml|docker-compose\.dev\.yml|docker-compose\.test\.yml)$'
         pass_filenames: false
 
 # generated:github-actions - GitHub Actions

@@ -22,8 +22,7 @@ and nothing fails when it does.
 
 ## Compose files
 
-Each file stands alone, except CI's, which `lifeops` adds over the test file.
-`docker-compose.yml` is life-lxc's single-color production, down to the
+Each file stands alone. `docker-compose.yml` is life-lxc's single-color production, down to the
 `life-prod-` container names.
 
 | File                       | Environment                                                 |
@@ -31,7 +30,6 @@ Each file stands alone, except CI's, which `lifeops` adds over the test file.
 | `docker-compose.yml`       | Single-color production on life-lxc                         |
 | `docker-compose.dev.yml`   | Local development, on fixed 127.0.0.1 ports                 |
 | `docker-compose.test.yml`  | Each checkout's test stack, on 127.0.0.1 ports Docker picks |
-| `docker-compose.ci.yml`    | GitHub Actions, added by `lifeops` under `CI=true`          |
 | `docker-compose.infra.yml` | Production Traefik, Postgres and Redis                      |
 | `docker-compose.app.yml`   | Production api, vue and scheduler, one color                |
 
@@ -92,8 +90,8 @@ a Dockerfile fault can pass both and fail the production build.
 
 - [Docker Architecture and Build Process](docker.md) — the Dockerfile, its
   stages and how an image reaches each environment.
-- [Docker Compose Architecture](docker-compose.md) — how the base and the
-  per-environment files layer, and the overrides that are not obvious.
+- [Docker Compose Architecture](docker-compose.md) — the file each environment
+  runs, its services, and the mounts that are not obvious.
 - [Quick Reference](docker-quick-reference.md) — the `lifeops` verb for each
   common task, and the raw `docker` commands that have no `lifeops` equivalent.
 

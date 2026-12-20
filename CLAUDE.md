@@ -99,9 +99,8 @@ nothing leaves it. `tests/life/services/test_outbound_http_is_the_only_http_clie
 fails on an HTTP client imported anywhere else in `life/`, naming the file and
 line; a new exception goes in its `ALLOWED` with the reason.
 
-Two subprocesses are sanctioned: the one in `scheduler/jobs.py`, and the Claude
-Code CLI that `claude-agent-sdk` starts for each call from
-`ai/assistants/anthropic.py`.
+One subprocess is sanctioned: the Claude Code CLI that `claude-agent-sdk`
+starts for each call from `ai/assistants/anthropic.py`.
 
 ### What a Dependency Can Reach
 
@@ -224,11 +223,11 @@ Cooking techniques are part of the Recipes domain and not a separate entity, so 
   - **API**: a read bounded by time takes `since` and `until` through `TimeWindowQuery` (`api/time_window.py`). Each is an RFC 3339 instant with an offset, and a value with none is a 422. The window is half-open: `since` is inside it and `until` is the first instant past it. The client turns a span or a day into an instant, so the API reads neither. `apply_time_window` compares instants directly on a timestamp column. On a `Date` column it keeps a day whose span overlaps the window, read in `RequestZone` (`api/request_zone.py`) — the `timezone` query parameter when the caller sends one, else `User.calendar_zone`. It raises `TypeError` there when the zone is `None`.
   - **Vue**: every instant is shown in `displayZone()`, and "today" is read there. Day arithmetic goes through `calendarDay.ts`, and the shared date filters are `dateFilters.ts`, which turn a named window into instants with `dayStart` in the same zone.
   - **CLI**: days are read on the machine's calendar (`localDay`), the way `git log` and `date` read them. `--since` and `--until` resolve to instants in `window.go`, and `LocalZoneName()` goes out beside a window on a `Date` column.
-  - **Scheduler**: the admin's preference, described in `docs/scheduler.md`.
+  - **Scheduler**: the person's preference, described in `docs/scheduler.md`.
 - **A wall clock is resolved before it is compared, and printed without resolving.** The reading is what goes on the page, with the zone named beside it — converting it into the reader's zone moves the number and says nothing about where the event is. Sorting, "has it happened", and "how long until" all need the instant, so they resolve first. Comparing the readings puts a 09:00 in Tokyo after an 08:00 in New York, thirteen hours backwards.
 - **A day never travels as a `datetime`.** The Vue side holds a day as a `YYYY-MM-DD` key. A value with no offset is a reading, which `formatDate` and `dayKeyOf` print as written; one carrying an offset is an instant, and moves into the display zone. If a day-shaped value comes back with a `Z`, the column is the wrong type.
 - **The Go CLI decodes a day as a `string`, never a `time.Time`.** `time.Time`'s JSON decode requires RFC3339 and rejects a bare day, and `client.go` decodes a whole slice in one call — so one dated row fails the entire command. `api.Countdown.DueDate` is the shape to copy.
-- **Docker Compose overrides**: List fields (`ports`, `volumes`, `environment`) **merge by default** across compose files. When a test/dev compose redefines a list that exists in the base compose, use `!override` to replace instead of append (e.g., `ports: !override`). Without this, both port mappings apply and cause "port already allocated" errors. An override that gives a built service a public `image:` also resets `build:`, or compose builds the Dockerfile and tags it as that public image. `tests/compose-build-tags.bats` resolves every compose set and fails on a build tagged outside `life`.
+- **Each compose set is one file.** No set layers one file over another, so no list merges across files. `tests/compose-build-tags.bats` resolves every compose set. It fails on a build tagged outside `life`, and on a compose file that no set names.
 
 ### Styling & Design Cohesion
 

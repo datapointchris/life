@@ -1,7 +1,7 @@
 """Database initialization for all environments.
 
 `full_initialization` migrates a database to head, creates the APScheduler
-jobstore table, and inserts the admin settings row and the person's users row.
+jobstore table, and inserts the person's users row.
 Every step is idempotent, so it runs against a blank database and a database
 already at head alike: every `lifeops` start, restart and rebuild runs it, and
 so does each pytest session. A database restored from a backup already carries
@@ -15,7 +15,6 @@ Usage:
 
 import argparse
 import os
-import secrets
 
 import structlog
 from alembic import command
@@ -167,20 +166,6 @@ def insert_lookup_table_data(settings) -> None:
     logger.info('lookup_data_inserted', tables=list(LOOKUP_DATA.keys()))
 
 
-def insert_admin_settings(settings) -> None:
-    """Seed the settings row closed, where `create_all` or the test suite's truncate left none.
-
-    Every read of `admin.settings` expects exactly one row. Migration
-    `e8d57aa23bca` seeds the same values. `ON CONFLICT` keeps an existing row,
-    so a restart does not close signups an admin opened.
-    """
-    engine = get_db_engine(settings)
-    with engine.connect() as conn:
-        result = conn.execute(text('INSERT INTO admin.settings (id, is_signup_open) VALUES (1, false) ON CONFLICT (id) DO NOTHING'))
-        conn.commit()
-    logger.info('admin_settings_seeded', inserted=result.rowcount == 1)
-
-
 def truncate_all_tables(settings) -> None:
     """Truncate all data tables, preserving schema and alembic state.
 
@@ -230,18 +215,12 @@ def create_tables(settings, use_alembic: bool = True) -> None:
 
 
 def insert_person(session: Session, settings) -> None:
-    """Insert the users row `PERSON_EMAIL` names, where no row carries it.
-
-    Every NOT NULL column of `User` gets a value nothing reads as a login. The
-    password is random and never shown, because no route checks one. The person
-    is admin, because the page guard `requiresAdmin` reads `is_admin` and the
-    person is the only caller who reaches it.
-    """
+    """Insert the users row `PERSON_EMAIL` names, where no row carries it."""
     email = settings.auth.person_email
     if session.scalars(select(User.id).where(User.email == email)).first() is not None:
         logger.info('person_exists', email=email)
         return
-    session.add(User(name=email.partition('@')[0], email=email, password=secrets.token_urlsafe(32), is_admin=True))
+    session.add(User(name=email.partition('@')[0], email=email))
     session.commit()
     logger.info('person_created', email=email)
 
@@ -251,7 +230,6 @@ def full_initialization(settings, use_alembic: bool = True) -> None:
     logger.info('db_init_starting', environment=settings.ENVIRONMENT, use_alembic=use_alembic)
 
     create_tables(settings, use_alembic=use_alembic)
-    insert_admin_settings(settings)
     with create_session(settings) as session:
         insert_person(session, settings)
 

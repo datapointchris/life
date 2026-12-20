@@ -21,19 +21,26 @@ Jobs are registered in `life/scheduler/jobs.py` via `get_jobs_to_add()`.
 
 | Job | Trigger | Purpose |
 | --- | --- | --- |
-| `make_logs` | every minute, at :15 seconds; paused at startup | Heartbeat / log sanity check |
 | `check_and_run_autotasks` | daily at 1:00 AM | Create a Task from each AutoTask template that is due today and under its open-copy limit |
 | `check_and_run_autofun` | daily at 1:00 AM | Sync AutoFun active tasks and fill open slots from the fun list |
-| `docker_prune` | weekly, Sunday 3:00 AM | Prune Docker images older than 7 days to free disk space |
 
-## The scheduler keeps the admin's calendar
+`create_scheduler` deletes each id in `RETIRED_JOB_IDS` from the jobstore
+before it adds the jobs above. A stored job whose function is gone fails its
+restore, and APScheduler logs that as an exception.
 
-Every time in the table above is read in the admin user's `timezone`
-preference. No task, autotask or habit row records which user it belongs to,
-so the admin is the one user a job can ask. `admin_calendar_zone` in
-`jobs.py` answers UTC while the admin has no preference, and while the
-`users` table does not exist yet. The test scheduler starts that way,
-before its database is initialized.
+## The scheduler keeps the person's calendar
+
+Every time in the table above is read in the person's `timezone`
+preference, on the users row `PERSON_EMAIL` names. No task, autotask or habit
+row records which user it belongs to, so the person is the one user a job can
+ask. `person_calendar_zone` in `jobs.py` answers UTC while the person has no
+preference, while no row carries `PERSON_EMAIL`, and while the `users` table
+does not exist yet. The test scheduler starts that way, before its database
+is initialized.
+
+`check_and_run_autofun` reads `autofun.is_paused`, `autofun.max_concurrent`
+and `autofun.task_window_days` from the person's preferences too. With no
+person row it logs `autofun_no_person` and adds nothing.
 
 The triggers read the zone once at startup, and the autotask job reads it on
 every run:
@@ -44,7 +51,7 @@ every run:
   does.
 - **The autotask day.** `check_and_run_autotasks` reads the zone on every
   run. An autotask's first and last runs are instants, and the zone turns
-  each into a day on the admin's calendar.
+  each into a day on the person's calendar.
 
 ## An autotask counts from its last close and run, or from its first run
 
