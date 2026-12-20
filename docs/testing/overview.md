@@ -30,7 +30,7 @@ The architecture ensures that:
 
 pytest and Playwright each get an environment no other checkout shares.
 
-- **pytest** starts its own Postgres and Redis for every session, on ports Docker picks, and removes them when the session ends. The API runs in-process.
+- **pytest** starts its own Postgres for every session, on a port Docker picks, and removes it when the session ends. The API runs in-process.
 - **Playwright** runs inside the checkout's own test stack, a compose project named `life-test-<checkout directory>` on 127.0.0.1 ports Docker picks. Its Postgres is on tmpfs, so `testing stop` empties it.
 
 [Test Environment](environment.md) covers both.
@@ -50,7 +50,7 @@ Test clients provide interfaces to interact with the API server:
 
 The testing infrastructure provides fixtures at different scopes:
 
-1. **Session-scoped**: the session's own Postgres and Redis, table lifecycle, test users
+1. **Session-scoped**: the session's own Postgres, table lifecycle, test users
 2. **Module-scoped**: `test_api`, `test_api_logged_in`, `test_api_logged_in_admin`
 3. **Function-scoped**: `*_function` suffix variants for test isolation
 

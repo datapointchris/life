@@ -84,10 +84,9 @@ type ArticleImportResult struct {
 }
 
 // ArticleBulkImportStatus is the batch progress payload (GET
-// /articles/bulk-import/{batch_id}). The timestamps are ISO 8601 strings read
-// back out of Redis. They stay strings because the CLI only prints them, and
-// shortTimestamp prints one it cannot parse as written rather than failing the
-// whole decode.
+// /articles/bulk-import/{batch_id}). The timestamps are ISO 8601 strings. They
+// stay strings because the CLI only prints them, and shortTimestamp prints one
+// it cannot parse as written rather than failing the whole decode.
 type ArticleBulkImportStatus struct {
 	BatchID     string                `json:"batch_id"`
 	Status      string                `json:"status"`

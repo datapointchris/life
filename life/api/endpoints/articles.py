@@ -5,7 +5,6 @@ import structlog
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
-from fastapi import Request
 from fastapi import Response
 from fastapi import status
 from fastapi.concurrency import run_in_threadpool
@@ -18,8 +17,8 @@ from sqlalchemy.dialects import postgresql
 from life import models
 from life import schemas
 from life.ai.assistants.anthropic import AnthropicAssistant
-from life.api.article_import_worker import enqueue_bulk_import
-from life.api.article_import_worker import get_batch_status
+from life.api.bulk_article_import import batch_status
+from life.api.bulk_article_import import enqueue_bulk_import
 from life.api.endpoints.auth import CurrentUser
 from life.api.endpoints.auth import DbSession
 from life.api.exceptions import FailedDependencyException
@@ -190,20 +189,18 @@ def create_from_url(body: schemas.ArticleCreateFromUrl, session: DbSession):
 
 
 @router.post('/bulk-import', status_code=status.HTTP_202_ACCEPTED)
-def bulk_import(body: schemas.ArticleBulkImport, request: Request, user: CurrentUser):
+def bulk_import(body: schemas.ArticleBulkImport, session: DbSession, user: CurrentUser):
     """Enqueue URLs for bulk import. Returns batch_id for status polling."""
     if not body.urls:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='No URLs provided')
-    redis_client = request.app.state.redis_client
-    batch_id = enqueue_bulk_import(redis_client, body.urls, body.notes, actor=user.email)
+    batch_id = enqueue_bulk_import(session, body.urls, body.notes, actor=user.email)
     return {'batch_id': batch_id, 'total': len(body.urls), 'status': 'queued'}
 
 
 @router.get('/bulk-import/{batch_id}', status_code=status.HTTP_200_OK)
-def bulk_import_status(batch_id: str, request: Request):
+def bulk_import_status(batch_id: str, session: DbSession):
     """Check status of a bulk article import batch."""
-    redis_client = request.app.state.redis_client
-    batch = get_batch_status(redis_client, batch_id)
+    batch = batch_status(session, batch_id)
     if batch is None:
         raise NotFoundException('batch', batch_id, logger)
     return batch

@@ -1,6 +1,6 @@
 # Testing Environment Troubleshooting
 
-pytest starts its own Postgres and Redis for every session and discards them
+pytest starts its own Postgres for every session and discards it
 after, so it carries no state between runs. The e2e suite runs inside the
 checkout's test stack, which does. Most e2e failures that look like test bugs
 are stale container state. A stop-and-start clears most of them, and a
@@ -167,8 +167,8 @@ usually means those files were never combined.
 ## A test passes locally and fails in CI
 
 pytest runs the same way in CI as on a workstation. Each session starts its own
-Postgres and Redis on the runner's Docker, so a CI-only pytest failure is rarely
-about the containers.
+Postgres on the runner's Docker, so a CI-only pytest failure is rarely
+about the container.
 
 The e2e job runs `./ops/lifeops testing start` and `./ops/lifeops test e2e`, the
 commands a workstation runs, on the same `docker-compose.test.yml`. Under

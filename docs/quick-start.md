@@ -23,7 +23,6 @@ cp -n .env.example .env
 | The API alone, which takes only a bearer token | `http://127.0.0.1:8000` |
 | The OpenTelemetry Collector's OTLP/HTTP port | `http://127.0.0.1:14318` |
 | PostgreSQL | `127.0.0.1:5432` |
-| Redis | `127.0.0.1:6379` |
 
 The page and the API share one origin, as they do in production. The `web` service runs the Vite dev server, which serves the page and proxies `/api/*`, `/.well-known/*` and `/health` to the API. The proxy adds the `Life-Edge-Secret` that production's edge adds after its login, from the `.env`'s `EDGE_SECRET`. So every request from the page runs as the person that `PERSON_EMAIL` names, with no login.
 
@@ -44,14 +43,14 @@ From a shell, the page's origin reaches the API as the person: `curl -s http://1
 
 ## When something is wrong
 
-- **A port is already in use**: the dev stack's ports are fixed. `ss -ltnp | grep -E ':(5173|8000|5432|6379|14318) '` names what holds one.
+- **A port is already in use**: the dev stack's ports are fixed. `ss -ltnp | grep -E ':(5173|8000|5432|14318) '` names what holds one.
 - **A code change is not taking effect**: follow the escalation ladder in `CLAUDE.md`, `dev stop` and `dev start` first, then `dev rebuild --volumes`.
 - **Every API call answers 401**: the `.env` lacks `EDGE_SECRET`, or it differs from the one the web container started with. `dev restart` passes the current one.
 
 ## Tests
 
 ```bash
-# pytest starts its own Postgres and Redis
+# pytest starts its own Postgres
 ./ops/lifeops test run
 
 # the e2e suite runs inside this checkout's test stack, on 127.0.0.1 ports Docker picks

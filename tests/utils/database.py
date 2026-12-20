@@ -172,7 +172,7 @@ def transactional_test_context(settings: Settings):
 
 
 def build_session_settings() -> Settings:
-    """The settings a pytest session runs on. `PrivateServices` points them at its Postgres and Redis."""
+    """The settings a pytest session runs on. `PrivateServices` points them at its Postgres."""
     settings = copy.deepcopy(get_settings())
     settings.ENVIRONMENT = 'testing'
     settings.protocol = 'http'

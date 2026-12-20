@@ -2,9 +2,9 @@
 
 ## Project Overview
 
-Life is a personal productivity web application: a FastAPI backend, a Vue 3 SPA and an APScheduler service, sharing PostgreSQL and Redis and orchestrated with Docker Compose.
+Life is a personal productivity web application: a FastAPI backend, a Vue 3 SPA and an APScheduler service, sharing PostgreSQL and orchestrated with Docker Compose.
 
-`./ops/lifeops --help` is the command surface for dev, testing, database, routing and production. Dev serves the page and the API on one origin, `http://127.0.0.1:5173/`, with the API under `/api/v1`. pytest runs against its own throwaway Postgres and Redis, and the e2e suite inside the checkout's own test stack.
+`./ops/lifeops --help` is the command surface for dev, testing, database, routing and production. Dev serves the page and the API on one origin, `http://127.0.0.1:5173/`, with the API under `/api/v1`. pytest runs against its own throwaway Postgres, and the e2e suite inside the checkout's own test stack.
 
 ## Production Environment
 
@@ -102,6 +102,10 @@ line; a new exception goes in its `ALLOWED` with the reason.
 One subprocess is sanctioned: the Claude Code CLI that `claude-agent-sdk`
 starts for each call from `ai/assistants/anthropic.py`.
 
+### Background Work Is a Row in `jobs`
+
+`life/api/jobs.py` is life's work queue in Postgres. Each API process runs one worker thread, started in `create_api`'s lifespan, which claims the oldest due row `FOR UPDATE SKIP LOCKED` and commits it `running`. The handler then runs outside any lock. The sweep returns a row left `running` past `STALE_CLAIM`, whose process died, to the queue under `MAX_ATTEMPTS`, or fails it. A kind is a `JobKind` in `HANDLERS`. Its `deadline` is the longest one run takes by its own timeouts, and stays under `STALE_CLAIM`, because Python cannot stop a thread and the sweep would start a second run beside a slow one. A bulk article import is one `article_import` row per URL, counted into its row in `article_import_batches` (`life/api/bulk_article_import.py`).
+
 ### What a Dependency Can Reach
 
 `docs/dependency-reach.md` records what each wide-reaching dependency sees; a new one that receives user content, makes outbound requests or touches the host gets an entry there.
@@ -129,7 +133,7 @@ The Claude Code CLI that `claude-agent-sdk` starts inherits the API's whole decr
 
 ## Testing
 
-**pytest starts its own Postgres and Redis.** Every session starts a private pair with testcontainers (`PrivateServices` in `tests/environment.py`), on ports Docker picks, migrates it to head and truncates it; the reaper removes both when the session ends, however it ends. The API runs in-process, so pytest needs no stack, and `lifeops test run` and a bare `uv run pytest` behave alike. Any number of checkouts run pytest at once. An environment with no Docker daemon provides the servers instead: `TEST_DATABASE_URL` and `TEST_REDIS_URL` each replace the container for its service, and the session migrates and truncates the database it names. The database URL logs in as the server's superuser, which only creates the database's two roles: the owner, named for the database, and `<database>_app`. The session migrates and empties tables as the owner, through `as_owner`, and runs everything else as the app role, so a grant a migration forgot fails a test.
+**pytest starts its own Postgres.** Every session starts a private one with testcontainers (`PrivateServices` in `tests/environment.py`), on a port Docker picks, migrates it to head and truncates it; the reaper removes it when the session ends, however it ends. The API runs in-process, so pytest needs no stack, and `lifeops test run` and a bare `uv run pytest` behave alike. Any number of checkouts run pytest at once. An environment with no Docker daemon provides the server instead: `TEST_DATABASE_URL` replaces the container, and the session migrates and truncates the database it names. The database URL logs in as the server's superuser, which only creates the database's two roles: the owner, named for the database, and `<database>_app`. The session migrates and empties tables as the owner, through `as_owner`, and runs everything else as the app role, so a grant a migration forgot fails a test.
 
 **The e2e suite runs inside the checkout's own test stack.** `lifeops test e2e [spec]` starts the stack if it is down and runs Playwright in its web container, whose image is Playwright's. The stack is a compose project named `life-test-<checkout directory>`, from `docker-compose.test.yml` alone. Compose scopes its containers (`life-test-<checkout>-api`), network and node_modules volume to it, and the API and scheduler run its own image (`life:life-test-<checkout>`). Its web and api ports publish on 127.0.0.1 at host ports Docker picks, so every worktree runs its own beside the others. `lifeops testing start` and `testing status` print them. The page and the API share the web port's origin, through the Vite dev server's proxy. The browser runs inside because Chromium in the host's network namespace aborts in-flight requests whenever any container on the machine starts or stops (`ERR_NETWORK_CHANGED`). `playwright.config.ts` takes its `baseURL` from `LIFE_WEB_STACK_URL`, which `test e2e` sets to `http://127.0.0.1:5173`, the dev server beside the browser. Postgres publishes no port: `docker exec -it life-test-<checkout>-postgres psql -U postgres life` is the way in. `testing start` removes every `life-test-*` stack, image included, whose checkout no longer holds `.git`. Two clones sharing a directory name share a project, so every verb but `testing stop` refuses a stack another checkout started. `docs/testing/environment.md` has the rest.
 
@@ -162,7 +166,7 @@ Do not edit the Dockerfile, compose files, or add entrypoint scripts to "fix" st
 
 **Bind mount + named volume overlap creates root-owned empty host dirs** (expected, not a bug): The web services mount `./web:/app` (bind) AND `web_*_node_modules:/app/node_modules` (named volume). Docker needs `./web/node_modules/` to exist on the host as a mount point — if it doesn't, the Docker daemon auto-creates it, which means `root:root` ownership. At runtime the named volume shadows it, so container writes go to the volume, NOT the host directory. Host-side `npm install` writes are therefore invisible to the container. Don't try to "fix" the ownership in compose — either accept the empty host dir, or `mkdir web/node_modules` as your user BEFORE bringing up containers if you need host-side node_modules for pre-commit typecheck.
 
-**Python fixtures** (`tests/conftest.py`): Session-scoped (the private Postgres and Redis, table lifecycle, test users), module-scoped (`test_api`, `test_api_logged_in`, `test_api_logged_in_admin`), function-scoped (`*_function` suffix for isolation).
+**Python fixtures** (`tests/conftest.py`): Session-scoped (the private Postgres, table lifecycle, test users), module-scoped (`test_api`, `test_api_logged_in`, `test_api_logged_in_admin`), function-scoped (`*_function` suffix for isolation).
 
 **Vue test layers**: `test:build` (TypeScript + Vite), `test:unit` (Vitest — store/composable tests *and* the `@pinia/testing` view integration tests; one script covers both layers), `test:e2e` (Playwright through the Vite dev server's origin, which `lifeops test e2e` runs inside the test stack). E2E tests ALWAYS run against test containers, never dev.
 
@@ -290,7 +294,7 @@ Every new API endpoint group **must** include a seeder script. No exceptions.
    the same file is what gets it the five behavioral cases.
 10. **A handler or dependency is `def` unless it awaits something.** FastAPI runs
    an `async def` one on the event loop and a `def` one in its threadpool. The
-   session, the docker client, the Redis client and every outbound fetch are
+   session, the docker client and every outbound fetch are
    synchronous, so an `async def` handler calling them holds every other request
    in the worker until they return. One that must await the assistant passes each
    fetch to `run_in_threadpool`. Its session queries stay on the loop, because each

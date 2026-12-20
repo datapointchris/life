@@ -1150,11 +1150,10 @@ jobs:
         run: |
           cat > .env <<'EOF'
           POSTGRES_PASSWORD=testpass
-          REDIS_PASSWORD=testpass
           DOMAIN=localhost
           EOF
 
-          docker compose -f docker-compose.yml up -d --wait --wait-timeout 120 postgres redis
+          docker compose -f docker-compose.yml up -d --wait --wait-timeout 120 postgres
           docker compose -f docker-compose.yml up -d api scheduler
           sleep 15
           docker compose -f docker-compose.yml ps

@@ -106,7 +106,7 @@ Reproduce it locally:
 ### Containers never became healthy
 
 The script waits on Docker health checks. The API's is a `curl` against
-`/health`, which needs Postgres and Redis reachable first.
+`/health`, which needs Postgres reachable first.
 
 ```bash
 lifeops prod logs api

@@ -1,10 +1,9 @@
-"""The Postgres and Redis a pytest session runs against.
+"""The Postgres a pytest session runs against.
 
-Each is the server TEST_DATABASE_URL or TEST_REDIS_URL names, where the
-environment provides one. Otherwise the session starts its own on a port Docker
-picks, so two checkouts run pytest at once and neither can truncate the other's
-tables. testcontainers' reaper removes those when the session ends, however it
-ends.
+It is the server TEST_DATABASE_URL names, where the environment provides one.
+Otherwise the session starts its own on a port Docker picks, so two checkouts
+run pytest at once and neither can truncate the other's tables. testcontainers'
+reaper removes it when the session ends, however it ends.
 """
 
 import copy
@@ -17,7 +16,6 @@ from urllib.parse import urlsplit
 import pytest
 import yaml
 from testcontainers.community.postgres import PostgresContainer
-from testcontainers.community.redis import RedisContainer
 from testcontainers.core.config import testcontainers_config
 from testcontainers.core.container import DockerContainer
 
@@ -61,9 +59,9 @@ def production_image(service: str) -> str:
 
 
 class PrivateServices:
-    """Points `settings` at this session's Postgres and Redis.
+    """Points `settings` at this session's Postgres.
 
-    A container is started for whichever one TEST_DATABASE_URL or TEST_REDIS_URL does not name. The
+    A container is started unless TEST_DATABASE_URL names a server. The
     database URL logs in as the server's superuser, which only creates the owner and app roles.
     The migrations run as the owner, and `settings` logs in as the app role, as production does.
     """
@@ -77,7 +75,7 @@ class PrivateServices:
             self.start()
         except Exception as e:
             self.stop()
-            pytest.exit(f'Could not start the Postgres and Redis this session runs against: {e}', returncode=1)
+            pytest.exit(f'Could not start the Postgres this session runs against: {e}', returncode=1)
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
@@ -85,10 +83,8 @@ class PrivateServices:
         return False
 
     def start(self) -> None:
-        redis = urlsplit(os.environ.get('TEST_REDIS_URL') or self.start_redis())
         postgres = urlsplit(os.environ.get('TEST_DATABASE_URL') or self.start_postgres())
         assert postgres.hostname is not None and postgres.port is not None, 'the database URL names a host and a port'
-        assert redis.hostname is not None and redis.port is not None, 'the Redis URL names a host and a port'
         database_name = postgres.path.lstrip('/')
         superuser = unquote(postgres.username or '')
         superuser_password = unquote(postgres.password or '')
@@ -101,12 +97,7 @@ class PrivateServices:
             database.username = app_role(database_name)
             database.password = APP_PASSWORD
             database.database = database_name
-        self.settings.redis.host = redis.hostname
-        self.settings.redis.port = redis.port
-        self.settings.redis.password = unquote(redis.password or '')
-        if redis.path.strip('/'):
-            self.settings.redis.db = int(redis.path.strip('/'))
-        logger.info(f'session services: postgres {postgres.hostname}:{postgres.port}, redis {redis.hostname}:{redis.port}')
+        logger.info(f'session services: postgres {postgres.hostname}:{postgres.port}')
         full_initialization(as_owner(self.settings))
 
     def start_postgres(self) -> str:
@@ -123,13 +114,6 @@ class PrivateServices:
         self.started.append(container)
         host, port = container.get_container_host_ip(), container.get_exposed_port(5432)
         return f'postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{host}:{port}/{POSTGRES_DB}'
-
-    def start_redis(self) -> str:
-        """Start this session's own Redis and return its URL."""
-        container = RedisContainer(production_image('redis')).with_command(['redis-server', '--save', '', '--appendonly', 'no'])
-        container.start()
-        self.started.append(container)
-        return f'redis://{container.get_container_host_ip()}:{container.get_exposed_port(6379)}'
 
     def stop(self) -> None:
         while self.started:

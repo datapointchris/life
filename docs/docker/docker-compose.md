@@ -34,7 +34,6 @@ Every set `lifeops` and the deploy run is a single file.
 | ----------- | --------------------- | ------------------------------------- |
 | `traefik`   | 80                    | Production only, behind Cloudflare    |
 | `postgres`  | 5432                  | PostgreSQL 16                         |
-| `redis`     | 6379                  | Redis 7                               |
 | `api`       | 8000                  | FastAPI                               |
 | `web`       | 5173, or 8080 in prod | Vite dev server, or Caddy             |
 | `scheduler` | none                  | APScheduler, no listening socket      |
@@ -44,8 +43,6 @@ Every set `lifeops` and the deploy run is a single file.
 ```yaml
 depends_on:
   postgres:
-    condition: service_healthy
-  redis:
     condition: service_healthy
 ```
 
@@ -99,7 +96,7 @@ has the recovery for a daemon that has already crashed.
 ## Testing
 
 Every checkout gets its own test stack, and the e2e suite runs inside it.
-pytest uses none of it: each session starts its own Postgres and Redis.
+pytest uses none of it: each session starts its own Postgres.
 
 `ops/lifeops` passes `--project-name life-test-<checkout directory>`, and
 `docker-compose.test.yml` scopes everything else to that name:

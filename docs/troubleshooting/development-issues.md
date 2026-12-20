@@ -347,9 +347,9 @@ services:
 docker compose --project-name life-dev -f docker-compose.dev.yml up api
 ```
 
-The services are `postgres`, `redis`, `otel-collector`, `api`, `web` and `scheduler`.
+The services are `postgres`, `otel-collector`, `api`, `web` and `scheduler`.
 `api` and `scheduler` declare `depends_on` with `condition: service_healthy`,
-so starting either one brings up Postgres and Redis first.
+so starting either one brings up Postgres first.
 
 1. **Clean up logs:**
 

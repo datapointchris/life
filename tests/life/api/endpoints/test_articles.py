@@ -1,29 +1,27 @@
 import datetime as dt
-import json
+import uuid
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
-import redis
 from fastapi import status
+from sqlalchemy import func
+from sqlalchemy import select
 
+from life import models
 from life import schemas
 from life.ai.assistants.anthropic import AssistantFailure
 from life.ai.assistants.anthropic import AssistantOutputError
 from life.ai.assistants.anthropic import AssistantUsageLimitReached
-from life.api.article_import_worker import BATCH_KEY_PREFIX
-from life.api.article_import_worker import BATCH_TTL
-from life.api.article_import_worker import QUEUE_KEY
-from life.api.article_import_worker import ArticleImportWorker
-from life.api.article_import_worker import enqueue_bulk_import
-from life.config import get_settings
+from life.api import jobs as job_queue
+from life.api.bulk_article_import import BATCH_TTL
+from life.api.bulk_article_import import delete_finished_batches
 from life.services.outbound_http import PageFetchError
 from life.services.outbound_http import PageStatusError
 from life.services.url_extraction import ArticlePage
 from tests.util import show_status_and_response
 from tests.utils.database import insert_test_data_transactional
-from tests.utils.database import test_settings
 from tests.utils.fake_ypl import FakeVideo
 from tests.utils.fake_ypl import FakeYpl
 
@@ -655,31 +653,14 @@ def test_a_usage_limit_with_no_reset_time_sends_no_retry_after(txn_api_logged_in
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture
-def test_redis():
-    """The session's Redis, where the bulk import tests queue batches and read them back."""
-    client = redis.Redis(host=test_settings.redis.host, port=test_settings.redis.port, db=test_settings.redis.db, decode_responses=True)
-    yield client
-    # Cleanup: delete all article_import keys
-    for key in client.keys('article_import:*'):
-        client.delete(key)
-    client.close()
-
-
-@pytest.fixture
-def api_with_redis(txn_api_logged_in, test_redis):
-    """API client whose Redis is `test_redis`, so a test reads back what the endpoint queued."""
-    client, session = txn_api_logged_in
-    client.app.state.redis_client = test_redis
-    yield client, session
-
-
 class TestBulkImport:
     """Tests for bulk import API endpoints."""
 
-    def test_bulk_import_submit(self, api_with_redis):
+    SAVE = 'life.api.bulk_article_import.save_article_from_url'
+
+    def test_bulk_import_submit(self, txn_api_logged_in):
         """POST /articles/bulk-import returns 202 with batch_id."""
-        client, _ = api_with_redis
+        client, _ = txn_api_logged_in
         response = client.post(f'{ENDPOINT}/bulk-import', json={'urls': ['https://a.com', 'https://b.com']})
         assert response.status_code == status.HTTP_202_ACCEPTED, show_status_and_response(response)
         data = response.json()
@@ -687,15 +668,15 @@ class TestBulkImport:
         assert data['total'] == 2
         assert data['status'] == 'queued'
 
-    def test_bulk_import_no_urls_returns_400(self, api_with_redis):
+    def test_bulk_import_no_urls_returns_400(self, txn_api_logged_in):
         """POST /articles/bulk-import with empty urls returns 400."""
-        client, _ = api_with_redis
+        client, _ = txn_api_logged_in
         response = client.post(f'{ENDPOINT}/bulk-import', json={'urls': []})
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_bulk_import_status(self, api_with_redis):
+    def test_bulk_import_status(self, txn_api_logged_in):
         """GET /articles/bulk-import/{batch_id} returns batch status."""
-        client, _ = api_with_redis
+        client, _ = txn_api_logged_in
         submit = client.post(f'{ENDPOINT}/bulk-import', json={'urls': ['https://c.com']})
         batch_id = submit.json()['batch_id']
         response = client.get(f'{ENDPOINT}/bulk-import/{batch_id}')
@@ -705,46 +686,37 @@ class TestBulkImport:
         assert data['total'] == 1
         assert data['status'] == 'queued'
 
-    def test_bulk_import_nonexistent_batch_returns_404(self, api_with_redis):
+    @pytest.mark.parametrize('batch_id', ['nonexistent-id', str(uuid.uuid4())])
+    def test_bulk_import_nonexistent_batch_returns_404(self, txn_api_logged_in, batch_id):
         """GET /articles/bulk-import/{bad_id} returns 404."""
-        client, _ = api_with_redis
-        response = client.get(f'{ENDPOINT}/bulk-import/nonexistent-id')
+        client, _ = txn_api_logged_in
+        response = client.get(f'{ENDPOINT}/bulk-import/{batch_id}')
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
+    def test_a_batch_completes_once_each_url_is_saved_or_failed_and_is_kept_a_day(self, txn_api_logged_in):
+        """A 5xx is tried again once. The batch and its jobs leave a day after it completes."""
+        client, session = txn_api_logged_in
+        urls = ['https://example.com/saved', 'https://example.com/down']
+        batch_id = client.post(f'{ENDPOINT}/bulk-import', json={'urls': urls}).json()['batch_id']
 
-class TestBulkImportWorker:
-    SAVE = 'life.api.article_import_worker.save_article_from_url'
+        def save(url, notes, session):
+            if url.endswith('/down'):
+                raise PageStatusError(url, 503)
+            return MagicMock(title='Saved')
 
-    def take_first_item(self, redis_client: redis.Redis) -> dict:
-        popped = redis_client.blpop(QUEUE_KEY, timeout=1)
-        assert popped is not None, 'the batch was not queued'
-        _, item_json = popped
-        return json.loads(item_json)
+        with patch(self.SAVE, side_effect=save) as saved:
+            while job_queue.run_one(session, dt.datetime.now(dt.UTC)):
+                pass
 
-    def test_a_batch_keeps_its_status_until_it_completes_and_then_for_a_day(self, test_redis):
-        """A batch can wait behind a backlog or a stopped worker for longer than a completed batch is kept."""
-        batch_id = enqueue_bulk_import(test_redis, ['https://example.com/late'], actor='importer@example.com')
-        batch_key = f'{BATCH_KEY_PREFIX}{batch_id}'
-        assert test_redis.ttl(batch_key) == -1, 'the batch would expire while its URL still waits'
+        assert saved.call_count == 3
+        data = client.get(f'{ENDPOINT}/bulk-import/{batch_id}').json()
+        assert (data['status'], data['processed'], data['succeeded'], data['failed_count']) == ('completed', 2, 1, 1)
+        assert data['results'] == [{'url': urls[0], 'title': 'Saved'}]
+        assert data['errors'] == [{'url': urls[1], 'error': f'{urls[1]} answered 503'}]
 
-        worker = ArticleImportWorker(test_redis, get_settings())
-        item = self.take_first_item(test_redis)
-        with patch(self.SAVE, return_value=MagicMock(title='Late')):
-            worker._process_item(item)
-
-        assert test_redis.hget(batch_key, 'status') == 'completed'
-        assert BATCH_TTL - 5 < test_redis.ttl(batch_key) <= BATCH_TTL, 'a completed batch is kept for a day'
-
-    def test_an_item_whose_batch_is_gone_is_imported_without_recreating_the_batch(self, test_redis):
-        """A write to a missing hash creates one with no total, which reads as completed and fails every status read."""
-        batch_id = enqueue_bulk_import(test_redis, ['https://example.com/orphan'], actor='importer@example.com')
-        batch_key = f'{BATCH_KEY_PREFIX}{batch_id}'
-        item = self.take_first_item(test_redis)
-        test_redis.delete(batch_key)
-        worker = ArticleImportWorker(test_redis, get_settings())
-
-        with patch(self.SAVE, return_value=MagicMock(title='Orphan')) as save:
-            worker._process_item(item)
-
-        save.assert_called_once()
-        assert test_redis.exists(batch_key) == 0
+        now = dt.datetime.now(dt.UTC)
+        delete_finished_batches(session, now + BATCH_TTL - dt.timedelta(minutes=1))
+        assert client.get(f'{ENDPOINT}/bulk-import/{batch_id}').status_code == status.HTTP_200_OK
+        delete_finished_batches(session, now + BATCH_TTL + dt.timedelta(minutes=1))
+        assert client.get(f'{ENDPOINT}/bulk-import/{batch_id}').status_code == status.HTTP_404_NOT_FOUND
+        assert session.scalar(select(func.count()).where(models.Job.payload['batch_id'].astext == batch_id)) == 0

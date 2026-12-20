@@ -10,8 +10,7 @@ graph TB
     CF -->|"HTTP on :80"| Traefik[Traefik]
     Traefik -->|"every path on life's hosts"| WEB[web: Caddy and the built SPA]
     WEB -->|"/api/*, /.well-known/*, /health"| API[FastAPI Backend]
-    API --> DB[(PostgreSQL)]
-    API --> CACHE[(Redis)]
+    API -->|"rows, and the job queue"| DB[(PostgreSQL)]
 ```
 
 - **Routers** live in `deploy-containers/traefik/dynamic/prod/routing.yml`, read by the file provider.
