@@ -39,7 +39,7 @@ passes a browser request, the edge's `life-edge-secret` middleware adds
 - **The edge's bearer and protected-resource routers send no secret.** A bearer
   request is judged by its token alone, and `/.well-known/oauth-protected-resource`
   takes no caller.
-- **`/health` takes no caller**, so the container's healthcheck needs no secret.
+- **`/health` and `/ready` take no caller**, so the container's probes need no secret.
 - **The deploy's smoke call reaches the API inside its container**, not through
   the edge. `scripts/deploy-homelab.sh` has the container send its own
   `EDGE_SECRET`, and `life/api/smoke_tests.py` sends it to each in-process probe.
