@@ -87,7 +87,7 @@ tasks:
   # The same entry point the pytest hook calls, so its reports land in
   # .test-reports/ as they do on a commit.
   python:test:
-    desc: Run the Python suite against its own throwaway Postgres and Redis
+    desc: Run the Python suite against its own throwaway Postgres
     cmds:
       - ./ops/lifeops test run
 

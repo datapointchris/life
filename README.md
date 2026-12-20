@@ -14,7 +14,7 @@ through a REST API, a browser UI and a command-line client.
 | Web | Vue 3 + TypeScript, served by Caddy | Every page, and the proxy that passes the API's paths to the API |
 | Scheduler | APScheduler | Daily jobs — autotasks, autofun |
 
-All three share one PostgreSQL database and a Redis cache. Docker Compose runs
+All three share one PostgreSQL database, which also holds the API's job queue. Docker Compose runs
 them behind Traefik, which terminates TLS and routes by host.
 
 `cli/` is a separate Go module building `life`, a REST client over the same API.
@@ -41,13 +41,13 @@ the API's Swagger docs at `http://127.0.0.1:5173/api/v1/docs`.
 ```bash
 task test                    # every suite but e2e: Python, the CLI and the frontend
 task lint                    # every read-only check; task format rewrites
-./ops/lifeops test run        # Python suite, against its own Postgres and Redis
+./ops/lifeops test run        # Python suite, against its own Postgres
 ./ops/lifeops test e2e        # Playwright, inside this checkout's test stack
 cd web && npm test           # TypeScript build check plus unit tests
 ```
 
-Each pytest session starts and discards its own Postgres and Redis, unless
-`TEST_DATABASE_URL` or `TEST_REDIS_URL` names a server to use instead. The e2e
+Each pytest session starts and discards its own Postgres, unless
+`TEST_DATABASE_URL` names a server to use instead. The e2e
 suite runs inside a compose project named after the checkout, which publishes
 no ports. So two checkouts run either suite at once without touching each
 other or the dev stack.

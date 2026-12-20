@@ -6,12 +6,12 @@ This document details how the test environments are configured, set up, and mana
 
 Two suites need two different environments, and neither environment is shared between checkouts.
 
-- **pytest** needs Postgres and Redis. Every session starts its own pair with [testcontainers](https://testcontainers-python.readthedocs.io/), on ports Docker picks, through `PrivateServices` in `tests/environment.py`. The API runs in-process through FastAPI's `TestClient`.
+- **pytest** needs Postgres. Every session starts its own with [testcontainers](https://testcontainers-python.readthedocs.io/), on a port Docker picks, through `PrivateServices` in `tests/environment.py`. The API runs in-process through FastAPI's `TestClient`.
 - **Playwright** needs the whole app: the page, the API and their database. It runs inside the checkout's test stack, a Docker Compose project that `./ops/lifeops test e2e` starts when it is down.
 
 So two worktrees run either suite at the same time, and neither truncates the other's tables or serves the other's code.
 
-## pytest Runs Against Its Own Postgres and Redis
+## pytest Runs Against Its Own Postgres
 
 A pytest session makes its environment ready in two fixtures, both session-scoped and defined in `tests/conftest.py`.
 
@@ -19,11 +19,11 @@ A pytest session makes its environment ready in two fixtures, both session-scope
 
 It enters `PrivateServices(test_settings)`:
 
-1. It starts a Redis and a Postgres container from the images production runs, which it reads from `docker-compose.yml`. Postgres keeps its data on tmpfs with `fsync`, `synchronous_commit` and `full_page_writes` off, and Redis persists nothing.
-2. It points `test_settings` at the ports Docker published for them. Nothing builds an engine or a Redis client at import time, so every later connection reaches them.
+1. It starts a Postgres container from the image production runs, which it reads from `docker-compose.yml`. Postgres keeps its data on tmpfs with `fsync`, `synchronous_commit` and `full_page_writes` off.
+2. It points `test_settings` at the port Docker published for it. Nothing builds an engine at import time, so every later connection reaches it.
 3. It runs `full_initialization()` from `life/database/initialization.py`. That migrates the database to head, creates the APScheduler jobstore table, and inserts the admin settings row and the person's users row.
 
-testcontainers' reaper container (Ryuk) removes both when the session ends, however it ends, including a killed process. A container that fails to start ends the session through `pytest.exit`, after stopping the one that did start.
+testcontainers' reaper container (Ryuk) removes it when the session ends, however it ends, including a killed process. A container that fails to start ends the session through `pytest.exit`.
 
 Readiness is polled every 100 ms rather than testcontainers' default of every second.
 
@@ -46,7 +46,7 @@ checkout A                              checkout B
       Vite: the page                          Vite: the page
             /api/* /.well-known/* /health           /api/* /.well-known/* /health
               ──→ api:8000 + Life-Edge-Secret         ──→ api:8000 + Life-Edge-Secret
-    postgres  redis  scheduler              postgres  redis  scheduler
+    postgres  scheduler                     postgres  scheduler
   web, api on 127.0.0.1:<Docker-picked>   web, api on 127.0.0.1:<Docker-picked>
 ```
 
@@ -70,7 +70,7 @@ The SPA's `VITE_OTEL_ENDPOINT` is `http://otlp.invalid`, a name that never resol
 
 - Browse the test app at the web port `testing status` prints.
 - Run Playwright headed against it: `cd web && LIFE_WEB_STACK_URL=<that URL> npx playwright test --headed`. The browser then runs in the host's network namespace, so a container starting anywhere on the machine can abort its requests.
-- Not reach the stack's Postgres or Redis by port, because neither publishes one. `docker exec -it life-test-<checkout>-postgres psql -U postgres life` is the way in, and `./ops/lifeops testing start` prints it.
+- Not reach the stack's Postgres by port, because it publishes none. `docker exec -it life-test-<checkout>-postgres psql -U postgres life` is the way in, and `./ops/lifeops testing start` prints it.
 
 ### Stack lifecycle
 
@@ -122,7 +122,7 @@ The migrations create every schema they write into, so a database needs nothing 
 
 ## CI Environment Behavior
 
-The Python job runs pytest on the runner, which starts its own Postgres and Redis exactly as a workstation does. It needs nothing but Docker: its configuration is the committed `tests/testing.env`.
+The Python job runs pytest on the runner, which starts its own Postgres exactly as a workstation does. It needs nothing but Docker: its configuration is the committed `tests/testing.env`.
 
 The e2e job runs `./ops/lifeops testing start` and then `./ops/lifeops test e2e`, the same commands as a workstation. Under `CI=true`, `lifeops` passes `CI` into the web container, where the Playwright config turns on retries and forbids `.only`. On a runner the checkout directory is the repository's name, so the project is `life-test-<repository name>`.
 
@@ -144,7 +144,7 @@ The e2e job runs `./ops/lifeops testing start` and then `./ops/lifeops test e2e`
 
 ### pytest cannot start its services
 
-`Could not start the Postgres and Redis this session runs against` means Docker refused a container. `docker info` says whether the daemon answers.
+`Could not start the Postgres this session runs against` means Docker refused the container. `docker info` says whether the daemon answers.
 
 ### CI Failures
 
@@ -162,7 +162,7 @@ gh run view <run-id> --log-failed
 | `docker-compose.yml` | life-lxc's production, and the images pytest's services use |
 | `docker-compose.test.yml` | The per-checkout test stack, standing alone: project-scoped names, 127.0.0.1 ports Docker picks, Playwright's image for web |
 | `web/vite.config.ts` | The dev server's proxy of the API's paths, with the edge secret |
-| `tests/environment.py` | `PrivateServices`, pytest's Postgres and Redis |
+| `tests/environment.py` | `PrivateServices`, pytest's Postgres |
 | `tests/conftest.py` | Pytest fixtures |
 | `tests/utils/database.py` | Test settings |
 | `web/playwright.config.ts` | The e2e suite, driving the origin `LIFE_WEB_STACK_URL` names |
@@ -173,7 +173,7 @@ gh run view <run-id> --log-failed
 
 | Fixture | Purpose |
 | --- | --- |
-| `setup_test_environment` | Start this session's Postgres and Redis, initialize the database |
+| `setup_test_environment` | Start this session's Postgres, initialize the database |
 | `truncate_tables` | Truncate every table, re-insert the rows the app cannot run without |
 | `insert_users_for_login` | Create test login users |
 

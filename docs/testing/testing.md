@@ -19,7 +19,7 @@ We now have detailed documentation for the testing infrastructure:
 ./ops/lifeops test run tests/life/api/endpoints/test_habits.py -v
 ```
 
-Each pytest session starts its own Postgres and Redis and removes them when it
+Each pytest session starts its own Postgres and removes it when it
 ends, so nothing needs starting first. The e2e suite is
 `./ops/lifeops test e2e`, which starts this checkout's test stack if it is down.
 [Test Environment](environment.md) covers both.
@@ -45,4 +45,4 @@ port Docker picks. pytest calls the API in-process.
 ### `pytest-xdist`
 
 It is not installed. Under it, each worker would run the session fixture and
-start its own Postgres and Redis, so workers would never share a database.
+start its own Postgres, so workers would never share a database.

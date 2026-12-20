@@ -35,19 +35,16 @@ test that changes a setting, so the change reaches no other test.
 
 ## The session's services decide the hosts and ports
 
-`PrivateServices` in `tests/environment.py` writes this session's Postgres and
-Redis into `test_settings`. Each is the server `TEST_DATABASE_URL` or
-`TEST_REDIS_URL` names, where the environment provides one. Otherwise the
-session starts its own container, and the values are where Docker published it:
+`PrivateServices` in `tests/environment.py` writes this session's Postgres into
+`test_settings`. It is the server `TEST_DATABASE_URL` names, where the
+environment provides one. Otherwise the session starts its own container, and
+the values are where Docker published it:
 
 | Setting                            | Value                                                 |
 | ---------------------------------- | ----------------------------------------------------- |
 | `postgres.host`, `sqlalchemy.host` | the URL's host, or the container host Docker reports  |
 | `postgres.port`, `sqlalchemy.port` | the URL's port, or the port Docker picked for 5432    |
 | `postgres.username`, `.password`   | the app role, `POSTGRES_PASSWORD` in `testing.env`    |
-| `redis.host`, `redis.port`         | the same, for 6379                                    |
-| `redis.password`                   | the URL's, or none                                    |
-| `redis.db`                         | the URL's, or `REDIS_DB` from `tests/testing.env`     |
 
 The URL's login, or `postgres` / `postgres` in a container, is the server's superuser. The
 session uses it once, to create the owner role, named for the database, and `<database>_app`
@@ -55,7 +52,7 @@ from `life/database/roles.sql`. The migrations and the truncate log in as the ow
 `as_owner`, with `POSTGRES_OWNER_PASSWORD`.
 
 A container's port is never fixed, so no two sessions collide and nothing has
-to agree with a compose file. Nothing builds an engine or a Redis client at import time, so
+to agree with a compose file. Nothing builds an engine at import time, so
 writing the settings in the session fixture reaches every later connection.
 
 `protocol` is `http` because the suite calls the API in-process through

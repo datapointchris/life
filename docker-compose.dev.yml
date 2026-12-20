@@ -54,27 +54,6 @@ services:
         max-file: "3"
         tag: "postgres-dev"
 
-  redis:
-    image: redis:7-alpine
-    container_name: life-dev-redis
-    ports:
-      - "127.0.0.1:6379:6379"
-    command: redis-server --save 60 1 --loglevel notice --maxmemory 256mb --maxmemory-policy allkeys-lru
-    volumes:
-      - redis_data:/data
-    restart: on-failure:3
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-        tag: "redis-dev"
-
   # Every OTLP record the stack makes passes through here, stamped
   # deployment.environment.name=development. It goes on to
   # LIFE_OTEL_FORWARD_ENDPOINT, read from the shell or .env. Unset, the debug
@@ -119,8 +98,6 @@ services:
       - OTEL_SERVICE_NAME=life-api
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
       otel-collector:
         condition: service_started
@@ -187,8 +164,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_started
       otel-collector:
         condition: service_started
     healthcheck:
@@ -204,9 +179,6 @@ services:
 volumes:
   postgres_data:
     name: life-dev-postgres-data
-    driver: local
-  redis_data:
-    name: life-dev-redis-data
     driver: local
   web_node_modules:
     name: life-dev-web-node-modules

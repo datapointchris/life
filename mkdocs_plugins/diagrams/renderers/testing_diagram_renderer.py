@@ -36,12 +36,9 @@ class TestingArchitectureDiagramRenderer:
             c.attr(label='Test Environment', style='filled', color='#4682B4', fillcolor='#E8F7FF')
             c.node('TE', 'PrivateServices', shape='box')
             c.node('DB', "The session's PostgreSQL", shape='cylinder')
-            c.node('REDIS', "The session's Redis", shape='cylinder')
             c.node('API', 'FastAPI app, in-process', shape='box')
             c.edge('TE', 'DB')
-            c.edge('TE', 'REDIS')
             c.edge('API', 'DB')
-            c.edge('API', 'REDIS')
 
         with dot.subgraph(name='cluster_test_clients') as c:
             c.attr(label='Test Clients', style='filled', color='#228B22', fillcolor='#F0FFF0')
@@ -94,9 +91,8 @@ class TestingArchitectureDiagramRenderer:
             c.node('API', 'FastAPI app, in-process', shape='box')
 
         with dot.subgraph(name='cluster_infrastructure') as c:
-            c.attr(label='Containers, one pair per session', style='filled', color='#228B22', fillcolor='#F0FFF0')
+            c.attr(label='Containers, one set per session', style='filled', color='#228B22', fillcolor='#F0FFF0')
             c.node('DB', 'PostgreSQL on tmpfs', shape='cylinder')
-            c.node('REDIS', 'Redis, no persistence', shape='cylinder')
             c.node('RYUK', 'Ryuk reaper', shape='box')
 
         with dot.subgraph(name='cluster_test_execution') as c:
@@ -106,12 +102,10 @@ class TestingArchitectureDiagramRenderer:
             c.node('TR', 'Test Running', shape='box')
 
         dot.edge('TE', 'DB', label='Starts, migrates to head')
-        dot.edge('TE', 'REDIS', label='Starts')
         dot.edge('RYUK', 'DB', label='Removes if the session dies')
-        dot.edge('RYUK', 'REDIS', label='Removes if the session dies')
 
         dot.edge('TS', 'TE', label='Enters')
-        dot.edge('TT', 'TE', label='Stops both')
+        dot.edge('TT', 'TE', label='Stops it')
         dot.edge('TR', 'API', label='TestClient')
         dot.edge('API', 'DB', label='Queries')
         dot.edge('TR', 'DB', label='Queries')
@@ -150,9 +144,9 @@ class TestingArchitectureDiagramRenderer:
         }
 
         self._add_sequence_edge(dot, 'PyTest', 'TE', 'setup_test_environment fixture', **edge_style['request'])
-        self._add_sequence_edge(dot, 'TE', 'Docker', 'Start Redis, then Postgres, on ports Docker picks', **edge_style['request'])
-        self._add_sequence_edge(dot, 'Docker', 'TE', 'Both ready', **edge_style['response'])
-        self._add_sequence_edge(dot, 'TE', 'TE', 'Point test_settings at the published ports', **edge_style['request'])
+        self._add_sequence_edge(dot, 'TE', 'Docker', 'Start Postgres, on a port Docker picks', **edge_style['request'])
+        self._add_sequence_edge(dot, 'Docker', 'TE', 'Ready', **edge_style['response'])
+        self._add_sequence_edge(dot, 'TE', 'TE', 'Point test_settings at the published port', **edge_style['request'])
         self._add_sequence_edge(dot, 'TE', 'DB', 'full_initialization: migrate to head, jobstore, users', **edge_style['request'])
         self._add_sequence_edge(dot, 'TE', 'PyTest', 'Environment ready', **edge_style['response'])
         self._add_sequence_edge(dot, 'PyTest', 'DB', 'truncate_tables: TRUNCATE, re-insert required rows', **edge_style['request'])
@@ -191,7 +185,7 @@ class TestingArchitectureDiagramRenderer:
         }
 
         self._add_sequence_edge(dot, 'PyTest', 'TE', 'Session ends: leave the with block', **edge_style['request'])
-        self._add_sequence_edge(dot, 'TE', 'Docker', 'Stop Postgres, then Redis', **edge_style['request'])
+        self._add_sequence_edge(dot, 'TE', 'Docker', 'Stop Postgres', **edge_style['request'])
         self._add_sequence_edge(dot, 'Ryuk', 'Docker', 'A killed session: remove what it started', **edge_style['request'])
 
         dot.render(output_path, format='svg', cleanup=True)

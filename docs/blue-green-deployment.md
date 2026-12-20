@@ -49,7 +49,7 @@ Dev and test environments (`docker-compose.dev.yml`, `docker-compose.test.yml`) 
 
 ### Networking
 
-All containers join the external `proxy` network. Traefik resolves the web container by Docker DNS name (e.g., `http://life-blue-web:8080`), and each color's web container proxies the API's paths to its own color's API, `life-<color>-api:8000`, named in its `LIFE_API_UPSTREAM`. App containers also join `life-infra_default` to reach PostgreSQL and Redis by service name.
+All containers join the external `proxy` network. Traefik resolves the web container by Docker DNS name (e.g., `http://life-blue-web:8080`), and each color's web container proxies the API's paths to its own color's API, `life-<color>-api:8000`, named in its `LIFE_API_UPSTREAM`. App containers also join `life-infra_default` to reach PostgreSQL by service name. No app container reads Redis.
 
 App services have `ports: []` — they do **not** bind to host ports. Only Traefik binds `:80`. This means two copies of the API both listening on container port 8000 is fine — they have separate network IPs. No port collisions.
 

@@ -16,13 +16,13 @@ Session fixtures run once per test session and are available throughout the test
 
 - **Scope**: Session
 - **Autouse**: Yes
-- **Description**: Starts this session's own Postgres and Redis and brings the schema to head
+- **Description**: Starts this session's own Postgres and brings the schema to head
 - **Implementation**: Defined in `conftest.py`; enters `PrivateServices` from `tests/environment.py`, which [Test Environment](environment.md) describes
 
 ```python file=tests/conftest.py element=setup_test_environment label="setup_test_environment"
 @pytest.fixture(scope='session', autouse=True)
 def setup_test_environment():
-    """Point this session at its Postgres and Redis, and bring the schema to head."""
+    """Point this session at its Postgres, and bring the schema to head."""
     logger.warning('')
     logger.warning(f'{"=" * 30}>  STARTING TESTING  <{"=" * 30}')
     logger.warning('')

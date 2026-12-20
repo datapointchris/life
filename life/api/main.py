@@ -27,15 +27,12 @@ from life.ai.assistants.anthropic import AssistantOutputError
 from life.ai.assistants.anthropic import AssistantUsageLimitReached
 from life.api import API_PREFIX
 from life.api import endpoints
-from life.api.article_import_worker import QUEUE_READ_TIMEOUT_SECONDS
-from life.api.article_import_worker import ArticleImportWorker
 from life.api.caller import RefuseCrossSiteWriteMiddleware
 from life.api.caller import caller
 from life.api.caller import refuse_to_start_without_the_person
+from life.api.jobs import JobWorker
 from life.api.middleware import ResponseLoggerMiddleware
 from life.api.protected_resource import add_protected_resource_route
-from life.api.redis_client import REQUEST_READ_TIMEOUT_SECONDS
-from life.api.redis_client import get_redis_client
 from life.config import Settings
 from life.util import log_caller
 
@@ -134,8 +131,8 @@ async def assistant_output_error_handler(request, exc):
     """Answer an unusable reply as a failed dependency that names why and carries what Claude Code returned.
 
     The error stays a domain exception until it reaches here, because the bulk
-    import worker calls the same helpers and records `str(e)` in a database column
-    and a Redis payload, where a transport exception would put the whole reply.
+    import's jobs call the same helpers and record `str(e)` in database columns,
+    where a transport exception would put the whole reply.
     The status is 424 for the reason `FailedDependencyException` gives.
     """
     logger.error('assistant_output_unusable', path=request.url.path, reason=str(exc.reason), error=str(exc))
@@ -163,17 +160,12 @@ def create_api(settings: Settings) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         # PersonMissing stops the process starting, rather than answering every request 500.
         refuse_to_start_without_the_person(settings)
-        request_redis = get_redis_client(settings, read_timeout=REQUEST_READ_TIMEOUT_SECONDS)
-        worker_redis = get_redis_client(settings, read_timeout=QUEUE_READ_TIMEOUT_SECONDS)
-        worker = ArticleImportWorker(worker_redis, settings)
+        worker = JobWorker(settings)
         worker.start()
         app.state.settings = settings
-        app.state.redis_client = request_redis
-        app.state.article_import_worker = worker
+        app.state.job_worker = worker
         yield
         worker.stop()
-        worker_redis.close()
-        request_redis.close()
 
     api = FastAPI(
         title=settings.fastapi.title,

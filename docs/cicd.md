@@ -46,7 +46,7 @@ the last, such a block swallows that header and forge emits it twice.
 
 The python job runs the generated `uv run --with pytest pytest`, configured
 from the committed `tests/testing.env`. Each session starts its own Postgres
-and Redis on the runner's Docker through testcontainers, so no compose stack
+on the runner's Docker through testcontainers, so no compose stack
 runs for that job. [Test Environment](testing/environment.md) covers how.
 
 ### The e2e job runs the workstation's commands
@@ -110,7 +110,7 @@ The workflow uses `uv sync` to install all dependencies including these plugins.
 #### 2. pytest cannot start its services
 
 ```text
-Could not start the Postgres and Redis this session runs against
+Could not start the Postgres this session runs against
 ```
 
 Docker on the runner refused a container. The step's log carries Docker's own
@@ -173,4 +173,4 @@ uv run mypy life/
 
 | File | Purpose |
 | --- | --- |
-| `tests/environment.py` | `PrivateServices`, pytest's own Postgres and Redis |
+| `tests/environment.py` | `PrivateServices`, pytest's own Postgres |

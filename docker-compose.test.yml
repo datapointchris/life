@@ -80,32 +80,6 @@ services:
         max-file: "3"
         tag: "postgres-test"
 
-  # Test Redis — no persistence and no password. tests/testing.env leaves
-  # REDIS_PASSWORD empty to match: redis-py retries a refused AUTH with
-  # backoff, so a password here turns every Redis call into seconds of waiting.
-  redis:
-    image: redis:7-alpine
-    container_name: ${COMPOSE_PROJECT_NAME}-redis
-    command: >
-      redis-server
-      --save ""
-      --appendonly no
-      --loglevel warning
-    restart: on-failure:3
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-      start_period: 10s
-      start_interval: 1s
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-        tag: "redis-test"
-
   # Published so a tool can reach the API without the dev server in between.
   # A request there carries no Life-Edge-Secret, so only a bearer token gets in.
   api:
@@ -132,8 +106,6 @@ services:
         host_ip: 127.0.0.1
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
@@ -165,8 +137,6 @@ services:
       api:
         condition: service_started
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     healthcheck:
       disable: true

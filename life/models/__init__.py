@@ -1,5 +1,6 @@
 from life.models.admin_settings import AdminSettings
 from life.models.article import Article
+from life.models.article_import_batch import ArticleImportBatch
 from life.models.autofun import AutoFun
 from life.models.autofun import AutoFunActiveTask
 from life.models.autotask import AutoTask
@@ -24,6 +25,7 @@ from life.models.habitcategory import HabitCategory
 from life.models.habitchecklist import HabitChecklistItem
 from life.models.habitchecklist import HabitItemTick
 from life.models.habitcompleted import HabitCompleted
+from life.models.job import Job
 from life.models.money_wasted import MoneyWasted
 from life.models.pattern import Pattern
 from life.models.recipe import CookingTechnique
@@ -53,6 +55,7 @@ from life.models.user import User
 __all__ = [
     'AdminSettings',
     'Article',
+    'ArticleImportBatch',
     'AuditTrailTable',
     'AutoFun',
     'AutoFunActiveTask',
@@ -78,6 +81,7 @@ __all__ = [
     'HabitChecklistItem',
     'HabitCompleted',
     'HabitItemTick',
+    'Job',
     'MoneyWasted',
     'Pattern',
     'CookingTechnique',

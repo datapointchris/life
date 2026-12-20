@@ -6,7 +6,7 @@ These dependencies see more than the code that calls them, so what each one reac
 
 `claude-agent-sdk` receives user content, not metadata, and is the only model provider the app talks to. `life/ai/assistants/anthropic.py` wraps it; the callers are `api/endpoints/articles.py`, `api/endpoints/recipes.py` and `services/url_ingest.py`. Each call runs the Claude Code CLI bundled in the package, authenticated by the subscription OAuth token in `AI_ANTHROPIC_OAUTH_TOKEN`, so usage draws on the Claude plan and never on API credits. `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` outrank that token inside Claude Code, so `options()` blanks both on every call. What crosses the boundary is the full text of each page sent to the summary or insights endpoint, a recipe being imported, and the contents of any URL ingested. Saving an article sends nothing.
 
-The CLI inherits the API process's whole environment, which is the decrypted `.env`: the database and Redis passwords, the edge secret and the Slack webhook, beside the OAuth token. That is accepted. The model has no tool that reads the environment, and every library in the API process already holds the same values, so a compromised CLI binary reaches what a compromised Python dependency would. The CLI's nonessential traffic, analytics included, is switched off on every call. It loads no CLAUDE.md, settings, skills or MCP servers, and the only tool any call has is `WebSearch`, on recipe discovery, capped at five calls.
+The CLI inherits the API process's whole environment, which is the decrypted `.env`: the database password, the edge secret and the Slack webhook, beside the OAuth token. That is accepted. The model has no tool that reads the environment, and every library in the API process already holds the same values, so a compromised CLI binary reaches what a compromised Python dependency would. The CLI's nonessential traffic, analytics included, is switched off on every call. It loads no CLAUDE.md, settings, skills or MCP servers, and the only tool any call has is `WebSearch`, on recipe discovery, capped at five calls.
 
 ## docker
 
@@ -14,17 +14,16 @@ The CLI inherits the API process's whole environment, which is the decrypted `.e
 
 ## testcontainers
 
-`testcontainers` is a *test* dependency, used only by `PrivateServices` in `tests/environment.py`. It reaches the Docker daemon through the same socket the `docker` client uses, so a pytest process holds the root-equivalent handle a developer's own shell already has. Each session starts three containers: the Postgres and Redis images production runs, read from `docker-compose.yml`, and the `testcontainers/ryuk` reaper. Ryuk mounts the daemon socket read-write, so it can remove the session's containers when the session dies. It is unprivileged unless `TESTCONTAINERS_RYUK_PRIVILEGED` says otherwise. Nothing from the app's `.env` reaches any of the three: the database runs with fixed test credentials, and Redis without a password.
+`testcontainers` is a *test* dependency, used only by `PrivateServices` in `tests/environment.py`. It reaches the Docker daemon through the same socket the `docker` client uses, so a pytest process holds the root-equivalent handle a developer's own shell already has. Each session starts two containers: the Postgres image production runs, read from `docker-compose.yml`, and the `testcontainers/ryuk` reaper. Ryuk mounts the daemon socket read-write, so it can remove the session's containers when the session dies. It is unprivileged unless `TESTCONTAINERS_RYUK_PRIVILEGED` says otherwise. Nothing from the app's `.env` reaches either: the database runs with fixed test credentials.
 
 ## OpenTelemetry
 
-The API and the scheduler start under `opentelemetry-instrument`, which patches FastAPI, SQLAlchemy and Redis before the app imports them. `life/opentelemetry_distro.py` is the distro it loads. Where `OTEL_EXPORTER_OTLP_ENDPOINT` is unset, it disables the SDK and patches nothing, so no span is made and nothing leaves.
+The API and the scheduler start under `opentelemetry-instrument`, which patches FastAPI and SQLAlchemy before the app imports them. `life/opentelemetry_distro.py` is the distro it loads. Where `OTEL_EXPORTER_OTLP_ENDPOINT` is unset, it disables the SDK and patches nothing, so no span is made and nothing leaves.
 
 Where an endpoint is set, each process posts its spans there over OTLP/HTTP. A span carries:
 
 - the request's method, route and full path, path parameters included
 - each SQL statement's text, without its bound values
-- each Redis command's name, with every argument replaced by `?`
 - the full URL of every page `get_page` fetches, and the URL it was redirected to
 - every member of the baggage the caller sent, copied onto each span in that request
 - the process that made it: its pid, its command line and the container's hostname

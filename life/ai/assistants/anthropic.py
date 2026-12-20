@@ -92,9 +92,8 @@ class AssistantOutputError(Exception):
     """Raised when a call produced no reply that can be used.
 
     `raw_output` carries what Claude Code actually returned, for whoever has to
-    fix the prompt. `str()` stays one short line, because callers record it: the
-    bulk import worker writes it into a Redis batch payload it rewrites whole on
-    every append.
+    fix the prompt. `str()` stays one short line, because callers record it in
+    database columns, such as a failed job's `error` and its batch's `errors`.
     """
 
     def __init__(self, reason: AssistantFailure, message: str, raw_output: str):

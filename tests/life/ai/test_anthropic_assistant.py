@@ -294,7 +294,7 @@ class TestFailures:
 
     @pytest.mark.asyncio
     async def test_the_error_message_stays_short_enough_to_record(self):
-        """Callers write str(e) to a database column and a Redis payload."""
+        """Callers write str(e) to database columns, such as a failed job's `error`."""
         text = 'API Error: ' + 'x' * 10_000
         session, _ = stub_session(raises=result_error(text, api_error_status=500))
         with session, pytest.raises(AssistantOutputError) as caught:

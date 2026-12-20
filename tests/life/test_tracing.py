@@ -5,11 +5,12 @@ other test's spans reach it. The launcher tests run `opentelemetry-instrument`
 itself, the way production starts.
 """
 
-import json
+import datetime as dt
 import os
 import subprocess  # nosec B404
 import sys
 import threading
+import uuid
 from http.server import BaseHTTPRequestHandler
 from http.server import HTTPServer
 from pathlib import Path
@@ -17,20 +18,21 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
-import redis
 from fastapi.testclient import TestClient
 from opentelemetry import trace
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
-from opentelemetry.instrumentation.redis import RedisInstrumentor
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import SpanKind
+from sqlalchemy import delete
 
+from life import models
 from life.api import API_PREFIX
-from life.api import article_import_worker
+from life.api import bulk_article_import
+from life.api import jobs as job_queue
 from life.api.caller import EDGE_SECRET_HEADER
 from life.api.main import create_api
 from life.config import get_settings
@@ -42,7 +44,7 @@ from tests.utils.database import get_test_runner_settings
 from tests.utils.database import get_test_session
 from tests.utils.database import test_settings
 
-# Sent as the edge sends it, so `caller` looks the person up in SQL, and the route reads its batch from Redis.
+# Sent as the edge sends it, so `caller` looks the person up in SQL before the route reads its batch.
 SIGNED_IN = {EDGE_SECRET_HEADER: test_settings.auth.edge_secret}
 BATCH_STATUS_ROUTE = f'{API_PREFIX}/articles/bulk-import/{{batch_id}}'
 CALLER_TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736'
@@ -76,16 +78,11 @@ def traced_api(tracer_provider):
     api = create_api(settings=test_settings)
     api.dependency_overrides[get_sqlalchemy_session] = get_test_session
     api.dependency_overrides[get_settings] = get_test_runner_settings
-    redis_client = redis.Redis(host=test_settings.redis.host, port=test_settings.redis.port, db=test_settings.redis.db)
-    api.state.redis_client = redis_client
     FastAPIInstrumentor.instrument_app(api, tracer_provider=tracer_provider)
     SQLAlchemyInstrumentor().instrument(engine=get_db_engine(test_settings), tracer_provider=tracer_provider)
-    RedisInstrumentor().instrument(tracer_provider=tracer_provider)
     yield TestClient(api)
-    RedisInstrumentor().uninstrument()
     SQLAlchemyInstrumentor().uninstrument()
     FastAPIInstrumentor.uninstrument_app(api)
-    redis_client.close()
 
 
 def route_span(spans):
@@ -97,14 +94,14 @@ def scope_names(spans) -> set[str]:
     return {span.instrumentation_scope.name for span in spans}
 
 
-def test_one_request_is_one_trace_holding_its_route_sql_and_redis_spans(traced_api, finished_spans, caplog):
+def test_one_request_is_one_trace_holding_its_route_and_sql_spans(traced_api, finished_spans, caplog):
     response = traced_api.get(BATCH_STATUS_ROUTE.format(batch_id='no-such-batch'), headers=SIGNED_IN)
 
     spans = finished_spans()
     route = route_span(spans)
     trace_id = trace.format_trace_id(route.context.trace_id)
     assert {span.context.trace_id for span in spans} == {route.context.trace_id}
-    assert {'opentelemetry.instrumentation.sqlalchemy', 'opentelemetry.instrumentation.redis'} <= scope_names(spans)
+    assert 'opentelemetry.instrumentation.sqlalchemy' in scope_names(spans)
     assert response.headers['X-Request-ID'] == trace_id
     assert response.headers['traceparent'].startswith(f'00-{trace_id}-')
     (completed,) = [r.msg for r in caplog.records if isinstance(r.msg, dict) and r.msg.get('event') == 'request_completed']
@@ -142,26 +139,35 @@ def test_a_job_run_is_a_span_named_for_the_job_holding_its_run_id(tracer_provide
 def test_a_queued_import_runs_under_the_request_that_queued_it_and_polling_makes_no_span(
     traced_api, tracer_provider, span_exporter, finished_spans, monkeypatch
 ):
-    monkeypatch.setattr(article_import_worker, 'tracer', tracer_provider.get_tracer(article_import_worker.__name__))
-    redis_client = traced_api.app.state.redis_client
-    redis_client.delete(article_import_worker.QUEUE_KEY)
+    monkeypatch.setattr(job_queue, 'tracer', tracer_provider.get_tracer(job_queue.__name__))
     caller = {'traceparent': f'00-{CALLER_TRACE_ID}-{CALLER_SPAN_ID}-01', 'baggage': f'caller.flow.id={FLOW_ID}'}
-    traced_api.post(f'{API_PREFIX}/articles/bulk-import', json={'urls': ['https://example.com/traced']}, headers=SIGNED_IN | caller)
+    urls = {'urls': ['https://example.com/traced']}
+    response = traced_api.post(f'{API_PREFIX}/articles/bulk-import', json=urls, headers=SIGNED_IN | caller)
     (queued_by,) = [s for s in finished_spans() if s.kind == SpanKind.SERVER]
-    worker = article_import_worker.ArticleImportWorker(redis_client, test_settings)
 
     span_exporter.clear()
-    popped = worker._poll()
-    assert finished_spans() == ()
-    with patch.object(article_import_worker, 'save_article_from_url', return_value=MagicMock(title='Traced')):
-        worker._process_item(json.loads(popped[1]))
+    with job_queue.queue_session(test_settings) as session:
+        try:
+            with patch.object(bulk_article_import, 'save_article_from_url', return_value=MagicMock(title='Traced')):
+                assert job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test')
+            (imported,) = [s for s in finished_spans() if s.name == 'article_import']
+            assert {s.context.trace_id for s in finished_spans()} == {imported.context.trace_id}, 'the claim made a span'
+            assert imported.parent.span_id == queued_by.context.span_id
+            assert trace.format_trace_id(imported.context.trace_id) == CALLER_TRACE_ID
+            assert imported.attributes['caller.flow.id'] == FLOW_ID
 
-    (imported,) = [s for s in finished_spans() if s.name == 'article_import']
-    assert imported.parent.span_id == queued_by.context.span_id
-    assert trace.format_trace_id(imported.context.trace_id) == CALLER_TRACE_ID
-    assert imported.attributes['caller.flow.id'] == FLOW_ID
-    for key in redis_client.keys('article_import:*'):
-        redis_client.delete(key)
+            span_exporter.clear()
+            assert not job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test')
+            job_queue.idle_pass(session, dt.datetime.now(dt.UTC))
+            assert finished_spans() == ()
+        finally:
+            delete_batch(session, response.json()['batch_id'])
+
+
+def delete_batch(session, batch_id: str) -> None:
+    session.execute(delete(models.Job).where(models.Job.payload['batch_id'].astext == batch_id))
+    session.execute(delete(models.ArticleImportBatch).where(models.ArticleImportBatch.id == uuid.UUID(batch_id)))
+    session.commit()
 
 
 PROBE = """

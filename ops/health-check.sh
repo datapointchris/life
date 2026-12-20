@@ -124,7 +124,6 @@ check_containers() {
         "life-dev-api"
         "life-dev-web"
         "life-dev-postgres"
-        "life-dev-redis"
         "life-dev-scheduler"
         "life-dev-otel-collector"
       )
@@ -139,7 +138,6 @@ check_containers() {
         "${LIFE_TEST_PROJECT}-api"
         "${LIFE_TEST_PROJECT}-web"
         "${LIFE_TEST_PROJECT}-postgres"
-        "${LIFE_TEST_PROJECT}-redis"
         "${LIFE_TEST_PROJECT}-scheduler"
       )
       ;;

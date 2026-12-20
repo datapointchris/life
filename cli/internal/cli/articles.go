@@ -57,9 +57,10 @@ func newArticleImportsCommand() *cobra.Command {
 		Example: "  # how far that batch got, and which URLs failed\n" +
 			"  life articles imports status 3297f0e3-85d6-43d7-8a19-cdb0e3cc84a7",
 	})
-	// A batch id is Redis-backed and expires 24 hours after its import, so a
-	// 404 here is usually age rather than a wrong id. No command lists batches,
-	// so the hint points at what the import saved.
+	// The API deletes a completed batch once BATCH_TTL in
+	// life/api/bulk_article_import.py has passed, so a 404 here is usually age
+	// rather than a wrong id. No command lists batches, so the hint points at
+	// what the import saved.
 	goclikit.WithRecoveryHints(cmd,
 		"A batch is kept for 24 hours — see what the import saved: life articles list",
 	)

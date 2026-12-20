@@ -18,7 +18,7 @@ and nothing fails when it does.
 | `web`       | Vue 3 SPA, and the proxy to `api` |
 | `scheduler` | APScheduler background jobs       |
 | `postgres`  | Application database              |
-| `redis`     | Cache and session storage         |
+| `redis`     | Production files only, unread     |
 
 ## Compose files
 
@@ -43,7 +43,7 @@ Development serves the page and the API on one origin,
 `otel-collector` service, which takes the browser's traces at
 `http://127.0.0.1:14318`.
 [Logging](../logging-configuration.md#the-dev-stacks-collector) says where it
-sends them. pytest runs against its own Postgres and Redis.
+sends them. pytest runs against its own Postgres.
 The e2e suite runs inside the checkout's test stack, whose origin is
 `http://127.0.0.1:<port>` on a port Docker picks.
 
