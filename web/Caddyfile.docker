@@ -27,8 +27,8 @@
 	redir @projects https://projects.ichrisbirch.com{uri} permanent
 
 	# The API's routes. Each deployment names its own API, so a blue/green
-	# color's pages never reach the other color's API. The edge's login sets
-	# the Remote-* identity headers on these requests, and they pass on.
+	# color's pages never reach the other color's API. Every header passes on,
+	# and the API reads no Remote-* identity header among them.
 	@api path /api/*
 	handle @api {
 		reverse_proxy {$LIFE_API_UPSTREAM}
@@ -37,8 +37,8 @@
 	# The API's paths at the host root: its health check, and the RFC 9728
 	# metadata a CLI reads before it holds a token. The rest of /.well-known
 	# goes there too, so no document under it is answered with the SPA's page.
-	# Only the edge's login may set the Remote-* headers, and it runs only in
-	# front of /api, so they are deleted here.
+	# The API reads no Remote-* header. These paths delete them anyway, so a
+	# reader added later cannot take one from a client here.
 	@api_root path /.well-known/* /health
 	handle @api_root {
 		reverse_proxy {$LIFE_API_UPSTREAM} {

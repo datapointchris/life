@@ -21,18 +21,9 @@ that names a user. `Remote-User`, `Remote-Email` and their siblings are
 whatever the client typed wherever the edge does not set them, so nothing here
 reads them.
 
-```python
-# ~/webapps/life/life/api/caller.py
-def caller(request, session, settings) -> models.User | ScopedClient:
-    if 'Authorization' in request.headers:
-        who = token_caller(settings.oidc.issuer)(request)  # pyapiauth: 401 for any token it cannot verify
-        if who.service:
-            ...                                            # 403 off its scopes, else the ScopedClient
-            return client
-    else:
-        refuse_without_edge_secret(request, settings)      # 401 without Life-Edge-Secret
-    return the_person(session, settings)                   # the PERSON_EMAIL row
-```
+`caller` in `life/api/caller.py` takes the `Authorization` branch whenever that
+header is present, and reaches the edge-secret check only when it is absent. The
+sections below take each branch in turn.
 
 ## A request with no bearer is the person only when the edge sent it
 
@@ -60,23 +51,20 @@ passes a browser request, the edge's `life-edge-secret` middleware adds
 
 The device grant cannot request Authelia's `authelia.bearer.authz` scope, so
 Traefik cannot authorize these tokens. pyapiauth's `caller_dependency` verifies
-them in-process instead, against Authelia's JWKS:
+them in-process instead, against Authelia's JWKS. Its `verifier.py` docstring
+lists the checks. Life relies on two of them:
 
-- the header `typ` is `at+jwt`, which is what keeps an id_token from the same
-  issuer out;
-- the RS256 signature matches a published key;
-- `iss` matches `OIDC_ISSUER`, and `exp` is in the future;
-- `client_id` starts with `life-cli-` or `life-svc-`, pyapiauth's
-  `person_prefix('life')` and `service_prefix('life')`.
+- The `at+jwt` header keeps an id_token from the same issuer out.
+- The `life-cli-` and `life-svc-` prefixes, `person_prefix('life')` and
+  `service_prefix('life')`, keep another product's token out. Authelia leaves
+  `aud` empty on both grants, so the prefix is what tells them apart.
 
-Authelia leaves `aud` empty on both grants, so the `client_id` prefix is what
-keeps another product's token out.
+`tests/life/api/test_caller.py` pins the refusals life depends on.
 
 Any request carrying `Authorization` is judged by its token alone. A non-Bearer
 scheme, a bearer that is no JWT, a JWT of another `typ`, and a forged one each
 answer one opaque 401. None falls through to the edge secret, so a junk token
-sent beside a stolen secret still answers 401. An issuer that cannot be reached
-answers 503. The verifier discovers the issuer's keys on its first token rather
+sent beside a stolen secret still answers 401. The verifier discovers the issuer's keys on its first token rather
 than at startup, so an Authelia outage leaves `/health` and the browser
 answering.
 
@@ -100,18 +88,21 @@ meets ForwardAuth.
 
 `PERSON_EMAIL` names the person's users row. The database's initialization,
 `insert_person` in `life/database/initialization.py`, creates it on a fresh
-database. `password`, `is_admin`, `alternative_id` and `last_login` are still
-NOT NULL, so the seed fills each with a value nothing reads as a login. The API's
-lifespan raises `PersonMissing` when the users table holds no row carrying the
-email, so the process stops rather than answering every request 500. In
+database. The seed fills every NOT NULL users column with a value nothing reads
+as a login. The API's lifespan raises `PersonMissing` when no users row carries
+the email, so the process stops rather than answering every request 500. In
 production that fails the new color's health check, and the live color keeps
-serving.
+serving. The lifespan reads only the row's `id` and `email`, because a deploy
+starts the new color before it migrates.
 
-Every stack starts the API before it migrates and seeds, through the running
-API container. A fresh database therefore has no login for the API's role, or
-no users table, when the API first starts. The lifespan logs
-`person_unchecked_database_not_initialized` there and starts, and the
-initialization that follows creates the row.
+In production, any database error at that read also stops the start, because
+production's database holds the person at every deploy. Every dev and test
+stack starts the API before it migrates and seeds, through the running API
+container. So outside production, a failed connection or a missing users table
+is a fresh database. The lifespan logs `person_unchecked_database_not_ready`
+there and starts, and the initialization that follows creates the row.
+psycopg gives a failed connection no SQLSTATE, so a missing role and an outage
+read alike.
 
 ## The client_id prefix decides whether a token is a person or a scoped client
 

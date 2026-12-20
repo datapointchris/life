@@ -232,11 +232,10 @@ def create_tables(settings, use_alembic: bool = True) -> None:
 def insert_person(session: Session, settings) -> None:
     """Insert the users row `PERSON_EMAIL` names, where no row carries it.
 
-    `password`, `is_admin`, `alternative_id` and `last_login` are still NOT NULL,
-    so each gets a value nothing reads as a login. The password is random and
-    never shown, because no route checks one. The person is admin, because the
-    admin pages still read `is_admin` and the person is the only one who reaches
-    them.
+    Every NOT NULL column of `User` gets a value nothing reads as a login. The
+    password is random and never shown, because no route checks one. The person
+    is admin, because the page guard `requiresAdmin` reads `is_admin` and the
+    person is the only caller who reaches it.
     """
     email = settings.auth.person_email
     if session.scalars(select(User.id).where(User.email == email)).first() is not None:

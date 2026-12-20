@@ -560,9 +560,16 @@ class IdentityProviderStub:
         return {'keys': [{**public_jwk, 'kid': IDENTITY_PROVIDER_KEY_ID, 'alg': 'RS256', 'use': 'sig'}]}
 
     def person_claims(self, client_id: str = CLI_CLIENT_ID) -> dict:
-        """What Authelia issues a `life` CLI through the device grant: a subject, and no audience."""
+        """What Authelia issues a `life` CLI through the device grant: a subject, the grant's scopes, and no audience."""
         now = int(time.time())
-        return {'iss': self.url, 'sub': 'authelia-user-uuid', 'client_id': client_id, 'iat': now - 60, 'exp': now + 3600}
+        return {
+            'iss': self.url,
+            'sub': 'authelia-user-uuid',
+            'client_id': client_id,
+            'scp': ['openid', 'offline_access'],
+            'iat': now - 60,
+            'exp': now + 3600,
+        }
 
     def service_claims(self, *scopes: str) -> dict:
         """What Authelia 4.39 issues through the client-credentials grant: no `sub`, and `scp` as a list."""

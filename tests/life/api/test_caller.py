@@ -9,6 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import status
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 
 from life import models
 from life.api.caller import EDGE_SECRET_HEADER
@@ -62,7 +63,7 @@ def test_a_cli_token_is_the_person_and_a_service_token_its_scopes(txn_api_trusti
     cli = identity_provider.bearer(identity_provider.person_claims())
     service = identity_provider.bearer(identity_provider.service_claims('life.tasks.read', 'life.articles.write'))
 
-    me = client.get('/users/me', headers=cli | FORGED_IDENTITY)
+    me = client.get('/users/me', headers=cli)
     assert me.status_code == status.HTTP_200_OK, show_status_and_response(me)
     assert me.json()['email'] == PERSON
     task = client.post('/tasks', headers=cli, json=NEW_TASK)
@@ -97,7 +98,7 @@ def foreign_key() -> rsa.RSAPrivateKey:
 
 @pytest.mark.parametrize('kind', ['non-bearer-scheme', 'bearer-not-a-jwt', 'jwt-of-the-wrong-typ', 'forged-signature'])
 def test_a_bad_bearer_token_is_refused_and_never_falls_through(txn_api_trusting, identity_provider, foreign_key, kind):
-    """Each carries the edge secret and forged identity headers too, so falling through to either would answer 200."""
+    """Each carries the edge secret too, so falling through to the edge-secret branch would answer 200."""
     client, _ = txn_api_trusting
     claims = identity_provider.person_claims()
     authorization = {
@@ -107,7 +108,7 @@ def test_a_bad_bearer_token_is_refused_and_never_falls_through(txn_api_trusting,
         'jwt-of-the-wrong-typ': 'Bearer ' + identity_provider.sign(claims, token_type='JWT'),
         'forged-signature': 'Bearer ' + identity_provider.sign(claims, key=foreign_key),
     }[kind]
-    response = client.get('/users/me', headers=FROM_THE_EDGE | FORGED_IDENTITY | {'Authorization': authorization})
+    response = client.get('/users/me', headers=FROM_THE_EDGE | {'Authorization': authorization})
     assert response.status_code == status.HTTP_401_UNAUTHORIZED, show_status_and_response(response)
 
 
@@ -154,4 +155,12 @@ def test_the_api_refuses_to_start_when_no_users_row_carries_the_person():
     settings = get_test_runner_settings()
     settings.auth.person_email = 'nobody-holds-this@example.com'
     with pytest.raises(PersonMissing), TestClient(create_api(settings)):
+        pass
+
+
+def test_production_refuses_to_start_when_its_database_refuses_the_login():
+    settings = get_test_runner_settings()
+    settings.ENVIRONMENT = 'production'
+    settings.sqlalchemy.password = 'not-the-password'
+    with pytest.raises(OperationalError), TestClient(create_api(settings)):
         pass

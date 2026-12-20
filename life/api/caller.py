@@ -22,6 +22,7 @@ from http import HTTPStatus
 from typing import Annotated
 from urllib.parse import urlsplit
 
+import psycopg
 import structlog
 from fastapi import Depends
 from fastapi import Request
@@ -98,18 +99,29 @@ def the_person(session: Session, settings: Settings) -> models.User:
 
 
 def refuse_to_start_without_the_person(settings: Settings) -> None:
-    """Raise `PersonMissing` where the database holds a users table and no row carries `PERSON_EMAIL`.
+    """Raise `PersonMissing` where no users row carries `PERSON_EMAIL`, and let any database error stop the start.
 
-    Every stack starts the API first, then migrates and seeds through it, so a
-    fresh database has no login for the API's role or no users table yet when
-    the API starts. That database is left to the initialization that follows,
-    and the next start checks it.
+    It reads only `id` and `email`. A deploy starts the new color before it
+    migrates, so a release that adds a users column still passes.
+
+    Every dev and test stack starts the API first, then migrates and seeds
+    through it. Outside production, a failed connection and a missing users
+    table are that fresh database, so the start goes on and the initialization
+    after it seeds the row. psycopg gives a failed connection no SQLSTATE, so a
+    missing role reads the same as an outage there. Production's database holds
+    the person at every deploy, so there every error stops the start.
     """
     try:
         with create_session(settings) as session:
-            the_person(session, settings)
+            found = session.scalar(select(models.User.id).where(models.User.email == settings.auth.person_email))
     except (OperationalError, ProgrammingError) as error:
-        logger.warning('person_unchecked_database_not_initialized', error=type(error.orig).__name__)
+        fresh = isinstance(error, OperationalError) or isinstance(error.orig, psycopg.errors.UndefinedTable)
+        if settings.ENVIRONMENT == 'production' or not fresh:
+            raise
+        logger.warning('person_unchecked_database_not_ready', error=type(error.orig).__name__)
+        return
+    if found is None:
+        raise PersonMissing(f'no users row carries PERSON_EMAIL {settings.auth.person_email!r}')
 
 
 def refuse_without_edge_secret(request: Request, settings: Settings) -> None:
