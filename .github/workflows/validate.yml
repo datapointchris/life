@@ -1148,23 +1148,35 @@ jobs:
 
       - name: Start the production images
         run: |
+          # The production API refuses to start without each of these keys. Production reads them from the decrypted SOPS file.
           cat > .env <<'EOF'
           POSTGRES_PASSWORD=testpass
-          REDIS_PASSWORD=testpass
+          POSTGRES_HOST=postgres
+          POSTGRES_PORT=5432
+          POSTGRES_DB=life
+          POSTGRES_USERNAME=postgres
+          FASTAPI_HOST=0.0.0.0
+          FASTAPI_PORT=8000
+          PROTOCOL=http
+          PERSON_EMAIL=person@example.com
+          EDGE_SECRET=ci-edge-secret
           DOMAIN=localhost
           EOF
 
-          docker compose -f docker-compose.yml up -d --wait --wait-timeout 120 postgres redis
-          docker compose -f docker-compose.yml up -d api scheduler
-          sleep 15
-          docker compose -f docker-compose.yml ps
+          docker compose -f docker-compose.yml up -d --wait --wait-timeout 120 postgres
 
-          exited=$(docker compose -f docker-compose.yml ps --status exited -q | wc -l)
-          if [ "$exited" -gt 0 ]; then
-            echo "containers exited after starting from the production images"
-            docker compose -f docker-compose.yml logs
+          # The production API refuses to start on a database without the person's users row.
+          docker compose -f docker-compose.yml run --rm --no-deps api python -m life.database.initialization
+
+          # uvicorn's supervisor respawns a worker that fails to import, so the container stays up
+          # while the API never serves. Only its health check shows that.
+          if ! docker compose -f docker-compose.yml up -d --wait --wait-timeout 120 api; then
+            echo "the API did not report healthy from the production image"
+            docker compose -f docker-compose.yml ps
+            docker compose -f docker-compose.yml logs api
             exit 1
           fi
+          docker compose -f docker-compose.yml ps
 
       - name: Stop
         if: always()
