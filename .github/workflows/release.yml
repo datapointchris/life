@@ -37,6 +37,9 @@ jobs:
   # cut from a tree that is not the one that passed.
   validate:
     uses: ./.github/workflows/validate.yml
+    permissions:
+      actions: write
+      contents: read
     secrets: inherit
 
   # The images the deploy host pulls, the API and the web app. They need
