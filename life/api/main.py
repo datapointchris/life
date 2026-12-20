@@ -29,9 +29,9 @@ from life.api import API_PREFIX
 from life.api import endpoints
 from life.api.article_import_worker import QUEUE_READ_TIMEOUT_SECONDS
 from life.api.article_import_worker import ArticleImportWorker
-from life.api.endpoints.auth import get_admin_user
-from life.api.endpoints.auth import get_current_user
-from life.api.endpoints.auth import get_current_user_or_scoped_client
+from life.api.caller import RefuseCrossSiteWriteMiddleware
+from life.api.caller import caller
+from life.api.caller import refuse_to_start_without_the_person
 from life.api.middleware import ResponseLoggerMiddleware
 from life.api.protected_resource import add_protected_resource_route
 from life.api.redis_client import REQUEST_READ_TIMEOUT_SECONDS
@@ -161,6 +161,8 @@ async def api_exception_handler(request, exc):
 def create_api(settings: Settings) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        # PersonMissing stops the process starting, rather than answering every request 500.
+        refuse_to_start_without_the_person(settings)
         request_redis = get_redis_client(settings, read_timeout=REQUEST_READ_TIMEOUT_SECONDS)
         worker_redis = get_redis_client(settings, read_timeout=QUEUE_READ_TIMEOUT_SECONDS)
         worker = ArticleImportWorker(worker_redis, settings)
@@ -182,10 +184,16 @@ def create_api(settings: Settings) -> FastAPI:
         openapi_url=f'{API_PREFIX}/openapi.json',
     )
     logger.info('api_initializing')
+    if settings.ENVIRONMENT == 'production' and not settings.auth.edge_secret:
+        raise RuntimeError('EDGE_SECRET is unset, so production would refuse every browser request')
     logger.info('settings_loaded', settings_type=type(settings).__name__)
     logger.debug('api_config', api_url=settings.api_url)
     for name, database in (('postgres_config', settings.postgres), ('sqlalchemy_config', settings.sqlalchemy)):
         logger.debug(name, host=database.host, port=database.port, database=database.database, username=database.username)
+
+    # Added first so it runs innermost, where the response logger sees each refusal.
+    api.add_middleware(RefuseCrossSiteWriteMiddleware, trusted_origins=settings.auth.trusted_write_origins)
+    logger.info('middleware_added', middleware='RefuseCrossSiteWriteMiddleware')
 
     api.add_middleware(ResponseLoggerMiddleware)
     logger.info('middleware_added', middleware='ResponseLoggerMiddleware')
@@ -195,35 +203,34 @@ def create_api(settings: Settings) -> FastAPI:
         allow_origins=settings.fastapi.allowed_origins,
         allow_credentials=True,
         allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-        allow_headers=['Authorization', 'Content-Type', 'Accept', 'X-Request-ID', 'X-Application-ID', 'X-User-ID', 'X-Service-Key'],
+        allow_headers=['Authorization', 'Content-Type', 'Accept', 'X-Request-ID'],
     )
     logger.info('middleware_added', middleware='CORSMiddleware')
 
-    deps = [Depends(get_current_user)]
-    # A route listed in `client_scopes.SCOPE_ROUTES` still answers a scoped client 403 unless its router takes these.
-    scoped_deps = [Depends(get_current_user_or_scoped_client)]
+    # A scoped client gets past this only on a route `client_scopes.SCOPE_ROUTES` lists for one of its scopes.
+    deps = [Depends(caller)]
 
     v1 = APIRouter(prefix=API_PREFIX)
-    v1.include_router(endpoints.admin.router, prefix='/admin', dependencies=[Depends(get_admin_user)])
-    v1.include_router(endpoints.articles.router, prefix='/articles', dependencies=scoped_deps)
+    v1.include_router(endpoints.admin.router, prefix='/admin', dependencies=deps)
+    v1.include_router(endpoints.articles.router, prefix='/articles', dependencies=deps)
     v1.include_router(endpoints.autofun.router, prefix='/autofun', dependencies=deps)
     v1.include_router(endpoints.autotasks.router, prefix='/autotasks', dependencies=deps)
-    v1.include_router(endpoints.books.router, prefix='/books', dependencies=scoped_deps)
+    v1.include_router(endpoints.books.router, prefix='/books', dependencies=deps)
     v1.include_router(endpoints.coffee.shops_router, prefix='/coffee/shops', dependencies=deps)
     v1.include_router(endpoints.coffee.beans_router, prefix='/coffee/beans', dependencies=deps)
     v1.include_router(endpoints.box_packing.router, prefix='/box-packing', dependencies=deps)
-    v1.include_router(endpoints.countdowns.router, prefix='/countdowns', dependencies=scoped_deps)
+    v1.include_router(endpoints.countdowns.router, prefix='/countdowns', dependencies=deps)
     v1.include_router(endpoints.durations.router, prefix='/durations', dependencies=deps)
     v1.include_router(endpoints.patterns.router, prefix='/patterns', dependencies=deps)
-    v1.include_router(endpoints.events.router, prefix='/events', dependencies=scoped_deps)
-    v1.include_router(endpoints.habits.router, prefix='/habits', dependencies=scoped_deps)
+    v1.include_router(endpoints.events.router, prefix='/events', dependencies=deps)
+    v1.include_router(endpoints.habits.router, prefix='/habits', dependencies=deps)
     v1.include_router(endpoints.money_wasted.router, prefix='/money-wasted', dependencies=deps)
     v1.include_router(endpoints.recipes.router, prefix='/recipes', dependencies=deps)
     v1.include_router(endpoints.server.router, prefix='/server', dependencies=deps)
     v1.include_router(endpoints.shopping.router, prefix='/shopping', dependencies=deps)
     v1.include_router(endpoints.strains.router, prefix='/strains', dependencies=deps)
-    v1.include_router(endpoints.tasks.router, prefix='/tasks', dependencies=scoped_deps)
-    v1.include_router(endpoints.users.router, prefix='/users')
+    v1.include_router(endpoints.tasks.router, prefix='/tasks', dependencies=deps)
+    v1.include_router(endpoints.users.router, prefix='/users', dependencies=deps)
     api.include_router(endpoints.home.router, include_in_schema=False)
     api.include_router(v1)
     api.add_api_route(

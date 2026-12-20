@@ -8,8 +8,8 @@ bot protection — Medium and its publications, most of the articles a person
 saves — answer a plain HTTP client with 403 whatever user agent it claims,
 because the refusal is decided on the handshake rather than the headers.
 
-OIDC discovery in `api/oidc_auth.py` does not belong here. It talks to the
-identity provider with its own user agent and its own caller-supplied timeout.
+Token verification does not belong here. pyapiauth reads the identity
+provider's discovery document and keys with its own client and timeout.
 """
 
 from dataclasses import dataclass

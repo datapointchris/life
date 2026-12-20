@@ -31,10 +31,6 @@ def make_mock_job(job_id='test_job', name='test_job', next_run_time=None, trigge
 class TestSchedulerJobsAuth:
     """Test scheduler endpoint authentication and authorization."""
 
-    def test_list_jobs_requires_admin(self, test_api_logged_in):
-        response = test_api_logged_in.get(SCHEDULER_ENDPOINT)
-        assert response.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(response)
-
     def test_list_jobs_unauthenticated(self, test_api):
         response = test_api.get(SCHEDULER_ENDPOINT)
         assert response.status_code == status.HTTP_401_UNAUTHORIZED, show_status_and_response(response)
@@ -152,10 +148,6 @@ class TestSchedulerJobDelete:
 
 class TestSchedulerHistory:
     """Test scheduler run history endpoint."""
-
-    def test_history_requires_admin(self, test_api_logged_in):
-        response = test_api_logged_in.get(HISTORY_ENDPOINT)
-        assert response.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(response)
 
     def test_history_returns_empty_list(self, test_api_logged_in_admin):
         """Fresh database should have no run history."""

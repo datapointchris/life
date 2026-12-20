@@ -20,8 +20,8 @@ from life import schemas
 from life.ai.assistants.anthropic import AnthropicAssistant
 from life.api.article_import_worker import enqueue_bulk_import
 from life.api.article_import_worker import get_batch_status
+from life.api.endpoints.auth import CurrentUser
 from life.api.endpoints.auth import DbSession
-from life.api.endpoints.auth import get_current_user
 from life.api.exceptions import FailedDependencyException
 from life.api.exceptions import NotFoundException
 from life.api.time_window import TimeWindowQuery
@@ -190,7 +190,7 @@ def create_from_url(body: schemas.ArticleCreateFromUrl, session: DbSession):
 
 
 @router.post('/bulk-import', status_code=status.HTTP_202_ACCEPTED)
-def bulk_import(body: schemas.ArticleBulkImport, request: Request, user: models.User = Depends(get_current_user)):
+def bulk_import(body: schemas.ArticleBulkImport, request: Request, user: CurrentUser):
     """Enqueue URLs for bulk import. Returns batch_id for status polling."""
     if not body.urls:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='No URLs provided')

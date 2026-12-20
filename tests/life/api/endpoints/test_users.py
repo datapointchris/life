@@ -7,26 +7,24 @@ from sqlalchemy import update
 
 from life import models
 from life import schemas
+from life.api.caller import caller
 from life.api.exceptions import Refusal
 from tests.factories import UserFactory
 from tests.util import show_status_and_response
 from tests.utils.database import get_test_login_users
-from tests.utils.database import make_app_headers_for_user
-from tests.utils.database import make_internal_service_headers
-from tests.utils.database import make_invalid_internal_service_headers
 
 from .crud_test import ApiCrudTester
 
 DEFAULT_USER_PREFERENCES = models.User.default_preferences()
 ENDPOINT = '/users'
 
-# User counts: default users (user@icb.com, admin@icb.com) are always present,
-# test login users are inserted by the insert_users_for_login fixture,
-# factory users are created by this test module.
-NUM_DEFAULT_USERS = 2
+# User counts: the person's row is always present, test login users are
+# inserted by the insert_users_for_login fixture, and factory users are created
+# by this test module.
+NUM_PERSON_USERS = 1
 NUM_LOGIN_USERS = len(get_test_login_users())
 NUM_FACTORY_USERS = 3
-EXPECTED_LENGTH = NUM_DEFAULT_USERS + NUM_LOGIN_USERS + NUM_FACTORY_USERS
+EXPECTED_LENGTH = NUM_PERSON_USERS + NUM_LOGIN_USERS + NUM_FACTORY_USERS
 
 # Test user credentials for factory creation
 TEST_USERS: list[dict[str, Any]] = [
@@ -47,6 +45,12 @@ def open_signups(session):
     """Open signups inside the test's transaction, which its rollback closes again."""
     session.scalars(select(models.AdminSettings)).one().is_signup_open = True
     session.flush()
+
+
+def act_as(client, user):
+    """Run the client's requests as `user`, until the fixture that made the client restores its overrides."""
+    client.app.dependency_overrides[caller] = lambda: user
+    return client
 
 
 def create_test_users():
@@ -117,25 +121,12 @@ def test_admin_user(users_test_context):
     return users['admin']
 
 
-def test_read_one_requires_admin_or_internal_service(users_logged_in_context):
+def test_read_one_refuses_another_users_row(users_logged_in_context):
     """Test that regular users cannot access other users by ID."""
     client, _, _ = users_logged_in_context
     response = client.get(f'{ENDPOINT}/1')
     assert response.status_code == status.HTTP_403_FORBIDDEN
     assert 'can only access your own user data' in response.json()['message']
-
-
-def test_read_many_regular_user_unauthorized(users_logged_in_context):
-    client, _, _ = users_logged_in_context
-    crud_tests = ApiCrudTester(endpoint=ENDPOINT, new_obj=NEW_OBJ, expected_length=EXPECTED_LENGTH)
-    with pytest.raises(AssertionError):
-        crud_tests.test_read_many(client)
-
-
-def test_read_many_unauthorized_user(users_logged_in_context):
-    client, _, _ = users_logged_in_context
-    response = client.get(ENDPOINT)
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
 def test_read_many_admin_user_authorized(users_admin_context):
@@ -164,19 +155,12 @@ def test_create(txn_multi_client):
     crud_tests._verify_length(all_users, EXPECTED_LENGTH + 1)
 
 
-def test_create_is_refused_while_signups_are_closed(txn_api):
-    client, session = txn_api
+def test_a_logged_in_non_admin_is_refused_while_signups_are_closed(users_logged_in_context):
+    client, session, _ = users_logged_in_context
     response = client.post(ENDPOINT, json=NEW_OBJ.model_dump(mode='json'))
     assert response.status_code == status.HTTP_400_BAD_REQUEST, show_status_and_response(response)
     assert response.json()['message'] == Refusal.SIGNUPS_CLOSED
     assert session.scalars(select(models.User).where(models.User.email == NEW_OBJ.email)).first() is None
-
-
-def test_a_logged_in_non_admin_is_refused_while_signups_are_closed(users_logged_in_context):
-    client, _, _ = users_logged_in_context
-    response = client.post(ENDPOINT, json=NEW_OBJ.model_dump(mode='json'))
-    assert response.status_code == status.HTTP_400_BAD_REQUEST, show_status_and_response(response)
-    assert response.json()['message'] == Refusal.SIGNUPS_CLOSED
 
 
 def test_an_admin_creates_an_account_while_signups_are_closed(users_admin_context):
@@ -187,7 +171,7 @@ def test_an_admin_creates_an_account_while_signups_are_closed(users_admin_contex
 
 
 def test_create_reads_the_signup_state_an_admin_just_set(txn_multi_client):
-    client, admin_client = txn_multi_client['client'], txn_multi_client['client_admin']
+    client, admin_client = txn_multi_client['client_logged_in'], txn_multi_client['client_admin']
     assert client.post(ENDPOINT, json=NEW_OBJ.model_dump(mode='json')).status_code == status.HTTP_400_BAD_REQUEST
 
     opened = admin_client.patch('/admin/settings', json={'is_signup_open': True})
@@ -257,10 +241,9 @@ def test_patch_user(txn_multi_client):
 
 
 @pytest.mark.parametrize('email', TEST_USER_EMAILS)
-def test_read_one_user_by_email(users_test_context, email):
-    client, _, _ = users_test_context
-    headers = make_internal_service_headers()
-    response = client.get(f'/users/email/{email}', headers=headers)
+def test_read_one_user_by_email(users_logged_in_context, email):
+    client, _, _ = users_logged_in_context
+    response = client.get(f'/users/email/{email}')
     user = schemas.User(**response.json())
     assert user.email == email
 
@@ -286,9 +269,9 @@ def test_read_one_user_by_alt_id(users_logged_in_context):
 def test_a_password_sent_through_patch_is_not_stored_as_sent(users_test_context, test_regular_user):
     client, session, _ = users_test_context
     password = 'a-password-set-through-patch'
-    headers = make_app_headers_for_user(test_regular_user)
+    act_as(client, test_regular_user)
 
-    response = client.patch(f'{ENDPOINT}/{test_regular_user.id}', json={'password': password}, headers=headers)
+    response = client.patch(f'{ENDPOINT}/{test_regular_user.id}', json={'password': password})
     assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
 
     session.refresh(test_regular_user)
@@ -325,14 +308,6 @@ def test_get_user_me(users_logged_in_context):
     assert response.status_code == status.HTTP_200_OK
     user = schemas.User(**response.json())
     assert user.name == 'Test Login Regular User'
-
-
-def test_get_user_me_application_headers(users_test_context, test_regular_user):
-    client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_regular_user)
-    response = client.get('/users/me', headers=headers)
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json()['name'] == test_regular_user.name
 
 
 def get_pref_value(preferences, key):
@@ -422,41 +397,12 @@ def test_preferences_that_are_not_an_object_answer_422(users_logged_in_context):
     assert response.json()['errors'][0]['loc'] == ['body']
 
 
-def test_list_users_requires_admin_or_internal_service(users_test_context, test_regular_user_2):
-    """Test that regular users cannot list all users."""
-    client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_regular_user_2)
-    response = client.get('/users', headers=headers)
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
-    assert Refusal.ADMIN_OR_INTERNAL_REQUIRED in response.json()['message']
-
-
-def test_list_users_allows_admin(users_test_context, test_admin_user):
-    """Test that admin users can list all users."""
-    client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_admin_user)
-    response = client.get('/users', headers=headers)
-    assert response.status_code == status.HTTP_200_OK
-    users = response.json()
-    assert len(users) > 0
-
-
-def test_list_users_allows_internal_service(users_test_context):
-    """Test that internal service can list all users."""
-    client, _, _ = users_test_context
-    headers = make_internal_service_headers()
-    response = client.get('/users', headers=headers)
-    assert response.status_code == status.HTTP_200_OK
-    users = response.json()
-    assert len(users) > 0
-
-
 def test_read_user_by_id_requires_own_data_or_admin(users_test_context, test_regular_user_2, test_regular_user):
     """Test that users can only read their own data unless they're admin."""
     client, _, _ = users_test_context
     # Regular user trying to access another user's data
-    headers = make_app_headers_for_user(test_regular_user_2)
-    response = client.get(f'/users/{test_regular_user.id}', headers=headers)
+    act_as(client, test_regular_user_2)
+    response = client.get(f'/users/{test_regular_user.id}')
     assert response.status_code == status.HTTP_403_FORBIDDEN
     assert 'can only access your own user data' in response.json()['message']
 
@@ -464,8 +410,8 @@ def test_read_user_by_id_requires_own_data_or_admin(users_test_context, test_reg
 def test_read_user_by_id_allows_own_data(users_test_context, test_regular_user):
     """Test that users can read their own data."""
     client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_regular_user)
-    response = client.get(f'/users/{test_regular_user.id}', headers=headers)
+    act_as(client, test_regular_user)
+    response = client.get(f'/users/{test_regular_user.id}')
     assert response.status_code == status.HTTP_200_OK
     user_data = response.json()
     assert user_data['id'] == test_regular_user.id
@@ -475,58 +421,19 @@ def test_read_user_by_id_allows_own_data(users_test_context, test_regular_user):
 def test_read_user_by_id_allows_admin(users_test_context, test_admin_user, test_regular_user):
     """Test that admin users can read any user's data."""
     client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_admin_user)
-    response = client.get(f'/users/{test_regular_user.id}', headers=headers)
+    act_as(client, test_admin_user)
+    response = client.get(f'/users/{test_regular_user.id}')
     assert response.status_code == status.HTTP_200_OK
     user_data = response.json()
     assert user_data['id'] == test_regular_user.id
-
-
-def test_read_user_by_id_allows_internal_service(users_test_context, test_regular_user):
-    """Test that internal service can read any user's data."""
-    client, _, _ = users_test_context
-    headers = make_internal_service_headers()
-    response = client.get(f'/users/{test_regular_user.id}', headers=headers)
-    assert response.status_code == status.HTTP_200_OK
-    user_data = response.json()
-    assert user_data['id'] == test_regular_user.id
-
-
-def test_read_user_by_email_requires_admin_or_internal_service(users_test_context, test_regular_user_2, test_regular_user):
-    """Test that regular users cannot look up users by email."""
-    client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_regular_user_2)
-    response = client.get(f'/users/email/{test_regular_user.email}', headers=headers)
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
-    assert Refusal.ADMIN_OR_INTERNAL_REQUIRED in response.json()['message']
-
-
-def test_read_user_by_email_requires_internal_service_only(users_test_context, test_admin_user, test_regular_user):
-    """Test that admin users can look up users by email."""
-    client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_admin_user)
-    response = client.get(f'/users/email/{test_regular_user.email}', headers=headers)
-    assert response.status_code == status.HTTP_200_OK
-    user_data = response.json()
-    assert user_data['email'] == test_regular_user.email
-
-
-def test_read_user_by_email_allows_internal_service(users_test_context, test_regular_user):
-    """Test that internal service can look up users by email."""
-    client, _, _ = users_test_context
-    headers = make_internal_service_headers()
-    response = client.get(f'/users/email/{test_regular_user.email}', headers=headers)
-    assert response.status_code == status.HTTP_200_OK
-    user_data = response.json()
-    assert user_data['email'] == test_regular_user.email
 
 
 def test_update_user_requires_own_data_or_admin(users_test_context, test_regular_user_2, test_regular_user):
     """Test that users can only update their own data unless they're admin."""
     client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_regular_user_2)
+    act_as(client, test_regular_user_2)
     update_data = {'name': 'Updated Name'}
-    response = client.patch(f'/users/{test_regular_user.id}', json=update_data, headers=headers)
+    response = client.patch(f'/users/{test_regular_user.id}', json=update_data)
     assert response.status_code == status.HTTP_403_FORBIDDEN
     assert 'can only update your own user data' in response.json()['message']
 
@@ -534,9 +441,9 @@ def test_update_user_requires_own_data_or_admin(users_test_context, test_regular
 def test_update_user_allows_own_data(users_test_context, test_regular_user):
     """Test that users can update their own data."""
     client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_regular_user)
+    act_as(client, test_regular_user)
     update_data = {'name': 'Updated Name'}
-    response = client.patch(f'/users/{test_regular_user.id}', json=update_data, headers=headers)
+    response = client.patch(f'/users/{test_regular_user.id}', json=update_data)
     assert response.status_code == status.HTTP_200_OK
     user_data = response.json()
     assert user_data['name'] == 'Updated Name'
@@ -545,56 +452,36 @@ def test_update_user_allows_own_data(users_test_context, test_regular_user):
 def test_update_user_allows_admin(users_test_context, test_admin_user, test_regular_user):
     """Test that admin users can update any user's data."""
     client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_admin_user)
+    act_as(client, test_admin_user)
     update_data = {'name': 'Admin Updated Name'}
-    response = client.patch(f'/users/{test_regular_user.id}', json=update_data, headers=headers)
+    response = client.patch(f'/users/{test_regular_user.id}', json=update_data)
     assert response.status_code == status.HTTP_200_OK
     user_data = response.json()
     assert user_data['name'] == 'Admin Updated Name'
 
 
-def test_update_user_allows_internal_service(users_test_context, test_regular_user):
-    """Test that internal service can update any user's data."""
-    client, _, _ = users_test_context
-    headers = make_internal_service_headers()
-    update_data = {'name': 'Service Updated Name'}
-    response = client.patch(f'/users/{test_regular_user.id}', json=update_data, headers=headers)
-    assert response.status_code == status.HTTP_200_OK
-    user_data = response.json()
-    assert user_data['name'] == 'Service Updated Name'
-
-
 def test_update_user_refuses_own_is_admin(users_test_context, test_regular_user):
     client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_regular_user)
-    response = client.patch(f'/users/{test_regular_user.id}', json={'is_admin': True}, headers=headers)
+    act_as(client, test_regular_user)
+    response = client.patch(f'/users/{test_regular_user.id}', json={'is_admin': True})
     assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert Refusal.ADMIN_OR_INTERNAL_REQUIRED in response.json()['message']
-    assert client.get(f'/users/{test_regular_user.id}', headers=headers).json()['is_admin'] is False
+    assert Refusal.ADMIN_REQUIRED in response.json()['message']
+    assert client.get(f'/users/{test_regular_user.id}').json()['is_admin'] is False
 
 
 def test_update_user_lets_admin_grant_is_admin(users_test_context, test_admin_user, test_regular_user):
     client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_admin_user)
-    response = client.patch(f'/users/{test_regular_user.id}', json={'is_admin': True}, headers=headers)
+    act_as(client, test_admin_user)
+    response = client.patch(f'/users/{test_regular_user.id}', json={'is_admin': True})
     assert response.status_code == status.HTTP_200_OK
     assert response.json()['is_admin'] is True
-
-
-def test_delete_user_requires_admin_or_internal_service(users_test_context, test_regular_user_2, test_regular_user):
-    """Test that regular users cannot delete any users."""
-    client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_regular_user_2)
-    response = client.delete(f'/users/{test_regular_user.id}', headers=headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert Refusal.ADMIN_REQUIRED in response.json()['message']
 
 
 def test_delete_user_prevents_self_deletion(users_test_context, test_admin_user):
     """Test that even admin users cannot delete themselves."""
     client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_admin_user)
-    response = client.delete(f'/users/{test_admin_user.id}', headers=headers)
+    act_as(client, test_admin_user)
+    response = client.delete(f'/users/{test_admin_user.id}')
     assert response.status_code == status.HTTP_403_FORBIDDEN
     assert Refusal.CANNOT_DELETE_OWN_ACCOUNT in response.json()['message']
 
@@ -602,9 +489,9 @@ def test_delete_user_prevents_self_deletion(users_test_context, test_admin_user)
 def test_update_user_preferences_requires_own_data_or_admin(users_test_context, test_regular_user_2, test_regular_user):
     """Test that users can only update their own preferences unless they're admin."""
     client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_regular_user_2)
+    act_as(client, test_regular_user_2)
     update_data = {'dark_mode': True}
-    response = client.patch(f'/users/{test_regular_user.id}/preferences', json=update_data, headers=headers)
+    response = client.patch(f'/users/{test_regular_user.id}/preferences', json=update_data)
     assert response.status_code == status.HTTP_403_FORBIDDEN
     assert 'can only update your own preferences' in response.json()['message']
 
@@ -612,9 +499,9 @@ def test_update_user_preferences_requires_own_data_or_admin(users_test_context, 
 def test_update_user_preferences_allows_own_data(users_test_context, test_regular_user):
     """Test that users can update their own preferences."""
     client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_regular_user)
+    act_as(client, test_regular_user)
     update_data = {'dark_mode': True}
-    response = client.patch(f'/users/{test_regular_user.id}/preferences', json=update_data, headers=headers)
+    response = client.patch(f'/users/{test_regular_user.id}/preferences', json=update_data)
     assert response.status_code == status.HTTP_200_OK
     user_data = response.json()
     assert user_data['preferences']['dark_mode'] is True
@@ -623,43 +510,26 @@ def test_update_user_preferences_allows_own_data(users_test_context, test_regula
 def test_update_user_preferences_allows_admin(users_test_context, test_admin_user, test_regular_user):
     """Test that admin users can update any user's preferences."""
     client, _, _ = users_test_context
-    headers = make_app_headers_for_user(test_admin_user)
+    act_as(client, test_admin_user)
     update_data = {'dark_mode': True}
-    response = client.patch(f'/users/{test_regular_user.id}/preferences', json=update_data, headers=headers)
+    response = client.patch(f'/users/{test_regular_user.id}/preferences', json=update_data)
     assert response.status_code == status.HTTP_200_OK
     user_data = response.json()
     assert user_data['preferences']['dark_mode'] is True
 
 
-def test_internal_service_auth_invalid_key(users_test_context, test_regular_user_2):
-    """Test that invalid internal service key returns 401."""
-    client, _, _ = users_test_context
-    headers = make_invalid_internal_service_headers()
-    response = client.get(f'/users/{test_regular_user_2.id}', headers=headers)
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
-    assert Refusal.AUTH_REQUIRED in response.json()['message']
-
-
-def test_no_authentication_returns_401(users_test_context, test_regular_user_2):
-    """Test that requests without authentication return 401."""
-    client, _, _ = users_test_context
-    response = client.get(f'/users/{test_regular_user_2.id}')
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
-
-
-def test_read_many_with_limit(users_test_context):
+def test_read_many_with_limit(users_logged_in_context):
     """Test limit parameter on GET /users."""
-    client, _, _ = users_test_context
-    headers = make_internal_service_headers()
+    client, _, _ = users_logged_in_context
 
     # Get all users first
-    all_users = client.get(ENDPOINT, headers=headers)
+    all_users = client.get(ENDPOINT)
     assert all_users.status_code == status.HTTP_200_OK
     total = len(all_users.json())
     assert total >= 2, 'Need at least 2 users for limit test'
 
     # Test with limit=1
-    response = client.get(ENDPOINT, params={'limit': 1}, headers=headers)
+    response = client.get(ENDPOINT, params={'limit': 1})
     assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
     assert len(response.json()) == 1
 
@@ -667,38 +537,38 @@ def test_read_many_with_limit(users_test_context):
 class TestUsersNotFound:
     """Test 404 responses for non-existent users."""
 
-    def test_read_one_not_found(self, users_test_context):
+    def test_read_one_not_found(self, users_test_context, test_admin_user):
         client, _, _ = users_test_context
-        headers = make_internal_service_headers()
-        response = client.get(f'{ENDPOINT}/99999', headers=headers)
+        act_as(client, test_admin_user)
+        response = client.get(f'{ENDPOINT}/99999')
         assert response.status_code == status.HTTP_404_NOT_FOUND, show_status_and_response(response)
 
     def test_delete_not_found(self, users_test_context, test_admin_user):
         client, _, _ = users_test_context
-        headers = make_app_headers_for_user(test_admin_user)
-        response = client.delete(f'{ENDPOINT}/99999', headers=headers)
+        act_as(client, test_admin_user)
+        response = client.delete(f'{ENDPOINT}/99999')
         assert response.status_code == status.HTTP_404_NOT_FOUND, show_status_and_response(response)
 
-    def test_update_not_found(self, users_test_context):
+    def test_update_not_found(self, users_test_context, test_admin_user):
         client, _, _ = users_test_context
-        headers = make_internal_service_headers()
-        response = client.patch(f'{ENDPOINT}/99999', json={'name': 'Does Not Exist'}, headers=headers)
+        act_as(client, test_admin_user)
+        response = client.patch(f'{ENDPOINT}/99999', json={'name': 'Does Not Exist'})
         assert response.status_code == status.HTTP_404_NOT_FOUND, show_status_and_response(response)
 
-    def test_read_by_alt_id_not_found(self, users_test_context):
+    def test_read_by_alt_id_not_found(self, users_test_context, test_admin_user):
         client, _, _ = users_test_context
-        headers = make_internal_service_headers()
-        response = client.get(f'{ENDPOINT}/alt/99999', headers=headers)
+        act_as(client, test_admin_user)
+        response = client.get(f'{ENDPOINT}/alt/99999')
         assert response.status_code == status.HTTP_404_NOT_FOUND, show_status_and_response(response)
 
-    def test_read_by_email_not_found(self, users_test_context):
+    def test_read_by_email_not_found(self, users_test_context, test_admin_user):
         client, _, _ = users_test_context
-        headers = make_internal_service_headers()
-        response = client.get(f'{ENDPOINT}/email/nonexistent@test.com', headers=headers)
+        act_as(client, test_admin_user)
+        response = client.get(f'{ENDPOINT}/email/nonexistent@test.com')
         assert response.status_code == status.HTTP_404_NOT_FOUND, show_status_and_response(response)
 
     def test_update_preferences_not_found(self, users_test_context, test_admin_user):
         client, _, _ = users_test_context
-        headers = make_app_headers_for_user(test_admin_user)
-        response = client.patch(f'{ENDPOINT}/99999/preferences', json={'dark_mode': True}, headers=headers)
+        act_as(client, test_admin_user)
+        response = client.patch(f'{ENDPOINT}/99999/preferences', json={'dark_mode': True})
         assert response.status_code == status.HTTP_404_NOT_FOUND, show_status_and_response(response)

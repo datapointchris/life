@@ -11,12 +11,13 @@
 
 http:
   routers:
-    # The edge's ForwardAuth sets Remote-User on each browser request to these
-    # two hosts. The web container passes those headers on for /api alone, and
-    # deletes them on the API's other paths. The edge sends a bearer request
-    # past ForwardAuth, and the API ignores Remote-* beside an Authorization
-    # header. The edge redirects www to the root host, and runs no ForwardAuth
-    # there, so www is not routed here.
+    # The edge runs ForwardAuth on each browser request to these two hosts,
+    # then adds Life-Edge-Secret, which the API requires of every request with
+    # no bearer token. The API reads no identity header, so the Remote-* the
+    # edge also sets carry nothing it reads. The edge sends a bearer request
+    # past ForwardAuth with no secret, and the API judges it by its token. The
+    # edge redirects www to the root host, and runs no ForwardAuth there, so
+    # www is not routed here.
     web:
       rule: "Host(`ichrisbirch.com`) || Host(`life.ichrisbirch.com`)"
       service: web

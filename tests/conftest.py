@@ -5,26 +5,34 @@ Each session runs against the Postgres and Redis `tests.environment.PrivateServi
 """
 
 import contextlib
+import json
 import logging
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer
+from typing import override
 
+import jwt
 import pytest
 from apscheduler.schedulers.blocking import BlockingScheduler
+from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
+from jwt.algorithms import RSAAlgorithm
 from sqlalchemy import select
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from life import models
 from life.api import API_PREFIX
-from life.api.endpoints import auth
+from life.api.caller import caller
 from life.api.main import create_api
 from life.config import get_settings
 from life.database.initialization import insert_admin_settings
-from life.database.initialization import insert_default_users
 from life.database.initialization import insert_lookup_table_data
+from life.database.initialization import insert_person
 from life.database.initialization import truncate_all_tables
 from life.database.session import create_session
 from life.database.session import get_db_engine
@@ -123,7 +131,7 @@ def truncate_tables(setup_test_environment):
     insert_lookup_table_data(test_settings)
     insert_admin_settings(test_settings)
     with create_session(test_settings) as session:
-        insert_default_users(session, test_settings)
+        insert_person(session, test_settings)
     logger.info('cleaned all tables (session scope)')
 
 
@@ -182,12 +190,7 @@ def create_test_api_client(login=False, admin=False):
     if login:
         email = 'testloginadmin@testadmin.com' if admin else 'testloginregular@testuser.com'
         user = get_test_user(email)
-        api.dependency_overrides[auth.get_current_user] = lambda: user
-        api.dependency_overrides[auth.get_current_user_or_none] = lambda: user
-        api.dependency_overrides[auth.get_current_user_or_scoped_client] = lambda: user
-        # Only override get_admin_user if the user is actually an admin
-        if admin:
-            api.dependency_overrides[auth.get_admin_user] = lambda: user
+        api.dependency_overrides[caller] = lambda: user
         logger.info(f'Logged in {"admin" if admin else "regular"} user to test api: {user.email}')
     yield client
 
@@ -343,11 +346,7 @@ def create_transactional_api_client(login=False, admin=False):
     if login:
         email = 'testloginadmin@testadmin.com' if admin else 'testloginregular@testuser.com'
         user = get_test_user(email)
-        api.dependency_overrides[auth.get_current_user] = lambda: user
-        api.dependency_overrides[auth.get_current_user_or_none] = lambda: user
-        api.dependency_overrides[auth.get_current_user_or_scoped_client] = lambda: user
-        if admin:
-            api.dependency_overrides[auth.get_admin_user] = lambda: user
+        api.dependency_overrides[caller] = lambda: user
 
     client = TestClient(api, base_url=API_BASE_URL)
 
@@ -463,18 +462,13 @@ def create_multi_client_transactional_context():
     # Set up regular user API
     api_logged_in.dependency_overrides[get_sqlalchemy_session] = get_transactional_session
     api_logged_in.dependency_overrides[get_settings] = get_test_runner_settings
-    api_logged_in.dependency_overrides[auth.get_current_user] = lambda: regular_user
-    api_logged_in.dependency_overrides[auth.get_current_user_or_none] = lambda: regular_user
-    api_logged_in.dependency_overrides[auth.get_current_user_or_scoped_client] = lambda: regular_user
+    api_logged_in.dependency_overrides[caller] = lambda: regular_user
     client_logged_in = TestClient(api_logged_in, base_url=API_BASE_URL)
 
     # Set up admin user API
     api_admin.dependency_overrides[get_sqlalchemy_session] = get_transactional_session
     api_admin.dependency_overrides[get_settings] = get_test_runner_settings
-    api_admin.dependency_overrides[auth.get_current_user] = lambda: admin_user
-    api_admin.dependency_overrides[auth.get_current_user_or_none] = lambda: admin_user
-    api_admin.dependency_overrides[auth.get_current_user_or_scoped_client] = lambda: admin_user
-    api_admin.dependency_overrides[auth.get_admin_user] = lambda: admin_user
+    api_admin.dependency_overrides[caller] = lambda: admin_user
     client_admin = TestClient(api_admin, base_url=API_BASE_URL)
 
     yield {
@@ -516,3 +510,99 @@ def txn_multi_client(insert_users_for_login):
     """
     with create_multi_client_transactional_context() as ctx:
         yield ctx
+
+
+# =============================================================================
+# IDENTITY PROVIDER STAND-IN
+# =============================================================================
+# An Authelia stand-in serving a discovery document and a JWKS over HTTP, so a
+# test's bearer token runs through pyapiauth's discovery, key read and checks.
+
+IDENTITY_PROVIDER_KEY_ID = 'main'
+CLI_CLIENT_ID = 'life-cli-macmini'
+SERVICE_CLIENT_ID = 'life-svc-worker'
+
+
+class IdentityProviderStub:
+    """Serves `/.well-known/openid-configuration` and `/jwks.json` for one RSA key, and signs tokens with it."""
+
+    def __init__(self, key: rsa.RSAPrivateKey) -> None:
+        self.key = key
+        idp = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == '/.well-known/openid-configuration':
+                    body = {'issuer': idp.url, 'jwks_uri': idp.url + '/jwks.json'}
+                elif self.path == '/jwks.json':
+                    body = idp.jwks()
+                else:
+                    self.send_error(404)
+                    return
+                payload = json.dumps(body).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            @override
+            def log_message(self, format, *args):
+                """Silence the default stderr access log."""
+
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.url = f'http://127.0.0.1:{self.server.server_port}'
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def jwks(self) -> dict:
+        public_jwk = RSAAlgorithm.to_jwk(self.key.public_key(), as_dict=True)
+        return {'keys': [{**public_jwk, 'kid': IDENTITY_PROVIDER_KEY_ID, 'alg': 'RS256', 'use': 'sig'}]}
+
+    def person_claims(self, client_id: str = CLI_CLIENT_ID) -> dict:
+        """What Authelia issues a `life` CLI through the device grant: a subject, the grant's scopes, and no audience."""
+        now = int(time.time())
+        return {
+            'iss': self.url,
+            'sub': 'authelia-user-uuid',
+            'client_id': client_id,
+            'scp': ['openid', 'offline_access'],
+            'iat': now - 60,
+            'exp': now + 3600,
+        }
+
+    def service_claims(self, *scopes: str) -> dict:
+        """What Authelia 4.39 issues through the client-credentials grant: no `sub`, and `scp` as a list."""
+        now = int(time.time())
+        return {'iss': self.url, 'client_id': SERVICE_CLIENT_ID, 'scp': list(scopes), 'aud': [], 'iat': now, 'exp': now + 300}
+
+    def sign(self, claims: dict, token_type: str = 'at+jwt', key: rsa.RSAPrivateKey | None = None) -> str:
+        return jwt.encode(claims, key or self.key, algorithm='RS256', headers={'typ': token_type, 'kid': IDENTITY_PROVIDER_KEY_ID})
+
+    def bearer(self, claims: dict) -> dict[str, str]:
+        return {'Authorization': f'Bearer {self.sign(claims)}'}
+
+    def shutdown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture(scope='session')
+def identity_provider() -> Iterator[IdentityProviderStub]:
+    server = IdentityProviderStub(rsa.generate_private_key(public_exponent=65537, key_size=2048))
+    yield server
+    server.shutdown()
+
+
+@pytest.fixture
+def txn_api_trusting(txn_api, identity_provider):
+    """`txn_api` with no caller overridden, trusting the stand-in's tokens. Every request goes through `caller` itself."""
+    client, session = txn_api
+
+    def settings_trusting_the_stand_in():
+        settings = get_test_runner_settings()
+        settings.oidc.issuer = identity_provider.url
+        return settings
+
+    client.app.dependency_overrides[get_settings] = settings_trusting_the_stand_in
+    return client, session

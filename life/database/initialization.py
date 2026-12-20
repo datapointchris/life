@@ -1,11 +1,11 @@
 """Database initialization for all environments.
 
 `full_initialization` migrates a database to head, creates the APScheduler
-jobstore table, and inserts the admin settings row and the default users.
+jobstore table, and inserts the admin settings row and the person's users row.
 Every step is idempotent, so it runs against a blank database and a database
 already at head alike: every `lifeops` start, restart and rebuild runs it, and
 so does each pytest session. A database restored from a backup already carries
-its schema and users.
+its schema and its users.
 
 Usage:
     from life.database.initialization import full_initialization
@@ -15,14 +15,15 @@ Usage:
 
 import argparse
 import os
+import secrets
 
 import structlog
 from alembic import command
 from alembic.config import Config
 from apscheduler.jobstores.sqlalchemy import SQLAlchemyJobStore
 from sqlalchemy import Connection
+from sqlalchemy import select
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema
 
@@ -228,37 +229,21 @@ def create_tables(settings, use_alembic: bool = True) -> None:
     logger.info('tables_created')
 
 
-def insert_default_users(session: Session, settings) -> None:
-    """Insert environment-specific default users if they don't exist."""
-    default_regular_user = User(
-        name=settings.users.default_regular_user_name,
-        email=settings.users.default_regular_user_email,
-        password=settings.users.default_regular_user_password,
-    )
-    default_admin_user = User(
-        name=settings.users.default_admin_user_name,
-        email=settings.users.default_admin_user_email,
-        password=settings.users.default_admin_user_password,
-        is_admin=True,
-    )
+def insert_person(session: Session, settings) -> None:
+    """Insert the users row `PERSON_EMAIL` names, where no row carries it.
 
-    for user in (default_regular_user, default_admin_user):
-        try:
-            existing_user = session.query(User).filter(User.email == user.email).first()
-            if existing_user:
-                logger.info('user_exists', email=user.email)
-                continue
-
-            session.add(user)
-            session.commit()
-            logger.info('user_created', name=user.name, email=user.email)
-        except IntegrityError:
-            logger.info('user_exists_integrity', email=user.email)
-            session.rollback()
-        except Exception as e:
-            logger.error('user_creation_failed', email=user.email, error_type=type(e).__name__, error=str(e))
-            session.rollback()
-            raise
+    Every NOT NULL column of `User` gets a value nothing reads as a login. The
+    password is random and never shown, because no route checks one. The person
+    is admin, because the page guard `requiresAdmin` reads `is_admin` and the
+    person is the only caller who reaches it.
+    """
+    email = settings.auth.person_email
+    if session.scalars(select(User.id).where(User.email == email)).first() is not None:
+        logger.info('person_exists', email=email)
+        return
+    session.add(User(name=email.partition('@')[0], email=email, password=secrets.token_urlsafe(32), is_admin=True))
+    session.commit()
+    logger.info('person_created', email=email)
 
 
 def full_initialization(settings, use_alembic: bool = True) -> None:
@@ -268,7 +253,7 @@ def full_initialization(settings, use_alembic: bool = True) -> None:
     create_tables(settings, use_alembic=use_alembic)
     insert_admin_settings(settings)
     with create_session(settings) as session:
-        insert_default_users(session, settings)
+        insert_person(session, settings)
 
     logger.info('db_init_completed')
 
@@ -276,7 +261,7 @@ def full_initialization(settings, use_alembic: bool = True) -> None:
 def main():
     """Command line interface for database initialization."""
     parser = argparse.ArgumentParser(
-        description='Initialize database with schemas and default users',
+        description="Initialize database with schemas and the person's users row",
         epilog='No password flag: flag values land in ps output and shell history. Set POSTGRES_PASSWORD in the environment.',
     )
     parser.add_argument(

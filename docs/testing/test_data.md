@@ -150,11 +150,6 @@ def get_test_login_users() -> list[dict]:
             'password': 'adminpassword',
             'is_admin': True,
         },
-        {
-            'name': settings.users.service_account_user_name,
-            'email': settings.users.service_account_user_email,
-            'password': settings.users.service_account_user_password,
-        },
     ]
 ```
 

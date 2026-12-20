@@ -36,9 +36,9 @@ dependencies = [
   "psycopg>=3.1.19",
   "pyarrow>=16.1.0",
   "pydantic>=2.7.1",
-  # [crypto] pulls `cryptography`, which PyJWT needs to verify the RS256 access
-  # tokens Authelia issues to the life CLI.
-  "pyjwt[crypto]>=2.8.0",
+  # Verifies the RFC 9068 access tokens Authelia issues to the life CLI and to
+  # life's service clients, and answers a bad bearer 401 as a FastAPI dependency.
+  "pyapiauth[fastapi]>=0.1.1",
   # Reads the text of a saved link that is a PDF rather than a web page.
   "pypdf>=6.19.0",
   "python-dotenv>=1.0.1",
@@ -145,6 +145,8 @@ test = [
   # Test data generation and mocking
   "Faker>=25.0.1",
   "freezegun>=1.5.1",
+  # Signs the access tokens the identity provider stand-in in tests/conftest.py issues.
+  "pyjwt[crypto]>=2.10",
   "pytest>=8.4.1",
   "testcontainers>=4",
 ]

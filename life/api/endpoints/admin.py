@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session
 from life import models
 from life import schemas
 from life.api import smoke_tests
+from life.api.endpoints.auth import CurrentUser
 from life.api.endpoints.auth import DbSession
-from life.api.endpoints.auth import get_admin_user
 from life.api.middleware import recent_errors
 from life.api.redis_client import get_redis_client
 from life.api.time_window import TimeWindowQuery
@@ -154,14 +154,10 @@ def read_record_changes(
 
 
 @router.post('/smoke-tests', response_model=schemas.admin.SmokeTestReport)
-async def run_smoke_tests_endpoint(
-    request: Request,
-    user: models.User = Depends(get_admin_user),
-    settings: Settings = Depends(get_settings),
-):
+async def run_smoke_tests_endpoint(request: Request, user: CurrentUser, settings: Settings = Depends(get_settings)):
     """Run smoke tests against all GET endpoints."""
     logger.info('smoke_tests_requested', user_id=user.id)
-    return await smoke_tests.run_smoke_tests(request.app, settings, user.email)
+    return await smoke_tests.run_smoke_tests(request.app, settings)
 
 
 # --- Admin settings ---
@@ -176,7 +172,7 @@ def get_admin_settings(session: DbSession):
 def update_admin_settings(
     update: schemas.AdminSettingsUpdate,
     session: DbSession,
-    user: models.User = Depends(get_admin_user),
+    user: CurrentUser,
 ):
     """A changed setting reaches the next request that reads it, with no restart."""
     admin_settings = session.scalars(select(models.AdminSettings)).one()

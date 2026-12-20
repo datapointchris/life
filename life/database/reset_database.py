@@ -22,7 +22,7 @@ import structlog
 from life.config import get_settings
 from life.database.initialization import create_tables
 from life.database.initialization import drop_all_tables
-from life.database.initialization import insert_default_users
+from life.database.initialization import insert_person
 from life.database.session import create_session
 
 ALLOWED_ENVIRONMENTS = {
@@ -69,7 +69,7 @@ def main():
 
     create_tables(settings)
     with create_session(settings) as session:
-        insert_default_users(session, settings)
+        insert_person(session, settings)
 
     logger.info('db_reset_completed')
 

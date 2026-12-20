@@ -31,6 +31,7 @@ from opentelemetry.trace import SpanKind
 
 from life.api import API_PREFIX
 from life.api import article_import_worker
+from life.api.caller import EDGE_SECRET_HEADER
 from life.api.main import create_api
 from life.config import get_settings
 from life.database.session import get_db_engine
@@ -41,9 +42,8 @@ from tests.utils.database import get_test_runner_settings
 from tests.utils.database import get_test_session
 from tests.utils.database import test_settings
 
-USER_EMAIL = 'testloginregular@testuser.com'
-# The header strategy looks the user up in SQL, and the route reads its batch from Redis.
-SIGNED_IN = {'Remote-User': 'testloginregular', 'Remote-Email': USER_EMAIL}
+# Sent as the edge sends it, so `caller` looks the person up in SQL, and the route reads its batch from Redis.
+SIGNED_IN = {EDGE_SECRET_HEADER: test_settings.auth.edge_secret}
 BATCH_STATUS_ROUTE = f'{API_PREFIX}/articles/bulk-import/{{batch_id}}'
 CALLER_TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736'
 CALLER_SPAN_ID = '00f067aa0ba902b7'

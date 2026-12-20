@@ -39,9 +39,11 @@ The active color is in `/var/lib/life/bluegreen-state` on the application host.
 
 ### Authentication
 
-**Authelia (Production):** ForwardAuth on the `ichrisbirch.com` and `life.ichrisbirch.com` routes injects `Remote-User`/`Remote-Email` headers for browser sessions. Each host's bearer router carries a request holding an `Authorization` header past ForwardAuth, so the `life` CLI targets `https://life.ichrisbirch.com` and only bearer requests skip the edge. That address is the `api` key of the CLI's config file, and `lifeops prod apihealth` and `prod smoke` send `life auth token` the same way.
+**One person, behind the edge.** `caller` in `life/api/caller.py` is every router's dependency, and decides who each request is. A request with no `Authorization` header is the person, the users row `PERSON_EMAIL` names, only when it carries the `Life-Edge-Secret` that matches `EDGE_SECRET`. Otherwise it answers 401. A `life-cli-` token is the same person, and a `life-svc-` token a `ScopedClient`. No code reads `Remote-User`, `Remote-Email` or any other header naming a user. The API refuses to start when no users row carries `PERSON_EMAIL`, and in production without `EDGE_SECRET` or on any database error. Outside production, a database not yet migrated starts the API, and the initialization after it seeds the row. `docs/authentication-architecture.md` has the rest.
 
-**OIDC bearer (the `life` CLI):** the CLI logs in with the device authorization grant, so its access token is an RFC 9068 JWT rather than an edge-authorized opaque token. `life/api/oidc_auth.py` verifies it in-process with PyJWT's `PyJWKClient`: header `typ` is `at+jwt`, RS256 signature against Authelia's JWKS, `iss` matches, `client_id` starts with `life-cli-`, `sub` non-empty, `exp` in the future. Authelia does not carry the audience through the device grant, so `aud` is empty and the `client_id` prefix is what keeps another product's token out. Every rejection returns one opaque 401, and a presented-but-invalid access token never falls through to a weaker strategy.
+**Authelia (Production):** ForwardAuth on the `ichrisbirch.com` and `life.ichrisbirch.com` routes passes each browser session, and the edge then adds `Life-Edge-Secret`. Each host's bearer router carries a request holding an `Authorization` header past ForwardAuth, so the `life` CLI targets `https://life.ichrisbirch.com` and only bearer requests skip the edge. That address is the `api` key of the CLI's config file, and `lifeops prod apihealth` and `prod smoke` send `life auth token` the same way.
+
+**OIDC bearer (the `life` CLI):** the CLI logs in with the device authorization grant, so its access token is an RFC 9068 JWT rather than an edge-authorized opaque token. pyapiauth's `caller_dependency` verifies it in-process, and its `verifier.py` docstring lists the checks. The `at+jwt` header keeps an id_token out. Authelia leaves `aud` empty through the device grant, so the `life-cli-` prefix is what keeps another product's token out. Every rejection returns one opaque 401, and a request carrying `Authorization` never falls through to the edge secret.
 
 **API paths:** every resource route is under `/api/v1` (`API_PREFIX` in `life/api/__init__.py`), and nothing between the edge and FastAPI rewrites the path. `/`, `/health` and `/.well-known/oauth-protected-resource` are at the root, and the web container's Caddyfile sends the last two to the API. Vue and pytest take the prefix in their base URL and name routes below it; the CLI adds it in `cli/internal/api/client.go`.
 
@@ -55,11 +57,11 @@ The mapping passes `StateDir` explicitly rather than taking goclilogin's default
 
 **Vue (Production):** Same-origin proxy — Vue calls `/api/v1/...`, and the web container's Caddy forwards `/api/*` to FastAPI unchanged. No CORS needed.
 
-**Vue (Dev):** Cross-origin — Vue calls `https://api.docker.localhost/api/v1` directly. Traefik `dev-authelia-sim` middleware injects `Remote-User: admin@icb.com`.
+**Vue (Dev):** Cross-origin — Vue calls `https://api.docker.localhost/api/v1` directly. Traefik `dev-authelia-sim` middleware adds `Life-Edge-Secret` with the test value the dev `.env` and `tests/testing.env` hold as `EDGE_SECRET`.
 
-**`Remote-*` headers reach the API only on `/api/*`.** The header strategy ignores them on any request carrying `Authorization`. The web container's Caddyfile deletes `Remote-User`, `Remote-Email`, `Remote-Name` and `Remote-Groups` on the API's other paths, `/.well-known/*` and `/health`. The `web` router sends every path to the web container, so Traefik cannot strip them per path. A new path the Caddyfile sends to the API deletes them too, unless it is under `/api`. `docs/authentication-architecture.md` gives the two bypasses this closes.
+**A cross-site write answers 403.** `RefuseCrossSiteWriteMiddleware` refuses a write whose `Sec-Fetch-Site` or `Origin` marks it cross-site, as Go's `CrossOriginProtection` does, because the edge's cookie rides on a form posted from any site. `TRUSTED_WRITE_ORIGINS` lists the dev and test pages, which call the API from their own host. Production trusts none.
 
-**FastAPI:** verified Authelia OIDC access tokens (highest priority) + Authelia `Remote-User` header + this app's own services by `X-Service-Key`. Protected routes use `Depends(auth.get_current_user)`, and a router with a route in `SCOPE_ROUTES` uses `get_current_user_or_scoped_client`. `tests/conftest.py` overrides each by function identity. An override reaches a `Depends` on that function and not a direct call to it, so `get_current_user_or_scoped_client`, which calls `get_current_user` directly, needs its own line there.
+**FastAPI:** a handler takes the person as `CurrentUser`, and one on a route `SCOPE_ROUTES` lists takes `CurrentCaller`, both from `life/api/endpoints/auth.py`. `tests/conftest.py` overrides `caller` by function identity, and `txn_api_trusting` leaves it alone and trusts the identity provider stand-in's tokens.
 
 ### Configuration & Secrets
 
@@ -91,8 +93,8 @@ is busy, leaves the video read without one, and the log names the `Retry-After`.
 `secrets/secrets.prod.enc.env`. Unset, a YouTube URL answers 424.
 
 Two callers are deliberately outside `get_page`, because neither fetches a
-third-party page. OIDC discovery in `api/oidc_auth.py` talks to the identity
-provider with its own user agent and a caller-supplied timeout. The ypl client
+third-party page. pyapiauth, outside `life/`, reads the identity provider's
+discovery document and keys with its own client. The ypl client
 talks to the deployment's own service as a client of its own. `api/smoke_tests.py` also
 imports `httpx2`, but drives the app in-process through `ASGITransport`, so
 nothing leaves it. `tests/life/services/test_outbound_http_is_the_only_http_client.py`
@@ -194,7 +196,7 @@ Traefik dynamic config is `deploy-containers/traefik/dynamic/`. Production's `we
 
 The `life` CLI is the programmatic data surface. The installed binary is **not** repo-aware: it targets its config file's `api`, which is **production** (`https://life.ichrisbirch.com`, Authelia OIDC bearer token), regardless of the working directory. So `life tasks list` from inside this repo reads **prod**, not the local dev stack.
 
-To read or write the **local dev** stack, hit the dev API directly (it injects `Remote-User` via the `dev-authelia-sim` middleware, so no token is needed): `curl -sk https://api.docker.localhost/api/v1/tasks`. Pass `--api https://api.docker.localhost` if you need `life` itself pointed at dev.
+To read or write the **local dev** stack, hit the dev API directly (the `dev-authelia-sim` middleware adds the edge secret, so the request runs as the person with no token): `curl -sk https://api.docker.localhost/api/v1/tasks`. Pass `--api https://api.docker.localhost` if you need `life` itself pointed at dev.
 
 ### Always "Cooking Technique", never the bare word "technique"
 

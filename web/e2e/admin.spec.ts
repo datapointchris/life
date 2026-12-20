@@ -4,9 +4,9 @@ import { test, expect } from '@playwright/test'
 // status classes, user toggles) are covered by component integration tests
 // in src/views/__tests__/AdminViews.test.ts
 
-// E2E tests run as admin@icb.com (test-authelia-sim injects admin headers),
-// matching the dev environment. The Vue router guard checks auth.isAdmin
-// before allowing access to /admin routes.
+// E2E tests run as the person, admin@icb.com, whom tests/testing.env's
+// PERSON_EMAIL names. The database's initialization makes that row admin,
+// because the Vue router guard checks auth.isAdmin before allowing /admin routes.
 
 test.describe('Admin Pages', () => {
   test('API calls succeed through Traefik routing (CORS check)', async ({ page }) => {

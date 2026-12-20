@@ -13,14 +13,13 @@ from fastapi import Depends
 from fastapi import Query
 
 from life import models
-from life.api.endpoints.auth import get_current_user_or_scoped_client
-from life.api.oidc_auth import ScopedClient
+from life.api.caller import CurrentCaller
 from life.iana_zone import IanaZone
 from life.models.user import CALENDAR_FALLBACK_ZONE
 
 
 def request_zone(
-    caller: Annotated[models.User | ScopedClient, Depends(get_current_user_or_scoped_client)],
+    caller: CurrentCaller,
     timezone: Annotated[IanaZone | None, Query(description='IANA zone for the calendar; defaults to the user preference')] = None,
 ) -> str:
     if timezone:

@@ -21,12 +21,9 @@ class Refusal(enum.StrEnum):
     """
 
     ADMIN_REQUIRED = 'Admin access required'
-    ADMIN_OR_INTERNAL_REQUIRED = 'Admin or internal service access required'
-    AUTH_REQUIRED = 'Authentication required'
     CANNOT_DELETE_OWN_ACCOUNT = 'Cannot delete your own account'
     EMAIL_TAKEN = 'An account with that email already exists'
     INVALID_CREDENTIALS = 'Invalid credentials'
-    INVALID_INTERNAL_CREDENTIALS = 'Invalid internal service credentials'
     OUTSIDE_CLIENT_SCOPES = "Route is outside this client's scopes"
     SIGNUPS_CLOSED = 'New signups for VIP users only.'
 

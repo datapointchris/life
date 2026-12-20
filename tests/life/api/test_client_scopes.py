@@ -1,13 +1,12 @@
 """The routes a scoped client's token reaches, through the real app and the real dependency chain.
 
-`get_oidc_identity` is overridden to return the caller, so these cover the gate. The token itself is
-covered in `test_oidc_auth.py`.
+Each request carries a service token the identity provider stand-in in `tests/conftest.py` signs, so
+pyapiauth verifies it and `caller` decides the route.
 """
 
 import json
 from collections.abc import Iterator
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from fastapi import status
@@ -15,9 +14,6 @@ from fastapi import status
 from life.api import API_PREFIX
 from life.api.client_scopes import SCOPE_ROUTES
 from life.api.exceptions import Refusal
-from life.api.oidc_auth import OIDCIdentity
-from life.api.oidc_auth import ScopedClient
-from life.api.oidc_auth import get_oidc_identity
 from tests.factories import BookFactory
 from tests.util import show_status_and_response
 
@@ -27,8 +23,6 @@ TASKS = 'life.tasks.read'
 ARTICLES = 'life.articles.read'
 BOOKS = 'life.books.read'
 SINCE = 'since=2026-01-01T00:00:00Z&until=2026-02-01T00:00:00Z'
-SERVICE = 'life-svc-worker'
-FORGED_HEADERS = {'Remote-User': 'testloginadmin', 'Remote-Email': 'testloginadmin@testadmin.com'}
 SCOPES_DOCUMENT = Path(__file__).parent / 'testdata' / 'client-scopes.json'
 
 # One request per route any scope lists, keyed by its template. The windowed lists carry the
@@ -64,28 +58,24 @@ def scoped_routes() -> Iterator[tuple[str, str, str]]:
 SCOPED_ROUTES = sorted(scoped_routes())
 
 
-def scoped(scope: str) -> ScopedClient:
-    return ScopedClient(client_id=SERVICE, scopes=frozenset({scope}))
-
-
 @pytest.fixture
-def as_caller(txn_api):
-    """`caller(identity)` sets who the token says is calling and returns the client."""
-    client, _ = txn_api
+def as_service(txn_api_trusting, identity_provider):
+    """`as_service(scope)(method, url, json=...)` sends a request bearing a service token that holds `scope`."""
+    client, _ = txn_api_trusting
 
-    def caller(identity):
-        client.app.dependency_overrides[get_oidc_identity] = lambda: identity
-        return client
+    def holding(scope: str):
+        headers = identity_provider.bearer(identity_provider.service_claims(scope))
+        return lambda method, url, **kwargs: client.request(method, url, headers=headers, **kwargs)
 
-    return SimpleNamespace(caller=caller)
+    return holding
 
 
 @pytest.mark.parametrize(('scope', 'method', 'template'), SCOPED_ROUTES)
-def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, method, template):
+def test_a_scoped_client_reaches_every_route_its_scope_lists(as_service, scope, method, template):
     url, body = SCOPED_WRITES[(method, template)] if (method, template) in SCOPED_WRITES else (SCOPED_URLS[template], None)
     if '{book_id}' in url:
         url = url.format(book_id=BookFactory.create().id)
-    response = as_caller.caller(scoped(scope)).request(method, url, json=body)
+    response = as_service(scope)(method, url, json=body)
     assert response.is_success, show_status_and_response(response)
 
 
@@ -118,43 +108,17 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, m
         'books-read-cannot-write',
     ],
 )
-def test_a_scoped_client_is_refused_off_its_scopes(as_caller, scope, method, url):
-    response = as_caller.caller(scoped(scope)).request(method, url, json={'name': 'written by a scoped client'})
+def test_a_scoped_client_is_refused_off_its_scopes(as_service, scope, method, url):
+    response = as_service(scope)(method, url, json={'name': 'written by a scoped client'})
     assert response.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(response)
     message = response.json()['message']
     assert Refusal.OUTSIDE_CLIENT_SCOPES in message
     assert all(f'{method} {template}' in message for method, template in SCOPE_ROUTES[scope])
 
 
-@pytest.mark.parametrize(
-    ('scope', 'method', 'url'),
-    [
-        (OVERVIEW, 'GET', '/recipes'),
-        (OVERVIEW, 'PATCH', '/tasks/1'),
-    ],
-)
-def test_a_scoped_client_beside_a_forged_remote_user_is_refused(as_caller, scope, method, url):
-    """The header strategy resolves that account, so without the refusal the request runs as it."""
-    client = as_caller.caller(scoped(scope))
-    response = client.request(method, url, headers=FORGED_HEADERS, json={'name': 'renamed'})
+def test_a_scope_the_table_does_not_name_reaches_nothing(as_service):
+    response = as_service('life.unknown')('GET', '/tasks')
     assert response.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(response)
-
-
-def test_a_scope_the_table_does_not_name_reaches_nothing(as_caller):
-    client = as_caller.caller(ScopedClient(client_id='life-svc-worker', scopes=frozenset({'life.unknown'})))
-    response = client.get('/tasks')
-    assert response.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(response)
-
-
-def test_a_person_on_a_scoped_router_resolves_as_the_user(as_caller):
-    client = as_caller.caller(OIDCIdentity(subject='authelia-user-uuid', client_id='life-cli-laptop'))
-    response = client.post('/tasks', json={'name': 'written by a person', 'category': 'Chore'})
-    assert response.status_code == status.HTTP_201_CREATED, show_status_and_response(response)
-
-
-def test_no_credentials_on_a_scoped_router_is_still_401(as_caller):
-    response = as_caller.caller(None).get('/tasks')
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED, show_status_and_response(response)
 
 
 def test_the_document_the_cli_reads_holds_the_scope_table():

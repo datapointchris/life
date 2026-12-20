@@ -122,11 +122,9 @@ If any step before `switch_traffic()` fails, the deploy removes the DEPLOY conta
 Before switching traffic, the deploy script runs the full smoke test suite against the new containers:
 
 ```bash
-# Admin email is read from the decrypted .env (USERS_DEFAULT_ADMIN_USER_EMAIL)
-docker exec life-${DEPLOY_COLOR}-api curl -s -w '\n%{http_code}' \
-    -X POST http://localhost:8000/api/v1/admin/smoke-tests \
-    -H "Remote-User: ${admin_email}" \
-    -H "Remote-Email: ${admin_email}"
+# The container sends its own EDGE_SECRET, read from the decrypted .env, so the call runs as the person
+docker exec life-${DEPLOY_COLOR}-api sh -c \
+    "printf 'Life-Edge-Secret: %s\\n' \"\$EDGE_SECRET\" | curl -s -w '\\n%{http_code}' -X POST -H @- http://localhost:8000/api/v1/admin/smoke-tests"
 ```
 
 The suite discovers its endpoints from the app's route table, so it covers every GET route that takes no required parameter. It skips three things by name: the smoke endpoint itself, the docs redirect, and every path under `/auth/`. The deploy only proceeds if `all_passed` is true and HTTP 200 is returned. Vue containers are also health-checked directly before the API smoke tests.

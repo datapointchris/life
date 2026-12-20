@@ -32,34 +32,34 @@ class AISettings:
 
 
 class AuthSettings:
+    """Who the API takes a request from. `life/api/caller.py` reads each.
+
+    `person_email` names the one person's users row. Every browser request
+    through the edge, and every `life-cli-` token, is that person.
+
+    `edge_secret` is the value the edge sends as `Life-Edge-Secret` on each
+    browser request. A request with neither it nor a bearer token is refused,
+    and production refuses to start without one.
+
+    `trusted_write_origins` are the pages on another origin that may write,
+    comma-separated. Production serves the page and the API from one origin and
+    trusts none. The dev and test stacks serve the page from its own host.
+    """
+
     def __init__(self) -> None:
-        self.internal_service_key: str = os.environ['AUTH_INTERNAL_SERVICE_KEY']
+        self.person_email: str = os.environ['PERSON_EMAIL']
+        self.edge_secret: str | None = os.environ.get('EDGE_SECRET') or None
+        origins = (os.environ.get('TRUSTED_WRITE_ORIGINS') or '').split(',')
+        self.trusted_write_origins: frozenset[str] = frozenset(origin.strip().rstrip('/') for origin in origins if origin.strip())
 
 
 class OIDCSettings:
-    """Settings for verifying the RFC 9068 access tokens Authelia issues to the `life` CLI.
-
-    `cli_client_id_prefix` is the per-product half of the CLI client naming
-    (`life-cli-macmini`), and it is what stops another product's token being accepted here:
-    Authelia does not populate the audience claim through the device authorization grant, so
-    `aud` comes back empty and cannot carry that isolation.
-
-    `service_client_id_prefix` names the clients a service authenticates as through the
-    client-credentials grant (`life-svc-worker`). Their tokens reach only the routes their
-    scopes list in `life/api/client_scopes.py`, and never resolve to a user.
-
-    `cli_user_email` is the local user a verified CLI token resolves to. The access token
-    carries only `sub`, `client_id` and the standard registered claims — no claims policy is
-    bound to the CLI clients — so there is no email or username on the wire to look up.
-    """
+    """The issuer of the RFC 9068 access tokens the `life` CLI and life's service clients send."""
 
     def __init__(self) -> None:
         # `or` rather than a get() default: a key present but empty in a .env file is how a
         # deployment says "use the default", and it must not blank the setting.
         self.issuer: str = os.environ.get('OIDC_ISSUER') or 'https://auth.ichrisbirch.com'
-        self.cli_client_id_prefix: str = os.environ.get('OIDC_CLI_CLIENT_ID_PREFIX') or 'life-cli-'
-        self.service_client_id_prefix: str = os.environ.get('OIDC_SERVICE_CLIENT_ID_PREFIX') or 'life-svc-'
-        self.cli_user_email: str = os.environ.get('OIDC_CLI_USER_EMAIL') or os.environ['USERS_DEFAULT_ADMIN_USER_EMAIL']
 
 
 class YplSettings:
@@ -147,17 +147,6 @@ class SQLAlchemySettings:
         return postgres_url(self.username, self.password, self.host, self.port, self.database)
 
 
-class UsersSettings:
-    def __init__(self) -> None:
-        self.default_regular_user_name = os.environ['USERS_DEFAULT_REGULAR_USER_NAME']
-        self.default_regular_user_email = os.environ['USERS_DEFAULT_REGULAR_USER_EMAIL']
-        self.default_regular_user_password = os.environ['USERS_DEFAULT_REGULAR_USER_PASSWORD']
-
-        self.default_admin_user_name = os.environ['USERS_DEFAULT_ADMIN_USER_NAME']
-        self.default_admin_user_email = os.environ['USERS_DEFAULT_ADMIN_USER_EMAIL']
-        self.default_admin_user_password = os.environ['USERS_DEFAULT_ADMIN_USER_PASSWORD']
-
-
 class Settings:
     def __init__(self):
         self.name: str = 'life'
@@ -165,7 +154,6 @@ class Settings:
         self.global_timezone = 'US/Eastern'
         self.protocol = os.environ['PROTOCOL']
         self.domain: str = os.environ.get('DOMAIN', 'ichrisbirch.com')
-        self.app_id: str = os.environ.get('APP_ID', '')
         # The blue/green color the deploy started this process as; unset outside production.
         self.deploy_color: str | None = os.environ.get('DEPLOY_COLOR') or None
 
@@ -177,7 +165,6 @@ class Settings:
         self.postgres = PostgresSettings()
         self.redis = RedisSettings()
         self.sqlalchemy = SQLAlchemySettings()
-        self.users = UsersSettings()
         self.ypl = YplSettings()
 
     @property
