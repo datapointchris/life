@@ -347,9 +347,9 @@ services:
 docker compose --project-name life-dev -f docker-compose.dev.yml up api
 ```
 
-The services are `postgres`, `otel-collector`, `api`, `web` and `scheduler`.
-`api` and `scheduler` declare `depends_on` with `condition: service_healthy`,
-so starting either one brings up Postgres first.
+`./ops/lifeops dev docker` prints the services.
+`api` declares `depends_on` with `condition: service_healthy`,
+so starting it brings up Postgres first.
 
 1. **Clean up logs:**
 

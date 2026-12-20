@@ -61,7 +61,7 @@ foreign_builds() {
       cat "$BATS_TEST_TMPDIR/compose.err"
       return 1
     }
-    images=$(jq -r '.services.api.image, .services.scheduler.image' <<<"$resolved" | sort -u)
+    images=$(jq -r '.services.api.image' <<<"$resolved")
     echo "$project: $images"
     [ "$images" = "life:$project" ]
   done

@@ -77,12 +77,6 @@ Various test client fixtures provide access to the API and App with different au
 | `test_app_logged_in` | App client with regular user authentication | Regular user |
 | `test_app_logged_in_admin` | App client with admin authentication | Admin user |
 
-### `test_jobstore`
-
-- **Scope**: Module
-- **Description**: Provides access to the APScheduler job store for testing scheduler functionality
-- **Implementation**: Calls `get_jobstore()` with test settings
-
 ## Function Fixtures
 
 Function fixtures run once per test function:
@@ -125,11 +119,6 @@ def insert_test_data(*datasets):
     for d in datasets:
         logger.info(f'inserted testing dataset: {d}')
 ```
-
-### `insert_jobs_in_test_scheduler`
-
-- **Description**: Adds test jobs to the scheduler for testing scheduler functionality
-- **Implementation**: Creates a test scheduler and adds jobs from test data
 
 ### User Fixtures
 
@@ -178,7 +167,7 @@ The diagram at the top of this page is generated dynamically from the actual fix
 - [Fixture Dependencies](../images/generated/fixture_dependencies.svg) - Dependencies between fixtures
 - [Comprehensive Fixture View](../images/generated/fixtures_comprehensive.svg) - Complete view of all fixtures
 - [Session-scoped Dependencies](../images/generated/fixture_dependencies_session.svg) - Docker orchestration, table lifecycle, and test users
-- [Module-scoped Dependencies](../images/generated/fixture_dependencies_module.svg) - The `test_api` clients and the scheduler
+- [Module-scoped Dependencies](../images/generated/fixture_dependencies_module.svg) - The `test_api` clients
 - [Function-scoped Dependencies](../images/generated/fixture_dependencies_function.svg) - The `*_function` fixtures that isolate a single test
 
 ## Best Practices

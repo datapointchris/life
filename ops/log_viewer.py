@@ -42,7 +42,6 @@ LEVEL_STYLE = {
 SERVICE_STYLE = {
     'api': 'bright_green',
     'web': 'bright_blue',
-    'scheduler': 'yellow',
     'traefik': 'cyan',
     'otel-collector': 'magenta',
     'redis': 'red',
@@ -268,7 +267,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         description='Structured log viewer for life docker containers.',
     )
     p.add_argument('env', choices=['dev', 'testing', 'prod'], help='Target environment')
-    p.add_argument('services', nargs='*', help='Service names to tail (e.g. api scheduler)')
+    p.add_argument('services', nargs='*', help='Service names to tail (e.g. api web)')
     p.add_argument('--tail', type=int, default=50, help='Initial lines to show (default: 50)')
     p.add_argument('--no-follow', dest='follow', action='store_false', help='Print and exit instead of following')
     p.add_argument('--level', help='Minimum level (DEBUG, INFO, WARNING, ERROR, CRITICAL)')

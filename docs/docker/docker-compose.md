@@ -37,9 +37,8 @@ Every set `lifeops` and the deploy run is a single file.
 | `redis`     | 6379                  | Production files only, read by no app |
 | `api`       | 8000                  | FastAPI                               |
 | `web`       | 5173, or 8080 in prod | Vite dev server, or Caddy             |
-| `scheduler` | none                  | APScheduler, no listening socket      |
 
-`api` and `scheduler` wait on health checks rather than start order:
+`api` waits on a health check rather than start order:
 
 ```yaml
 depends_on:
@@ -145,8 +144,8 @@ anonymous `/app/.venv` volume is what keeps dev, test and CI behaving alike.
 ## Production
 
 `docker-compose.infra.yml` runs Traefik, Postgres and Redis as project
-`life-infra`, and stays up across deploys. `docker-compose.app.yml` runs the API,
-Vue and scheduler as `life-blue` or `life-green`.
+`life-infra`, and stays up across deploys. `docker-compose.app.yml` runs the API
+and Vue as `life-blue` or `life-green`.
 
 Neither builds anything. Both name images from
 `ghcr.io/datapointchris/`, which `.github/workflows/release.yml` pushes. The

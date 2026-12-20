@@ -579,7 +579,6 @@ export interface AutoFunUpdate {
 export interface AutoFunPreferences {
   interval_days: number
   max_concurrent: number
-  is_paused: boolean
   task_window_days: number
 }
 
@@ -711,24 +710,29 @@ export interface BoxSearchResult {
 
 // --- Admin ---
 
-export interface SchedulerJob {
-  id: string
-  name: string
-  trigger: string
-  next_run_time: string | null
-  time_until_next_run: string
-  is_paused: boolean
+/** One row of a recurring kind in the job queue: a run due, running or finished. */
+export interface JobRun {
+  id: number
+  kind: string
+  occurrence: string | null
+  status: 'queued' | 'running' | 'done' | 'failed'
+  due_at: string
+  claimed_at: string | null
+  finished_at: string | null
+  failures: number
+  error: string | null
+  actor: string | null
 }
 
-export interface SchedulerJobRun {
-  id: number
-  job_id: string
-  started_at: string
-  finished_at: string
-  duration_seconds: number
-  success: boolean
-  error_type: string | null
-  error_message: string | null
+/** A recurring task on the scheduler page. `zone` is the person's, which `schedule` is read in. */
+export interface RecurringJob {
+  kind: string
+  schedule: string
+  zone: string
+  next_due_at: string
+  paused: boolean
+  paused_until: string | null
+  last_run: JobRun | null
 }
 
 export interface EnvironmentConfigSection {

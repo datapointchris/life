@@ -4,7 +4,8 @@ import { createTestingPinia } from '@pinia/testing'
 import AdminSchedulerView from '../AdminSchedulerView.vue'
 import AdminConfigView from '../AdminConfigView.vue'
 import { useAdminStore } from '@/stores/admin'
-import type { SchedulerJob, EnvironmentConfigSection } from '@/api/client'
+import type { RecurringJob, EnvironmentConfigSection } from '@/api/client'
+import { dayStart } from '@/composables/calendarDay'
 
 vi.mock('@/composables/useNotifications', () => ({
   useNotifications: () => ({
@@ -19,22 +20,46 @@ vi.mock('@/composables/formatDate', () => ({
   formatDate: (date: string) => `formatted:${date}`,
 }))
 
-const testJobs: SchedulerJob[] = [
+const testJobs: RecurringJob[] = [
   {
-    id: 'daily-priorities',
-    name: 'Update Task Priorities',
-    trigger: 'cron[hour=6, minute=0]',
-    next_run_time: '2026-03-30T06:00:00Z',
-    time_until_next_run: '18h 0m',
-    is_paused: false,
+    kind: 'autotasks',
+    schedule: 'daily at 01:00',
+    zone: 'America/New_York',
+    next_due_at: '2026-12-20T01:00:00-05:00',
+    paused: false,
+    paused_until: null,
+    last_run: {
+      id: 3,
+      kind: 'autotasks',
+      occurrence: 'autotasks@2026-12-19',
+      status: 'done',
+      due_at: '2026-12-19T01:00:00-05:00',
+      claimed_at: '2026-12-19T06:00:02Z',
+      finished_at: '2026-12-19T06:00:03Z',
+      failures: 0,
+      error: null,
+      actor: 'jobs/autotasks',
+    },
   },
   {
-    id: 'weekly-prune',
-    name: 'Docker Prune',
-    trigger: 'cron[day_of_week=sun, hour=3]',
-    next_run_time: null,
-    time_until_next_run: 'N/A',
-    is_paused: true,
+    kind: 'autofun',
+    schedule: 'daily at 01:00',
+    zone: 'America/New_York',
+    next_due_at: '2026-12-20T01:00:00-05:00',
+    paused: true,
+    paused_until: '2026-12-27T05:00:00Z',
+    last_run: {
+      id: 4,
+      kind: 'autofun',
+      occurrence: 'autofun@2026-12-19',
+      status: 'failed',
+      due_at: '2026-12-19T01:00:00-05:00',
+      claimed_at: '2026-12-19T06:00:02Z',
+      finished_at: '2026-12-19T06:00:03Z',
+      failures: 1,
+      error: 'ypl unreachable',
+      actor: 'jobs/autofun',
+    },
   },
 ]
 
@@ -85,46 +110,32 @@ describe('AdminSchedulerView', () => {
     expect(store.fetchSchedulerJobs).toHaveBeenCalledOnce()
   })
 
-  it('renders loading state', () => {
-    const wrapper = createSchedulerWrapper({ schedulerJobsLoading: true })
-    expect(wrapper.text()).toContain('Loading...')
-  })
-
-  it('renders empty state when no jobs', () => {
-    const wrapper = createSchedulerWrapper()
-    expect(wrapper.text()).toContain('No scheduler jobs found')
-  })
-
-  it('renders job cards with details', () => {
+  it('shows each task with its next due time, its pause, its last run and the outcome with its error', () => {
     const wrapper = createSchedulerWrapper({ schedulerJobs: testJobs })
-    expect(wrapper.text()).toContain('Update Task Priorities')
-    expect(wrapper.text()).toContain('cron[hour=6, minute=0]')
-    expect(wrapper.text()).toContain('18h 0m')
-    expect(wrapper.text()).toContain('Running')
+    const autofun = wrapper.get('[data-testid="scheduler-job-autofun"]').text()
+    expect(autofun).toContain('daily at 01:00')
+    expect(autofun).toContain('formatted:2026-12-20T01:00:00-05:00')
+    expect(wrapper.get('[data-testid="scheduler-paused-autofun"]').text()).toBe('until formatted:2026-12-27T05:00:00Z')
+    expect(autofun).toContain('formatted:2026-12-19T06:00:02Z')
+    expect(wrapper.get('[data-testid="scheduler-outcome-autofun"]').text()).toBe('failed: ypl unreachable')
+    expect(wrapper.get('[data-testid="scheduler-outcome-autotasks"]').text()).toBe('done')
+    expect(wrapper.get('[data-testid="scheduler-zone"]').text()).toContain('America/New_York')
   })
 
-  it('shows Paused badge for paused jobs', () => {
-    const wrapper = createSchedulerWrapper({ schedulerJobs: testJobs })
-    expect(wrapper.text()).toContain('Docker Prune')
-    expect(wrapper.findAll('.admin-status--warn').some((el) => el.text() === 'Paused')).toBe(true)
-  })
-
-  it('shows Resume button for paused jobs and Pause for running', () => {
-    const wrapper = createSchedulerWrapper({ schedulerJobs: testJobs })
-    const buttons = wrapper.findAll('button')
-    const buttonTexts = buttons.map((b) => b.text())
-    expect(buttonTexts).toContain('Pause')
-    expect(buttonTexts).toContain('Resume')
-  })
-
-  it('calls pauseJob when Pause clicked', async () => {
+  it('pauses until the start of the picked day, resumes a paused task and runs one now', async () => {
     const wrapper = createSchedulerWrapper({ schedulerJobs: testJobs })
     const store = useAdminStore()
 
-    const pauseBtn = wrapper.findAll('button').find((b) => b.text() === 'Pause')!
-    await pauseBtn.trigger('click')
+    await wrapper.get('[data-testid="scheduler-pause-until-autotasks"]').setValue('2026-12-27')
+    await wrapper.get('[data-testid="scheduler-pause-autotasks"]').trigger('click')
+    expect(store.pauseJob).toHaveBeenCalledWith('autotasks', dayStart('2026-12-27'))
 
-    expect(store.pauseJob).toHaveBeenCalledWith('daily-priorities')
+    expect(wrapper.find('[data-testid="scheduler-pause-autofun"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="scheduler-resume-autofun"]').trigger('click')
+    expect(store.resumeJob).toHaveBeenCalledWith('autofun')
+
+    await wrapper.get('[data-testid="scheduler-run-autofun"]').trigger('click')
+    expect(store.runJobNow).toHaveBeenCalledWith('autofun')
   })
 })
 

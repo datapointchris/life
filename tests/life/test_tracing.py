@@ -1,4 +1,4 @@
-"""Traces from the API and the scheduler, each under the trace of whatever called it.
+"""Traces from the API and its job queue, each under the trace of whatever called it.
 
 The in-process tests hand each instrumentation a provider of their own, so no
 other test's spans reach it. The launcher tests run `opentelemetry-instrument`
@@ -39,7 +39,6 @@ from life.config import get_settings
 from life.database.session import get_db_engine
 from life.database.session import get_sqlalchemy_session
 from life.opentelemetry_distro import span_processors
-from life.scheduler import jobs
 from tests.utils.database import get_test_runner_settings
 from tests.utils.database import get_test_session
 from tests.utils.database import test_settings
@@ -121,21 +120,6 @@ def test_a_request_under_a_callers_traceparent_is_its_child_and_carries_its_bagg
     assert response.headers['X-Request-ID'] == CALLER_TRACE_ID
 
 
-def test_a_job_run_is_a_span_named_for_the_job_holding_its_run_id(tracer_provider, finished_spans, monkeypatch, caplog):
-    monkeypatch.setattr(jobs, 'tracer', tracer_provider.get_tracer(jobs.__name__))
-
-    @jobs.job_logger
-    def traced_job(settings):
-        jobs.logger.info('traced_job_ran')
-
-    traced_job(test_settings)
-
-    (span,) = [s for s in finished_spans() if s.name == 'traced_job']
-    (ran,) = [r.msg for r in caplog.records if isinstance(r.msg, dict) and r.msg.get('event') == 'traced_job_ran']
-    assert span.attributes['job.run_id'] == ran['job_run_id']
-    assert ran['trace_id'] == trace.format_trace_id(span.context.trace_id)
-
-
 def test_a_queued_import_runs_under_the_request_that_queued_it_and_polling_makes_no_span(
     traced_api, tracer_provider, span_exporter, finished_spans, monkeypatch
 ):
@@ -158,10 +142,13 @@ def test_a_queued_import_runs_under_the_request_that_queued_it_and_polling_makes
 
             span_exporter.clear()
             assert not job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test')
+            job_queue.tick(session, dt.datetime.now(dt.UTC), test_settings)
             job_queue.idle_pass(session, dt.datetime.now(dt.UTC))
-            assert finished_spans() == ()
+            assert finished_spans() == (), 'the tick, the sweep or the cleanup made a span'
         finally:
             delete_batch(session, response.json()['batch_id'])
+            session.execute(delete(models.Job).where(models.Job.kind.in_(list(job_queue.recurring_kinds()))))
+            session.commit()
 
 
 def delete_batch(session, batch_id: str) -> None:

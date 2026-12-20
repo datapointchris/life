@@ -5,39 +5,37 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 
 
-class SchedulerConfig(BaseModel):
+class JobRun(BaseModel):
+    """One row of a recurring kind in the queue: a run due, running or finished."""
+
     model_config = ConfigDict(from_attributes=True)
 
-
-class SchedulerJob(SchedulerConfig):
-    """Schema for an APScheduler job as returned by the admin API."""
-
-    id: str
-    name: str
-    trigger: str
-    next_run_time: dt.datetime | None = None
-    time_until_next_run: str
-    is_paused: bool
-
-
-class SchedulerJobRunCreate(SchedulerConfig):
-    job_id: str
-    job_run_id: str | None = None
-    started_at: AwareDatetime
-    finished_at: AwareDatetime
-    duration_seconds: float
-    success: bool
-    error_type: str | None = None
-    error_message: str | None = None
-
-
-class SchedulerJobRun(SchedulerConfig):
     id: int
-    job_id: str
-    job_run_id: str | None = None
-    started_at: dt.datetime
-    finished_at: dt.datetime
-    duration_seconds: float
-    success: bool
-    error_type: str | None = None
-    error_message: str | None = None
+    kind: str
+    occurrence: str | None = None
+    status: str
+    due_at: dt.datetime
+    claimed_at: dt.datetime | None = None
+    finished_at: dt.datetime | None = None
+    failures: int
+    error: str | None = None
+    actor: str | None = None
+
+
+class RecurringJob(BaseModel):
+    """One recurring kind on the scheduler page: when it is next due, whether it is paused, and its latest run."""
+
+    kind: str
+    schedule: str
+    # The person's zone, which the schedule is read in.
+    zone: str
+    next_due_at: dt.datetime
+    paused: bool
+    paused_until: dt.datetime | None = None
+    last_run: JobRun | None = None
+
+
+class JobKindPauseRequest(BaseModel):
+    """A pause of a recurring kind. With no `until` it holds until resumed."""
+
+    until: AwareDatetime | None = None

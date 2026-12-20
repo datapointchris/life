@@ -18,7 +18,7 @@ The CLI inherits the API process's whole environment, which is the decrypted `.e
 
 ## OpenTelemetry
 
-The API and the scheduler start under `opentelemetry-instrument`, which patches FastAPI and SQLAlchemy before the app imports them. `life/opentelemetry_distro.py` is the distro it loads. Where `OTEL_EXPORTER_OTLP_ENDPOINT` is unset, it disables the SDK and patches nothing, so no span is made and nothing leaves.
+The API starts under `opentelemetry-instrument`, which patches FastAPI and SQLAlchemy before the app imports them. `life/opentelemetry_distro.py` is the distro it loads. Where `OTEL_EXPORTER_OTLP_ENDPOINT` is unset, it disables the SDK and patches nothing, so no span is made and nothing leaves.
 
 Where an endpoint is set, each process posts its spans there over OTLP/HTTP. A span carries:
 

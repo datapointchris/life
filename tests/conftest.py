@@ -17,7 +17,6 @@ from typing import override
 
 import jwt
 import pytest
-from apscheduler.schedulers.blocking import BlockingScheduler
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from jwt.algorithms import RSAAlgorithm
@@ -36,8 +35,6 @@ from life.database.initialization import truncate_all_tables
 from life.database.session import create_session
 from life.database.session import get_db_engine
 from life.database.session import get_sqlalchemy_session
-from life.scheduler.main import get_jobstore
-from tests import test_data
 from tests.environment import PrivateServices
 from tests.environment import as_owner
 from tests.factories import clear_factory_session
@@ -150,31 +147,6 @@ def insert_users_for_login(truncate_tables):
 
     # Pre-warm caches after users are ready (avoids first-test latency)
     prewarm_caches()
-
-
-@pytest.fixture(scope='module')
-def test_scheduler():
-    """Insert jobs into test scheduler."""
-    # Start Scheduler in its own thread or it will block the main thread
-    test_scheduler = BlockingScheduler()
-    test_jobstore = get_jobstore(test_settings)
-    test_scheduler.add_jobstore(test_jobstore, alias=test_settings.sqlalchemy.database, extend_existing=True)
-    scheduler_thread = threading.Thread(target=test_scheduler.start, daemon=True)
-    logger.info('starting test scheduler thread')
-    scheduler_thread.start()
-    try:
-        yield test_scheduler
-    finally:
-        test_scheduler.shutdown()
-        logger.info('Scheduler was shutdown')
-        scheduler_thread.join()
-
-
-@pytest.fixture(scope='module')
-def insert_test_jobs(test_scheduler):
-    for job in test_data.scheduler.BASE_DATA:
-        test_scheduler.add_job(**job.as_dict())
-        logger.info(f'Added job: {job.id}')
 
 
 @contextmanager

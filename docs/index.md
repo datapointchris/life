@@ -58,7 +58,7 @@ The frontend is a Vue 3 SPA (TypeScript) in `web/`. In production the web image'
 ## Tools & Utilities
 
 - [Alembic](alembic.md) - Database migrations
-- [Scheduler](scheduler.md) - Background job processing
+- [Scheduler](scheduler.md) - The daily tasks as recurring kinds in the job queue
 - [Tasks](tasks.md) - Why the task list sorts by a silent sort date and per-category windows
 - [Shopping List](shopping.md) - Why an item outlives the trip, why order is a float rank, and what a purchase copies
 - [Documentation Tools](documentation_tools.md) - Docs generation and maintenance

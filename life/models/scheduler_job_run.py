@@ -13,7 +13,10 @@ from life.database.base import Base
 
 
 class SchedulerJobRun(Base):
-    """Tracks execution history for APScheduler jobs."""
+    """The retired scheduler's run history, which a migration copied into `jobs`.
+
+    The model stays so `alembic check` matches the table, until a migration drops both.
+    """
 
     __tablename__ = 'scheduler_job_runs'
     __table_args__ = {'schema': 'admin', 'info': {'record_changes': False}}

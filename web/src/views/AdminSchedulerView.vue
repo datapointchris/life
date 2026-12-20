@@ -7,7 +7,6 @@
       <h2>Loading...</h2>
     </div>
     <template v-else>
-      <!-- Job List -->
       <div class="admin-section">
         <h2>
           Scheduler Jobs
@@ -18,134 +17,146 @@
             Refresh
           </button>
         </h2>
+        <p
+          v-if="zone"
+          class="scheduler-jobs__zone"
+          data-testid="scheduler-zone"
+        >
+          Each task runs on the {{ zone }} clock.
+        </p>
         <div
           v-if="store.schedulerJobs.length === 0"
           class="admin__empty"
         >
           No scheduler jobs found
         </div>
-        <div
+        <table
           v-else
-          class="scheduler-jobs"
+          class="admin-table"
+          data-testid="scheduler-jobs"
         >
-          <div
-            v-for="job in store.schedulerJobs"
-            :key="job.id"
-            class="scheduler-job"
-          >
-            <div class="scheduler-job__header">
-              <h3>{{ job.name }}</h3>
-              <span
-                v-if="job.is_paused"
-                class="admin-status admin-status--warn"
-                >Paused</span
-              >
-              <span
-                v-else
-                class="admin-status admin-status--ok"
-                >Running</span
-              >
-            </div>
-            <div class="scheduler-job__details">
-              <div class="admin-kv">
-                <strong>Trigger</strong>
-                <span class="scheduler-job__mono">{{ job.trigger }}</span>
-              </div>
-              <div class="admin-kv">
-                <strong>Next Run</strong>
-                <span>{{ job.time_until_next_run }}</span>
-              </div>
-              <div
-                v-if="job.next_run_time"
-                class="admin-kv"
-              >
-                <strong>Next Run Time</strong>
-                <span>{{ formatDate(job.next_run_time, 'timestamp') }}</span>
-              </div>
-            </div>
-            <div class="scheduler-job__actions">
-              <button
-                v-if="job.is_paused"
-                class="button button--small"
-                @click="handleResume(job.id, job.name)"
-              >
-                Resume
-              </button>
-              <button
-                v-else
-                class="button button--small"
-                @click="handlePause(job.id, job.name)"
-              >
-                Pause
-              </button>
-              <button
-                class="button button--small"
-                @click="toggleHistory(job.id)"
-              >
-                {{ expandedJob === job.id ? 'Hide History' : 'Show History' }}
-              </button>
-              <button
-                class="button button--small button--danger"
-                @click="handleDelete(job.id, job.name)"
-              >
-                <span class="button__text button__text--danger">Delete</span>
-              </button>
-            </div>
-
-            <!-- Expandable Run History -->
-            <div
-              v-if="expandedJob === job.id"
-              class="scheduler-job__history"
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th>Next due</th>
+              <th>Paused</th>
+              <th>Last run</th>
+              <th>Outcome</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template
+              v-for="job in store.schedulerJobs"
+              :key="job.kind"
             >
-              <div
-                v-if="store.jobHistoryLoading"
-                class="admin__empty"
-              >
-                Loading history...
-              </div>
-              <div
-                v-else-if="filteredHistory(job.id).length === 0"
-                class="admin__empty"
-              >
-                No run history
-              </div>
-              <table
-                v-else
-                class="admin-table admin-table--compact"
-              >
-                <thead>
-                  <tr>
-                    <th>Started</th>
-                    <th>Duration</th>
-                    <th>Result</th>
-                    <th>Error</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="run in filteredHistory(job.id)"
-                    :key="run.id"
+              <tr :data-testid="`scheduler-job-${job.kind}`">
+                <td>
+                  <span class="scheduler-job__mono">{{ job.kind }}</span>
+                  <div class="scheduler-job__schedule">{{ job.schedule }}</div>
+                </td>
+                <td>{{ formatDate(job.next_due_at, 'dateTime') }}</td>
+                <td>
+                  <span
+                    :class="job.paused ? 'admin-status admin-status--warn' : 'admin-status admin-status--ok'"
+                    :data-testid="`scheduler-paused-${job.kind}`"
+                    >{{ pausedText(job) }}</span
                   >
-                    <td>{{ formatDate(run.started_at, 'timestamp') }}</td>
-                    <td>{{ run.duration_seconds.toFixed(2) }}s</td>
-                    <td>
-                      <span :class="run.success ? 'admin-status admin-status--ok' : 'admin-status admin-status--error'">
-                        {{ run.success ? 'Success' : 'Failed' }}
-                      </span>
-                    </td>
-                    <td>
-                      <span
-                        v-if="run.error_message"
-                        class="scheduler-job__mono"
-                        >{{ run.error_type }}: {{ run.error_message }}</span
+                </td>
+                <td>{{ job.last_run ? formatDate(job.last_run.claimed_at ?? job.last_run.due_at, 'dateTime') : 'never' }}</td>
+                <td>
+                  <span
+                    :class="outcomeClass(job.last_run)"
+                    :data-testid="`scheduler-outcome-${job.kind}`"
+                    >{{ outcomeText(job.last_run) }}</span
+                  >
+                </td>
+                <td class="scheduler-job__actions">
+                  <button
+                    v-if="job.paused"
+                    class="button button--small"
+                    :data-testid="`scheduler-resume-${job.kind}`"
+                    @click="handleResume(job)"
+                  >
+                    Resume
+                  </button>
+                  <template v-else>
+                    <input
+                      v-model="pauseUntil[job.kind]"
+                      type="date"
+                      class="textbox"
+                      :aria-label="`Pause ${job.kind} until`"
+                      :data-testid="`scheduler-pause-until-${job.kind}`"
+                    />
+                    <button
+                      class="button button--small"
+                      :data-testid="`scheduler-pause-${job.kind}`"
+                      @click="handlePause(job)"
+                    >
+                      {{ pauseUntil[job.kind] ? 'Pause until…' : 'Pause' }}
+                    </button>
+                  </template>
+                  <button
+                    class="button button--small"
+                    :data-testid="`scheduler-run-${job.kind}`"
+                    @click="handleRunNow(job)"
+                  >
+                    Run now
+                  </button>
+                  <button
+                    class="button button--small"
+                    :data-testid="`scheduler-history-${job.kind}`"
+                    @click="toggleHistory(job.kind)"
+                  >
+                    {{ expandedJob === job.kind ? 'Hide History' : 'History' }}
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="expandedJob === job.kind">
+                <td colspan="6">
+                  <div
+                    v-if="store.jobHistoryLoading"
+                    class="admin__empty"
+                  >
+                    Loading history...
+                  </div>
+                  <div
+                    v-else-if="filteredHistory(job.kind).length === 0"
+                    class="admin__empty"
+                  >
+                    No run history
+                  </div>
+                  <table
+                    v-else
+                    class="admin-table admin-table--compact"
+                  >
+                    <thead>
+                      <tr>
+                        <th>Due</th>
+                        <th>Started</th>
+                        <th>Took</th>
+                        <th>Outcome</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="run in filteredHistory(job.kind)"
+                        :key="run.id"
                       >
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+                        <td>{{ formatDate(run.due_at, 'dateTime') }}</td>
+                        <td>{{ formatDate(run.claimed_at, 'timestamp') }}</td>
+                        <td>{{ took(run) }}</td>
+                        <td>
+                          <span :class="outcomeClass(run)">{{ outcomeText(run) }}</span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
       </div>
     </template>
 
@@ -159,109 +170,97 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useAdminStore } from '@/stores/admin'
 import { useNotifications } from '@/composables/useNotifications'
 import { ApiError } from '@/api/errors'
 import { formatDate } from '@/composables/formatDate'
+import { dayStart } from '@/composables/calendarDay'
+import type { JobRun, RecurringJob } from '@/api/client'
 
 const store = useAdminStore()
 const { show: notify } = useNotifications()
 const expandedJob = ref<string | null>(null)
+// The day each task's pause would end, as a YYYY-MM-DD key, when one is picked.
+const pauseUntil = reactive<Record<string, string>>({})
+const zone = computed(() => store.schedulerJobs[0]?.zone ?? null)
 
 onMounted(() => {
   store.fetchSchedulerJobs()
 })
 
-function filteredHistory(jobId: string) {
-  return store.jobHistory.filter((r) => r.job_id === jobId)
+function pausedText(job: RecurringJob): string {
+  if (!job.paused) return 'no'
+  return job.paused_until ? `until ${formatDate(job.paused_until, 'dateTime')}` : 'yes'
 }
 
-async function toggleHistory(jobId: string) {
-  if (expandedJob.value === jobId) {
+function outcomeText(run: JobRun | null): string {
+  if (!run) return '—'
+  return run.status === 'failed' && run.error ? `failed: ${run.error}` : run.status
+}
+
+function outcomeClass(run: JobRun | null): string {
+  if (!run) return ''
+  if (run.status === 'failed') return 'admin-status admin-status--error'
+  return run.status === 'done' ? 'admin-status admin-status--ok' : 'admin-status admin-status--warn'
+}
+
+function took(run: JobRun): string {
+  if (!run.claimed_at || !run.finished_at) return ''
+  return `${((Date.parse(run.finished_at) - Date.parse(run.claimed_at)) / 1000).toFixed(2)}s`
+}
+
+function filteredHistory(kind: string) {
+  return store.jobHistory.filter((r) => r.kind === kind)
+}
+
+async function toggleHistory(kind: string) {
+  if (expandedJob.value === kind) {
     expandedJob.value = null
     return
   }
-  expandedJob.value = jobId
-  await store.fetchJobHistory(jobId)
+  expandedJob.value = kind
+  await store.fetchJobHistory(kind)
 }
 
-async function handlePause(jobId: string, name: string) {
+async function act(kind: string, done: string, attempted: string, action: () => Promise<void>) {
   try {
-    await store.pauseJob(jobId)
-    notify(`Paused: ${name}`, 'success')
+    await action()
+    notify(`${done}: ${kind}`, 'success')
   } catch (e) {
     const detail = e instanceof ApiError ? e.userMessage : String(e)
-    notify(`Failed to pause ${name}: ${detail}`, 'error')
+    notify(`Failed to ${attempted} ${kind}: ${detail}`, 'error')
   }
 }
 
-async function handleResume(jobId: string, name: string) {
-  try {
-    await store.resumeJob(jobId)
-    notify(`Resumed: ${name}`, 'success')
-  } catch (e) {
-    const detail = e instanceof ApiError ? e.userMessage : String(e)
-    notify(`Failed to resume ${name}: ${detail}`, 'error')
-  }
+async function handlePause(job: RecurringJob) {
+  const day = pauseUntil[job.kind]
+  await act(job.kind, 'Paused', 'pause', () => store.pauseJob(job.kind, day ? dayStart(day) : null))
+  delete pauseUntil[job.kind]
 }
 
-async function handleDelete(jobId: string, name: string) {
-  if (!confirm(`Delete scheduler job "${name}"? This cannot be undone.`)) return
-  try {
-    await store.deleteJob(jobId)
-    notify(`Deleted: ${name}`, 'success')
-  } catch (e) {
-    const detail = e instanceof ApiError ? e.userMessage : String(e)
-    notify(`Failed to delete ${name}: ${detail}`, 'error')
-  }
+async function handleResume(job: RecurringJob) {
+  await act(job.kind, 'Resumed', 'resume', () => store.resumeJob(job.kind))
+}
+
+async function handleRunNow(job: RecurringJob) {
+  await act(job.kind, 'Queued', 'run', () => store.runJobNow(job.kind))
 }
 </script>
 
 <style scoped>
-.scheduler-jobs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
-}
-
-.scheduler-job {
-  border: 1px solid var(--clr-gray-800);
-  border-radius: var(--radius-default);
-  padding: var(--space-s);
-}
-
-.scheduler-job__header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-  margin-bottom: var(--space-xs);
-}
-
-.scheduler-job__header h3 {
-  margin: 0;
-}
-
-.scheduler-job__details {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-m);
-  margin-bottom: var(--space-xs);
-}
-
 .scheduler-job__actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2xs);
-}
-
-.scheduler-job__history {
-  margin-top: var(--space-s);
-  padding-top: var(--space-s);
-  border-top: 1px solid var(--clr-gray-800);
 }
 
 .scheduler-job__mono {
   font-family: var(--ff-mono);
+}
+
+.scheduler-job__schedule {
   font-size: var(--fs-300);
 }
 </style>

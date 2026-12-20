@@ -150,31 +150,6 @@ services:
         max-file: "3"
         tag: "web-dev"
 
-  scheduler:
-    <<: *app
-    container_name: life-dev-scheduler
-    command: opentelemetry-instrument python -m life.wsgi_scheduler
-    environment:
-      - ENVIRONMENT=development
-      - LOG_FORMAT=${LOG_FORMAT:-json}
-      - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
-      - LOG_COLORS=${LOG_COLORS:-true}
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
-      - OTEL_SERVICE_NAME=life-scheduler
-    depends_on:
-      postgres:
-        condition: service_healthy
-      otel-collector:
-        condition: service_started
-    healthcheck:
-      disable: true
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-        tag: "scheduler-dev"
-
 # Named apart from production's and every test stack's.
 volumes:
   postgres_data:

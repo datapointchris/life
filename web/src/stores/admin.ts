@@ -3,17 +3,17 @@ import { defineStore } from 'pinia'
 import { api } from '@/api/client'
 import { ApiError } from '@/api/errors'
 import { createLogger } from '@/utils/logger'
-import type { SchedulerJob, SchedulerJobRun, EnvironmentConfigSection } from '@/api/client'
+import type { RecurringJob, JobRun, EnvironmentConfigSection } from '@/api/client'
 
 const logger = createLogger('AdminStore')
 
 export const useAdminStore = defineStore('admin', () => {
   const error = ref<ApiError | null>(null)
 
-  // Scheduler
-  const schedulerJobs = ref<SchedulerJob[]>([])
+  // Scheduler: the job queue's recurring tasks
+  const schedulerJobs = ref<RecurringJob[]>([])
   const schedulerJobsLoading = ref(false)
-  const jobHistory = ref<SchedulerJobRun[]>([])
+  const jobHistory = ref<JobRun[]>([])
   const jobHistoryLoading = ref(false)
 
   // Config
@@ -40,53 +40,48 @@ export const useAdminStore = defineStore('admin', () => {
     }
   }
 
-  async function pauseJob(jobId: string) {
-    try {
-      const response = await api.post(`/admin/scheduler/jobs/${jobId}/pause`)
-      const idx = schedulerJobs.value.findIndex((j) => j.id === jobId)
-      if (idx !== -1) schedulerJobs.value[idx] = response.data
-      logger.info('scheduler_job_paused', { job_id: jobId })
-    } catch (e) {
-      error.value = e instanceof ApiError ? e : new ApiError({ message: 'Failed to pause job', detail: 'Failed to pause job', status: 500 })
-      logger.error('scheduler_job_pause_failed', { job_id: jobId, error: error.value.detail })
-      throw e
-    }
+  function replaceJob(job: RecurringJob) {
+    const idx = schedulerJobs.value.findIndex((j) => j.kind === job.kind)
+    if (idx === -1) schedulerJobs.value.push(job)
+    else schedulerJobs.value[idx] = job
   }
 
-  async function resumeJob(jobId: string) {
+  /** Ask the queue to act on one recurring task, and take the task's state it answers with. */
+  async function actOnJob(kind: string, action: 'pause' | 'resume' | 'run', body?: { until: string | null }) {
     try {
-      const response = await api.post(`/admin/scheduler/jobs/${jobId}/resume`)
-      const idx = schedulerJobs.value.findIndex((j) => j.id === jobId)
-      if (idx !== -1) schedulerJobs.value[idx] = response.data
-      logger.info('scheduler_job_resumed', { job_id: jobId })
+      const response = await api.post(`/admin/scheduler/jobs/${kind}/${action}`, body)
+      replaceJob(response.data)
+      logger.info(`scheduler_job_${action}`, { kind, until: body?.until })
     } catch (e) {
       error.value =
-        e instanceof ApiError ? e : new ApiError({ message: 'Failed to resume job', detail: 'Failed to resume job', status: 500 })
-      logger.error('scheduler_job_resume_failed', { job_id: jobId, error: error.value.detail })
+        e instanceof ApiError
+          ? e
+          : new ApiError({ message: `Failed to ${action} ${kind}`, detail: `Failed to ${action} ${kind}`, status: 500 })
+      logger.error(`scheduler_job_${action}_failed`, { kind, error: error.value.detail })
       throw e
     }
   }
 
-  async function deleteJob(jobId: string) {
-    try {
-      await api.delete(`/admin/scheduler/jobs/${jobId}`)
-      schedulerJobs.value = schedulerJobs.value.filter((j) => j.id !== jobId)
-      logger.info('scheduler_job_deleted', { job_id: jobId })
-    } catch (e) {
-      error.value =
-        e instanceof ApiError ? e : new ApiError({ message: 'Failed to delete job', detail: 'Failed to delete job', status: 500 })
-      logger.error('scheduler_job_delete_failed', { job_id: jobId, error: error.value.detail })
-      throw e
-    }
+  /** Pause a recurring task until `until`, an instant, or until it is resumed. */
+  async function pauseJob(kind: string, until: string | null = null) {
+    await actOnJob(kind, 'pause', { until })
   }
 
-  async function fetchJobHistory(jobId?: string) {
+  async function resumeJob(kind: string) {
+    await actOnJob(kind, 'resume')
+  }
+
+  async function runJobNow(kind: string) {
+    await actOnJob(kind, 'run')
+  }
+
+  async function fetchJobHistory(kind?: string) {
     jobHistoryLoading.value = true
     try {
-      const params = jobId ? { job_id: jobId } : {}
+      const params = kind ? { kind } : {}
       const response = await api.get('/admin/scheduler/history', { params })
       jobHistory.value = response.data
-      logger.info('job_history_fetched', { count: jobHistory.value.length, job_id: jobId })
+      logger.info('job_history_fetched', { count: jobHistory.value.length, kind })
     } catch (e) {
       logger.error('job_history_fetch_failed', { error: e instanceof ApiError ? e.detail : String(e) })
     } finally {
@@ -123,7 +118,7 @@ export const useAdminStore = defineStore('admin', () => {
     fetchSchedulerJobs,
     pauseJob,
     resumeJob,
-    deleteJob,
+    runJobNow,
     fetchJobHistory,
     fetchConfig,
   }

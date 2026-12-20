@@ -4,7 +4,8 @@ import { createTestingPinia } from '@pinia/testing'
 import AutoFunView from '../AutoFunView.vue'
 import { useAutoFunStore } from '@/stores/autofun'
 import { useAuthStore } from '@/stores/auth'
-import type { AutoFun } from '@/api/types'
+import { useAdminStore } from '@/stores/admin'
+import type { AutoFun, RecurringJob } from '@/api/types'
 
 vi.mock('@/composables/useNotifications', () => ({
   useNotifications: () => ({
@@ -54,12 +55,23 @@ const testPreferences = {
   autofun: {
     interval_days: 7,
     max_concurrent: 1,
-    is_paused: false,
     task_window_days: 30,
   },
 }
 
-function createWrapper(autofunState: Record<string, unknown> = {}, authState: Record<string, unknown> = {}) {
+function autofunTask(paused: boolean): RecurringJob {
+  return {
+    kind: 'autofun',
+    schedule: 'daily at 01:00',
+    zone: 'America/New_York',
+    next_due_at: '2026-12-21T01:00:00-05:00',
+    paused,
+    paused_until: null,
+    last_run: null,
+  }
+}
+
+function createWrapper(autofunState: Record<string, unknown> = {}, authState: Record<string, unknown> = {}, paused = false) {
   return mount(AutoFunView, {
     global: {
       plugins: [
@@ -77,6 +89,9 @@ function createWrapper(autofunState: Record<string, unknown> = {}, authState: Re
               loading: false,
               error: null,
               ...authState,
+            },
+            admin: {
+              schedulerJobs: [autofunTask(paused)],
             },
           },
           stubActions: true,
@@ -198,13 +213,20 @@ describe('AutoFunView', () => {
 
     const auth = useAuthStore()
     expect(auth.updatePreferences).toHaveBeenCalledWith({
-      autofun: { interval_days: 7, max_concurrent: 1, is_paused: false, task_window_days: 30 },
+      autofun: { interval_days: 7, max_concurrent: 1, task_window_days: 30 },
     })
   })
 
-  it('shows active status when scheduler is not paused', async () => {
-    const wrapper = createWrapper()
+  it("reads and writes autofun's pause in the job queue, which the admin Scheduler tab shows", async () => {
+    const wrapper = createWrapper({}, {}, true)
+    const scheduler = useAdminStore()
+    expect(scheduler.fetchSchedulerJobs).toHaveBeenCalledOnce()
     await wrapper.find('[data-testid="autofun-tab-scheduler"]').trigger('click')
-    expect(wrapper.text()).toContain('Active')
+    expect(wrapper.get('[data-testid="autofun-paused-status"]').text()).toBe('Paused')
+
+    await wrapper.get('[data-testid="autofun-paused-input"]').setValue(false)
+    expect(scheduler.resumeJob).toHaveBeenCalledWith('autofun')
+    await wrapper.get('[data-testid="autofun-paused-input"]').setValue(true)
+    expect(scheduler.pauseJob).toHaveBeenCalledWith('autofun')
   })
 })

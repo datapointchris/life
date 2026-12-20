@@ -357,7 +357,7 @@ function dev-rebuild() {
     echo "Building app image..."
     $COMPOSE_DEV build api
     echo "Recreating app services..."
-    $COMPOSE_DEV up -d --renew-anon-volumes --force-recreate api scheduler web
+    $COMPOSE_DEV up -d --renew-anon-volumes --force-recreate api web
   fi
 
   env-initialize development || return 1
@@ -407,7 +407,7 @@ function dev-usage() {
   echo "  ${blue}dev start${reset}              Start dev containers"
   echo "  ${blue}dev stop${reset}               Stop dev containers"
   echo "  ${blue}dev restart${reset}            Restart dev containers"
-  echo "  ${blue}dev rebuild${reset}            Rebuild app services (api, scheduler, web)"
+  echo "  ${blue}dev rebuild${reset}            Rebuild app services (api, web)"
   echo "  ${blue}dev rebuild --all${reset}      Full rebuild including infra (postgres, otel-collector)"
   echo "  ${blue}dev rebuild --volumes${reset}  Wipe named volumes and rebuild (combines with --all)"
   echo "  ${blue}dev status${reset}             Show container status"
@@ -684,7 +684,7 @@ function testing-rebuild() {
     echo "Building app image..."
     $COMPOSE_TEST build api
     echo "Recreating app services..."
-    $COMPOSE_TEST up -d --wait --renew-anon-volumes --force-recreate api scheduler web || return 1
+    $COMPOSE_TEST up -d --wait --renew-anon-volumes --force-recreate api web || return 1
   fi
 
   env-initialize testing || return 1
@@ -741,7 +741,7 @@ function testing-usage() {
   echo "  ${blue}testing start${reset}          Start test containers and initialize the database"
   echo "  ${blue}testing stop${reset}           Stop test containers and remove volumes"
   echo "  ${blue}testing restart${reset}        Restart test containers"
-  echo "  ${blue}testing rebuild${reset}        Rebuild app services (api, scheduler, web)"
+  echo "  ${blue}testing rebuild${reset}        Rebuild app services (api, web)"
   echo "  ${blue}testing rebuild --all${reset}  Full rebuild including infra (postgres)"
   echo "  ${blue}testing rebuild --volumes${reset} Wipe named volumes and rebuild (combines with --all)"
   echo "  ${blue}testing status${reset}         Show container status and the ports Docker picked"

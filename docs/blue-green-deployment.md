@@ -42,7 +42,7 @@ If anything fails in steps 1-3, the live color is untouched. Zero downtime, zero
 | File | Project Name | Contains | Lifecycle |
 | --- | --- | --- | --- |
 | `docker-compose.infra.yml` | `life-infra` | Traefik, PostgreSQL, Redis | Always running, never restarted during deploys |
-| `docker-compose.app.yml` | `life-blue` or `life-green` | API, Vue, Scheduler | Created/destroyed per deploy |
+| `docker-compose.app.yml` | `life-blue` or `life-green` | API, Vue | Created/destroyed per deploy |
 | `docker-compose.yml` | `life-prod` | All services (legacy) | Emergency fallback only |
 
 Dev and test environments (`docker-compose.dev.yml`, `docker-compose.test.yml`) are completely unaffected.

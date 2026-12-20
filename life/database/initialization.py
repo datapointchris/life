@@ -1,7 +1,7 @@
 """Database initialization for all environments.
 
-`full_initialization` migrates a database to head, creates the APScheduler
-jobstore table, and inserts the person's users row.
+`full_initialization` migrates a database to head and inserts the person's
+users row.
 Every step is idempotent, so it runs against a blank database and a database
 already at head alike: every `lifeops` start, restart and rebuild runs it, and
 so does each pytest session. A database restored from a backup already carries
@@ -19,8 +19,6 @@ import os
 import structlog
 from alembic import command
 from alembic.config import Config
-from apscheduler.jobstores.sqlalchemy import SQLAlchemyJobStore
-from sqlalchemy import Connection
 from sqlalchemy import select
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -83,7 +81,7 @@ def stamp_alembic_head(settings) -> None:
 
 def drop_all_tables(settings) -> None:
     """Drop every table in every non-system schema, including the ones no
-    model maps, such as `apscheduler_jobs` and `alembic_version`. Uses live
+    model maps, such as `alembic_version`. Uses live
     PostgreSQL introspection rather than Base.metadata, which only tracks
     currently-imported models."""
     engine = get_db_engine(settings)
@@ -182,17 +180,6 @@ def truncate_all_tables(settings) -> None:
     logger.info('truncate_all_tables_completed')
 
 
-def create_apscheduler_jobstore_table(connection: Connection) -> None:
-    """Create the APScheduler jobstore table on `connection` where it does not exist.
-
-    APScheduler owns `apscheduler_jobs`, which is why alembic excludes it from autogenerate. The
-    scheduler logs in as the app role, which holds no DDL, so it cannot create the table itself.
-    The migration run creates it as the owner once it reaches head, and create_all's path does
-    the same, so a new or reset database is whole before the scheduler first starts.
-    """
-    SQLAlchemyJobStore(engine=connection.engine).jobs_t.create(connection, checkfirst=True)
-
-
 def create_tables(settings, use_alembic: bool = True) -> None:
     """Create database tables using alembic migrations (default) or create_all.
 
@@ -210,7 +197,6 @@ def create_tables(settings, use_alembic: bool = True) -> None:
         for schema in model_schemas:
             conn.execute(CreateSchema(schema, if_not_exists=True))
         Base.metadata.create_all(conn)
-        create_apscheduler_jobstore_table(conn)
     logger.info('tables_created')
 
 

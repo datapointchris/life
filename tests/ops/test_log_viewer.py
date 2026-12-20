@@ -9,7 +9,7 @@ from ops import log_viewer
 def test_parse_prefix_strips_the_environment_prefix():
     assert log_viewer.parse_prefix('life-dev-api       | {"event":"test"}') == ('api', '{"event":"test"}')
     assert log_viewer.parse_prefix('life-blue-api | {"event":"x"}') == ('api', '{"event":"x"}')
-    assert log_viewer.parse_prefix('life-test-scheduler  | blah') == ('scheduler', 'blah')
+    assert log_viewer.parse_prefix('life-test-web  | blah') == ('web', 'blah')
     assert log_viewer.parse_prefix('life-infra-traefik | startup') == ('traefik', 'startup')
     assert log_viewer.parse_prefix('life-dev-otel-collector | span') == ('otel-collector', 'span')
 
@@ -71,9 +71,9 @@ def test_filter_event_is_case_insensitive_substring():
 
 
 def test_filter_service_restricts_to_allowed_set():
-    f = log_viewer.Filters(services={'api', 'scheduler'})
+    f = log_viewer.Filters(services={'api', 'web'})
     assert log_viewer.passes_filters({'event': 'x'}, '', 'api', f)
-    assert log_viewer.passes_filters({'event': 'x'}, '', 'scheduler', f)
+    assert log_viewer.passes_filters({'event': 'x'}, '', 'web', f)
     assert not log_viewer.passes_filters({'event': 'x'}, '', 'postgres', f)
 
 
@@ -134,9 +134,9 @@ def test_build_compose_cmd_rejects_unknown_env():
 
 
 def test_parse_args_collects_filters_and_services():
-    args = log_viewer.parse_args(['dev', 'api', 'scheduler', '--level', 'WARNING', '--request-id', 'abc'])
+    args = log_viewer.parse_args(['dev', 'api', 'web', '--level', 'WARNING', '--request-id', 'abc'])
     assert args.env == 'dev'
-    assert args.services == ['api', 'scheduler']
+    assert args.services == ['api', 'web']
     assert args.level == 'WARNING'
     assert args.request_id == 'abc'
     assert args.follow is True

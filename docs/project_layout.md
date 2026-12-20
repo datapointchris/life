@@ -2,7 +2,7 @@
 
 ## Overview
 
-Life is a monorepo with a multi-service architecture: FastAPI backend (API), Vue 3 frontend, and APScheduler service.
+Life is a monorepo with a multi-service architecture: a FastAPI backend (API), whose job queue runs the daily tasks, and a Vue 3 frontend.
 
 ## Directory Structure
 
@@ -11,7 +11,6 @@ life/
 ├── life/              # Python application code
 │   ├── api/                  # FastAPI backend (endpoints, middleware, auth)
 │   ├── app/                  # static assets served by the backend
-│   ├── scheduler/            # APScheduler background jobs
 │   ├── models/               # SQLAlchemy ORM models (shared)
 │   ├── schemas/              # Pydantic schemas (shared)
 │   ├── database/             # Database session management
