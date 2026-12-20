@@ -141,6 +141,8 @@ Infrastructure (Traefik, PostgreSQL, Redis) runs in `life-infra` and is always u
 
 A push to `main` runs `release.yml`, which builds and pushes the images and the deploy directory naming them by digest, under one version. When it finishes, GitHub fires a `workflow_run` webhook. Its receiver writes that version's deploy directory over the install directory and runs `scripts/deploy-homelab.sh` with the version and its commit. The script pulls the new images into the idle color, verifies health + smoke tests, then switches traffic. If anything fails, the old color keeps serving.
 
+The same run also publishes what k3s deploys. When go-semantic-release cuts a `vX.Y.Z`, `publish-manifests` pushes `ghcr.io/datapointchris/life/manifests:X.Y.Z`: the kustomize paths under `deploy/`, with both images pinned by digest and signed with cosign. The cluster's Flux follows that artifact by semver, runs `migrate/` as a Job, then rolls out `app/`. Both deployments run from the same images, and [CI/CD Pipeline](cicd.md) § "Release Workflow" lists each job.
+
 ### Start Services
 
 ```bash
