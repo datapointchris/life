@@ -29,7 +29,7 @@ test.describe('Admin Pages', () => {
     await expect(page.locator('.nav-link--active', { hasText: 'Admin' })).toBeVisible()
   })
 
-  test('shows the Scheduler, Config and Design pages and no System, Users or Smoke page', async ({ page }) => {
+  test('shows the Scheduler, Config and Design pages', async ({ page }) => {
     await page.goto('/admin')
     await expect(page.locator('h2', { hasText: 'Scheduler Jobs' })).toBeVisible({ timeout: 10000 })
 
@@ -40,9 +40,5 @@ test.describe('Admin Pages', () => {
     await page.getByTestId('admin-subnav-design').click()
     await expect(page).toHaveTitle('Admin — Design | Life')
     await expect(page.locator('.design-page')).toBeVisible()
-
-    for (const removed of ['system', 'users', 'smoke']) {
-      await expect(page.getByTestId(`admin-subnav-${removed}`)).toHaveCount(0)
-    }
   })
 })

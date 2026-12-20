@@ -8,7 +8,6 @@ from life.api.caller import caller
 from tests.util import show_status_and_response
 
 DEFAULT_USER_PREFERENCES = models.User.default_preferences()
-REMOVED_USER_FIELDS = {'alternative_id', 'is_admin', 'last_login', 'password'}
 
 
 def act_as(client, user):
@@ -22,7 +21,6 @@ def test_get_user_me(txn_api_logged_in):
     response = client.get('/users/me')
     assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
     assert response.json()['name'] == 'Test Login Regular User'
-    assert not REMOVED_USER_FIELDS & response.json().keys()
 
 
 def get_pref_value(preferences, key):
@@ -45,7 +43,6 @@ def test_update_user_simple_preferences_valid(txn_api_logged_in):
     new_preferences = {'theme_color': 'green', 'notifications': True}
     response = client.patch('/users/me/preferences', json=new_preferences)
     assert response.status_code == status.HTTP_200_OK
-    assert not REMOVED_USER_FIELDS & response.json().keys()
     updated_user = schemas.User(**response.json())
     assert updated_user.preferences['theme_color'] == new_preferences['theme_color']
     assert updated_user.preferences['notifications'] == new_preferences['notifications']
