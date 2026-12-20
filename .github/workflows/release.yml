@@ -42,20 +42,53 @@ jobs:
       contents: read
     secrets: inherit
 
-  # The app's version stream: a vX.Y.Z tag on the repository's root, which the
-  # cluster's OCIRepository follows by semver range. go-semantic-release reads
+  # The app's version stream: a vX.Y.Z tag on the repository's root, which
+  # names the manifests publish-manifests pushes. go-semantic-release reads
   # only tags that parse as semver, so the CLI's cli/v* stream below neither
   # feeds it nor is cut by it. Where the commits since the last version call
-  # for none, it cuts nothing, and publish-manifests runs on none.
+  # for none, it cuts nothing.
   release:
     needs: [validate]
     uses: datapointchris/reusable-workflows/.github/workflows/go-semantic-release.yml@v1
     permissions:
       contents: write
     with:
-      # Holds the major at 0, so the stream goes on from v0.9.0 and a breaking
-      # change cuts a minor. Without it, the first fix: or feat: cuts 1.0.0.
+      # Holds the major at 0, so a breaking change cuts a minor. Without it,
+      # the first fix: or feat: cuts 1.0.0.
       allow-initial-development-versions: true
+
+  # The app version this commit carries. release names it on the run that cuts
+  # it. A re-run of every job, or a dispatch, on a released commit finds no
+  # change since its tag, so release names none. The v* tag on the commit names
+  # it then, and publish-manifests pushes the same version again. Neither
+  # names one on a push that cut no version.
+  app-version:
+    name: Read the app version on this commit
+    needs: [release]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Take the version release cut, or the v* tag already on this commit
+        id: version
+        env:
+          CUT: ${{ needs.release.outputs.version }}
+        run: |
+          if [ -n "$CUT" ]; then
+            echo "version=$CUT" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # An annotated tag lists its commit on a ^{} line. The pattern also
+          # matches cli/v* tags, which the semver filter then drops.
+          tag=$(git ls-remote --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" 'v*' |
+            awk -v sha="$GITHUB_SHA" '$1 == sha { sub("^refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2 }' |
+            awk '/^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/' |
+            sort -V | tail -n 1)
+          [ -n "$tag" ] || exit 0
+          echo "::notice::${tag} is already on ${GITHUB_SHA}, so publish-manifests pushes that version"
+          echo "version=${tag#v}" >>"$GITHUB_OUTPUT"
 
   # The images the deploy host pulls, the API and the web app. They need
   # validate for a sharper reason than the CLI release does: a pushed `:latest`
@@ -235,15 +268,15 @@ jobs:
             --revision "$GITHUB_SHA" --source "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
 
   # What k3s deploys: deploy/ with both images pinned by digest, pushed as
-  # ghcr.io/<owner>/life/manifests:<app version> for Flux's OCIRepository to
-  # follow. The images, and the manifests, are each signed keyless by this
-  # workflow, and the cluster verifies that signature before it applies them.
-  # A push that cuts no version publishes no manifests.
+  # ghcr.io/<owner>/life/manifests:<app version> for a Flux OCIRepository to
+  # follow by semver range. This workflow signs the images and the manifests
+  # keyless, under an identity naming release.yml on this ref. A push that
+  # cuts no version publishes no manifests.
   publish-manifests:
     name: Publish the manifests for k3s
-    needs: [release, images]
+    needs: [app-version, images]
     # The version is empty on a push that cut no release.
-    if: needs.release.outputs.version != ''
+    if: needs.app-version.outputs.version != ''
     runs-on: ubuntu-26.04
     # A stalled download fails the job here rather than at Actions' six-hour default.
     timeout-minutes: 30
@@ -253,7 +286,7 @@ jobs:
       # The OIDC token cosign trades for a signing certificate naming this workflow.
       id-token: write
     env:
-      VERSION: ${{ needs.release.outputs.version }}
+      VERSION: ${{ needs.app-version.outputs.version }}
       BUILD: ${{ needs.images.outputs.version }}
       # A job's env cannot read the workflow's, so the registry is named again.
       IMAGE: ghcr.io/${{ github.repository }}
