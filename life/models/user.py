@@ -193,7 +193,7 @@ class User(Base):
     name: Mapped[str] = mapped_column(Text, unique=False, nullable=False)
     email: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     created_on: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.UTC))
-    # The table still holds these four, and no code reads them. The contract migration that drops them drops them here too.
+    # Unread columns the table holds, kept so `alembic check` matches it. A migration that drops one drops it here too.
     alternative_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, nullable=True)
     password: Mapped[str | None] = mapped_column(Text, nullable=True, info={'record_changes': False})
     is_admin: Mapped[bool | None] = mapped_column(Boolean, nullable=True)

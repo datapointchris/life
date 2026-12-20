@@ -41,9 +41,9 @@ life/
 ├── scripts/                  # Utility scripts (backup, restore)
 ├── ops/                      # `lifeops` bash ops/deploy tool (dev/test/prod/stats)
 ├── cli/                      # `life` Go resource CLI — REST client over the API
-├── docker-compose.yml        # Production config
-├── docker-compose.dev.yml    # Development overrides (incl. Vue + path routing)
-├── docker-compose.test.yml   # Testing overrides
+├── docker-compose.yml        # Single-color production on life-lxc
+├── docker-compose.dev.yml    # Development stack, on one origin
+├── docker-compose.test.yml   # Each checkout's test stack
 ├── Dockerfile                # Multi-stage build (Python services)
 ├── pyproject.toml            # Python dependencies (uv)
 └── .pre-commit-config.yaml   # Quality gates (Python + Vue hooks)

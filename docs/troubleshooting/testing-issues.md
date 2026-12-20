@@ -174,8 +174,8 @@ The e2e job runs `./ops/lifeops testing start` and `./ops/lifeops test e2e`, the
 commands a workstation runs, on the same `docker-compose.test.yml`. Under
 `CI=true` the Playwright config retries a failed test and refuses `.only`.
 
-Read `./ops/lifeops testing docker` before blaming a line in the CI file. It
-prints the compose set the job resolves.
+Read `./ops/lifeops testing docker` before blaming a line in
+`docker-compose.test.yml`. It prints the compose config the job resolves.
 
 ## Related
 

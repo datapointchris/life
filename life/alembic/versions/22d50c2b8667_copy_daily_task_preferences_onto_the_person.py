@@ -4,15 +4,15 @@ Revision ID: 22d50c2b8667
 Revises: afbdd90516f2
 Create Date: 2026-12-20 13:00:24.551362
 
-The scheduler's daily tasks read the person's row, where they read the first
-admin row's. So `timezone` and each `autofun` key the admin row holds are
-copied onto the person's row wherever that row lacks them. Both rows are found
-by what they hold, never by id. With no person row, or no admin row, the copy
-does nothing.
+The scheduler's daily tasks read the person's row. So `timezone` and each
+`autofun` key that the admin row holds are copied onto the person's row
+wherever that row lacks them. The person's row is the one whose email is
+`PERSON_EMAIL`. The admin row is the lowest-id row with `is_admin` true. No
+fixed id names either. With no person row, or no admin row, the copy does
+nothing.
 
-No code reads `alternative_id`, `password`, `is_admin` or `last_login`, so a
-new row need not fill them. They are dropped a release later, once no running
-color reads them.
+No code at this revision reads `alternative_id`, `password`, `is_admin` or
+`last_login`, so a new row need not fill them.
 """
 
 import json

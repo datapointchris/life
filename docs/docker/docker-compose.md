@@ -23,25 +23,9 @@ blue/green replaced. `lifeops prod start` falls back to it only when
 `/var/lib/life/bluegreen-state` names no active color. `prod rebuild` refuses to
 run it at all, because rebuilding in place means downtime.
 
-## Each compose set is one file, and an overlay replaces lists with `!override`
+## Each compose set is one file
 
-Every set `lifeops` and the deploy run is a single file. Compose merges a later
-file over an earlier one, and a field's type decides how.
-
-| Field              | How an override combines with the base |
-| ------------------ | -------------------------------------- |
-| `ports`            | Appended                               |
-| `volumes`          | Appended                               |
-| `environment`      | Merged per key                         |
-| `labels`           | Merged per key                         |
-| `command`          | Replaced whole                         |
-| `entrypoint`       | Replaced whole                         |
-| `healthcheck.test` | Replaced whole                         |
-
-`!override` replaces an appended list instead. An `!override` list is a
-complete list, so anything the earlier file contributed has to be written out
-again.
-
+Every set `lifeops` and the deploy run is a single file.
 `lifeops {dev,testing,prod} docker [service]` prints the resolved result.
 
 ## Services

@@ -1,7 +1,7 @@
 # Admin Dashboard
 
-The admin area is the Vue app's `/admin` pages: Scheduler, Config and Design.
-`/admin` opens Scheduler, and the subnav also links to AutoTasks.
+The admin area is the Vue app's `/admin` pages.
+`ADMIN_SUBNAV` in `web/src/config/subnavLinks.ts` lists its tabs, and `/admin` redirects to Scheduler.
 Every browser request is the one person, so no page or route checks for an admin.
 The API mounts the admin router behind `caller`, like every other router.
 
@@ -21,7 +21,7 @@ Masking goes by the name alone, so a secret stored under any other name is shown
 ## Smoke tests
 
 `POST /admin/smoke-tests` has no page.
-The blue/green deploy and `lifeops prod smoke` call it.
+The blue/green deploy, `lifeops dev smoke` and `lifeops prod smoke` call it.
 It calls the GET routes that `discover_get_endpoints` in `life/api/smoke_tests.py` selects, and reports each status.
 It runs in-process through `httpx2.ASGITransport`, as the person.
 A route with a path parameter or a required query parameter is skipped, because there is no value to call it with.
