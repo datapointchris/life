@@ -40,17 +40,11 @@ class AuthSettings:
     `edge_secret` is the value the edge sends as `Life-Edge-Secret` on each
     browser request. A request with neither it nor a bearer token is refused,
     and production refuses to start without one.
-
-    `trusted_write_origins` are the pages on another origin that may write,
-    comma-separated. Production serves the page and the API from one origin and
-    trusts none. The dev and test stacks serve the page from its own host.
     """
 
     def __init__(self) -> None:
         self.person_email: str = os.environ['PERSON_EMAIL']
         self.edge_secret: str | None = os.environ.get('EDGE_SECRET') or None
-        origins = (os.environ.get('TRUSTED_WRITE_ORIGINS') or '').split(',')
-        self.trusted_write_origins: frozenset[str] = frozenset(origin.strip().rstrip('/') for origin in origins if origin.strip())
 
 
 class OIDCSettings:

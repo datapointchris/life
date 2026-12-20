@@ -170,7 +170,7 @@ CurrentCaller = Annotated[models.User | ScopedClient, Depends(caller)]
 CurrentUser = Annotated[models.User, Depends(caller)]
 
 
-def cross_site_write_refusal(method: str, headers: Headers, trusted_origins: frozenset[str]) -> str | None:
+def cross_site_write_refusal(method: str, headers: Headers) -> str | None:
     """Why a write is refused as cross-site, or None to let it through.
 
     The edge's session cookie rides on any request the browser makes, whoever
@@ -179,7 +179,6 @@ def cross_site_write_refusal(method: str, headers: Headers, trusted_origins: fro
     check Go's `net/http.CrossOriginProtection` makes:
 
     - a safe method passes
-    - an `Origin` in `trusted_origins` passes
     - `Sec-Fetch-Site` decides where a browser sent it: `same-origin` and `none` pass
     - with no `Sec-Fetch-Site`, an `Origin` must name the request's own host
     - a request with neither header came from no browser, and passes
@@ -187,8 +186,6 @@ def cross_site_write_refusal(method: str, headers: Headers, trusted_origins: fro
     if method in SAFE_METHODS:
         return None
     origin = headers.get('origin')
-    if origin and origin in trusted_origins:
-        return None
     if fetch_site := headers.get('sec-fetch-site'):
         return None if fetch_site in SAME_ORIGIN_FETCH_SITES else f'Sec-Fetch-Site is {fetch_site}'
     if not origin or urlsplit(origin).netloc == headers.get('host'):
@@ -199,14 +196,13 @@ def cross_site_write_refusal(method: str, headers: Headers, trusted_origins: fro
 class RefuseCrossSiteWriteMiddleware:
     """Answers 403 to every write `cross_site_write_refusal` refuses, before any route runs."""
 
-    def __init__(self, app: ASGIApp, trusted_origins: frozenset[str]) -> None:
+    def __init__(self, app: ASGIApp) -> None:
         self.app = app
-        self.trusted_origins = trusted_origins
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope['type'] == 'http':
             headers = Headers(scope=scope)
-            if reason := cross_site_write_refusal(scope['method'], headers, self.trusted_origins):
+            if reason := cross_site_write_refusal(scope['method'], headers):
                 logger.warning('cross_site_write_refused', method=scope['method'], path=scope['path'], reason=reason)
                 # The shape every error from this API takes, which `main.error_response` builds.
                 content = {'error': HTTPStatus.FORBIDDEN.phrase, 'message': f'Access denied: cross-site write refused; {reason}'}

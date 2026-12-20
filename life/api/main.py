@@ -192,7 +192,7 @@ def create_api(settings: Settings) -> FastAPI:
         logger.debug(name, host=database.host, port=database.port, database=database.database, username=database.username)
 
     # Added first so it runs innermost, where the response logger sees each refusal.
-    api.add_middleware(RefuseCrossSiteWriteMiddleware, trusted_origins=settings.auth.trusted_write_origins)
+    api.add_middleware(RefuseCrossSiteWriteMiddleware)
     logger.info('middleware_added', middleware='RefuseCrossSiteWriteMiddleware')
 
     api.add_middleware(ResponseLoggerMiddleware)
