@@ -326,7 +326,7 @@ wait_for_healthy() {
   exit 1
 }
 
-# The API and the scheduler log in as life_app, which this creates on its first
+# The API logs in as life_app, which this creates on its first
 # run, so it runs before the new color starts. It also sets the owner's and the
 # superuser's passwords from secrets/secrets.postgres-roles.prod.enc.env, which
 # no container is handed.

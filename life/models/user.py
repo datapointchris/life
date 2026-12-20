@@ -156,7 +156,6 @@ DEFAULT_USER_PREFERENCES = {
     'autofun': {
         'interval_days': 7,
         'max_concurrent': 1,
-        'is_paused': False,
         'task_window_days': 30,
     },
     'events': {
