@@ -106,26 +106,23 @@ has the manual recovery.
 
 ## `port already allocated` from the test stack
 
-The test stack publishes no ports. Every service in `docker-compose.test.yml`
-replaces the base file's `ports` with `ports: !override []`. Compose appends
-`ports` and `volumes` across files unless the override carries `!override`, so
-a test service missing it publishes the dev port and collides with the dev
-stack. `lifeops testing docker` prints the resolved result, which is where an
-inherited mapping shows up.
+A test stack names no host port: its web and api ports publish on 127.0.0.1
+with the host side left to Docker. A test service given a fixed host port
+collides with the dev stack, or with another checkout's stack.
+`lifeops testing docker` prints the resolved ports.
 
 ## E2E tests
 
-`./ops/lifeops test e2e` runs them inside the web container, through the stack's
-Traefik, against `https://app.test.localhost:8443`.
+`./ops/lifeops test e2e` runs them inside the web container, against the dev
+server beside them at `http://127.0.0.1:5173`.
 [Test Environment](../testing/environment.md#playwright-runs-inside-the-checkouts-test-stack)
-explains how Chromium there reaches Traefik.
+explains the one origin.
 
-`npm run test:e2e` on the host fails at once with `The test stack publishes no
-ports`. `LIFE_TEST_STACK` is set only inside the web container. Setting
-`E2E_ENV=dev` points a host run at `https://app.docker.localhost` instead,
-which is what `npm run test:e2e:dev` and `npm run test:e2e:ui` do.
-`web/playwright.config.ts` and `web/e2e/global.setup.ts` are the two
-files that read it, and they have to agree.
+`npm run test:e2e` on the host fails at once with `LIFE_WEB_STACK_URL names
+the stack the suite drives`. `lifeops test e2e` sets it inside the web
+container. Set to a stack's origin, a host run drives that stack instead:
+`npm run test:e2e:dev` and `npm run test:e2e:ui` point it at the dev stack's
+`http://127.0.0.1:5173`.
 
 `Executable doesn't exist at /ms-playwright/...` after a Playwright upgrade
 means the vue image tag no longer matches `@playwright/test` in the lockfile.

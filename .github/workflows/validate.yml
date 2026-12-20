@@ -999,9 +999,9 @@ jobs:
         with:
           version: "latest"
 
-      # The same commands as a workstation: the stack makes its Traefik cert,
-      # builds, starts and initializes its database, and the browser runs
-      # inside the stack's web container, whose image carries Node and Chromium.
+      # The same commands as a workstation: the stack builds, starts and
+      # initializes its database, and the browser runs inside the stack's web
+      # container, whose image carries Node and Chromium.
       - name: Start test stack
         run: ./ops/lifeops testing start
 
@@ -1016,7 +1016,7 @@ jobs:
         if: always()
         run: |
           mkdir -p web/test-results
-          docker compose -f docker-compose.yml -f docker-compose.test.yml -f docker-compose.ci.yml \
+          docker compose --env-file tests/testing.env -f docker-compose.test.yml -f docker-compose.ci.yml \
             --project-name "life-test-$(basename "$PWD")" logs --no-color --timestamps > web/test-results/stack.log
 
       # The reporters are list and JSON, so no HTML report exists. The evidence

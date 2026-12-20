@@ -1,28 +1,25 @@
 #!/usr/bin/env bats
 #
-# ops/lib/urls.sh is the one place the {environment × service} grid is written.
-# Two things are pinned here: the URLs it produces, and the absence of any
-# hand-written hostname in the tools that read it. The second is the point —
-# the grid was extracted from two copies, and nothing stopped a third being
-# typed back in until this ran.
+# ops/lib/urls.sh is the one place the {environment × service} grid is written,
+# and these pin the URLs it produces.
 
 setup() {
   REPO_ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
   source "$REPO_ROOT/ops/lib/urls.sh"
 }
 
-@test "dev URLs match the constants the grid replaced" {
-  [ "$(life_service_url dev api)" = 'https://api.docker.localhost' ]
-  [ "$(life_service_url dev app)" = 'https://app.docker.localhost' ]
-  [ "$(life_service_url dev dashboard)" = 'https://dashboard.docker.localhost' ]
-}
-
-@test "the Vue app is life on the domain in production and a subdomain elsewhere" {
+@test "the page and the API share one origin in every environment" {
+  [ "$(life_service_url dev app)" = 'http://127.0.0.1:5173' ]
+  [ "$(life_service_url dev api)" = "$(life_service_url dev app)" ]
   [ "$(life_service_url prod app)" = 'https://life.ichrisbirch.com' ]
-  [ "$(life_service_url dev app)" = 'https://app.docker.localhost' ]
+  [ "$(life_service_url prod api)" = "$(life_service_url prod app)" ]
 }
 
-@test "production serves no dashboard, and says so rather than inventing a URL" {
+@test "the dev origin is the one docker-compose.dev.yml publishes the dev server on" {
+  grep -qF '"127.0.0.1:5173:5173"' "$REPO_ROOT/docker-compose.dev.yml"
+}
+
+@test "an unknown service fails rather than inventing a URL" {
   run life_service_url prod dashboard
   [ "$status" -ne 0 ]
   [ -z "$output" ]
@@ -47,6 +44,6 @@ setup() {
 @test "lifeops prints the dev and prod URLs the grid gives" {
   TERM='' run "$REPO_ROOT/ops/lifeops"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Dev:  $(life_service_url dev api) | $(life_service_url dev app)"* ]]
-  [[ "$output" == *"Prod: $(life_service_url prod api) | $(life_service_url prod app)"* ]]
+  [[ "$output" == *"Dev:  $(life_service_url dev app)"* ]]
+  [[ "$output" == *"Prod: $(life_service_url prod app)"* ]]
 }

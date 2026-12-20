@@ -1,31 +1,32 @@
 # Docker Compose Architecture
 
-`docker-compose.yml` holds production defaults. Each environment layers a file
-over it. Blue/green production is the exception and does not use the base at
-all.
+Each environment's compose file stands alone. `docker-compose.yml` is life-lxc's
+single-color production, and the dev and test stacks take nothing from it.
 
 ## What each environment composes
 
-| Environment | Files                | Project name                             |
-| ----------- | -------------------- | ---------------------------------------- |
-| Development | base + `dev`         | `life-dev`                               |
-| Testing     | base + `test`        | `life-test-<checkout directory>`         |
-| CI          | base + `test` + `ci` | `life-test-<repository name>`            |
-| Production  | `infra`, then `app`  | `life-infra`, `life-blue` / `life-green` |
+| Environment             | Files                | Project name                             |
+| ----------------------- | -------------------- | ---------------------------------------- |
+| Development             | `dev`                | `life-dev`                               |
+| Testing                 | `test`               | `life-test-<checkout directory>`         |
+| CI                      | `test` + `ci`        | `life-test-<repository name>`            |
+| Production              | `infra`, then `app`  | `life-infra`, `life-blue` / `life-green` |
+| Single-color production | `docker-compose.yml` | `life-prod`                              |
 
 `ops/lifeops` holds these combinations as `COMPOSE_DEV`, `COMPOSE_TEST`,
-`COMPOSE_INFRA` and a `compose_app` function. Read them there rather than
-assembling `-f` flags by hand.
+`COMPOSE_PROD`, `COMPOSE_INFRA` and a `compose_app` function. Read them there
+rather than assembling `-f` flags by hand. The test set interpolates from
+`tests/testing.env`, and dev from the checkout's `.env`.
 
-The base file is also runnable on its own, as project `life-prod`. That is the
-single-color path blue/green replaced. `lifeops prod start` falls back to it
-only when `/var/lib/life/bluegreen-state` names no active color.
-`prod rebuild` refuses to run it at all, because rebuilding in place means
-downtime.
+`docker-compose.yml` runs as project `life-prod`. That is the single-color path
+blue/green replaced. `lifeops prod start` falls back to it only when
+`/var/lib/life/bluegreen-state` names no active color. `prod rebuild` refuses to
+run it at all, because rebuilding in place means downtime.
 
-## Layering merges lists instead of replacing them
+## CI's overlay replaces lists with `!override`
 
-Compose merges later files over earlier ones, and a field's type decides how.
+`docker-compose.ci.yml` is the one file layered over another. Compose merges a
+later file over an earlier one, and a field's type decides how.
 
 | Field              | How an override combines with the base |
 | ------------------ | -------------------------------------- |
@@ -37,10 +38,6 @@ Compose merges later files over earlier ones, and a field's type decides how.
 | `entrypoint`       | Replaced whole                         |
 | `healthcheck.test` | Replaced whole                         |
 
-A dev override adding a port leaves the base's mapping in place and both bind.
-That reads as `port already allocated` on a stack that looks correctly
-configured.
-
 `!override` replaces an appended list instead:
 
 ```yaml
@@ -51,24 +48,17 @@ services:
       - /app/.venv
 ```
 
-An `!override` list is a complete list, so anything the base contributed has to
-be written out again. That is why `docker-compose.ci.yml` repeats `.:/app` and
-`/app/.venv` while dropping only the Docker socket.
-
-So `!override` belongs on `ports` and `volumes` and nowhere else. Putting it on
-`environment` replaces the whole block, and every variable the base set and the
-override did not name is gone. Those merge per key already, so there was
-nothing to suppress.
+An `!override` list is a complete list, so anything the earlier file
+contributed has to be written out again. That is why `docker-compose.ci.yml`
+repeats `.:/app` and `/app/.venv` while dropping only the Docker socket.
 
 `lifeops {dev,testing,prod} docker [service]` prints the resolved result.
-Read that rather than reasoning from the override file, because a field the
-base already set looks like the override's doing.
 
 ## Services
 
 | Service     | Internal port         | Notes                                 |
 | ----------- | --------------------- | ------------------------------------- |
-| `traefik`   | 80, 443, 8080         | Reverse proxy, TLS, dashboard on 8080 |
+| `traefik`   | 80                    | Production only, behind Cloudflare    |
 | `postgres`  | 5432                  | PostgreSQL 16                         |
 | `redis`     | 6379                  | Redis 7                               |
 | `api`       | 8000                  | FastAPI                               |
@@ -85,14 +75,17 @@ depends_on:
     condition: service_healthy
 ```
 
-### Routing comes from the file provider
+### The web container sends the API's paths to the API
 
-Traefik's routers and middlewares are files, at
-`deploy-containers/traefik/dynamic/{env}/routing.yml`. Compose labels declare
-only the service ports Traefik forwards to. Production's `web` router sends every
-path on life's hosts to the web container, whose Caddyfile sends the API's paths
-to the API, and dev and test send every path on the app host to the Vite dev
-server. So a new Vue route needs no routing edit.
+Production's Traefik routers are files, at
+`deploy-containers/traefik/dynamic/prod/routing.yml`, and its `web` router sends
+every path on life's hosts to the web container. There Caddy sends the API's
+paths to the API. Dev and test run no Traefik: the web container's Vite dev
+server takes every path and proxies the same ones (`web/vite.config.ts`). So a
+new Vue route needs no routing edit in any environment.
+
+Every port dev and test publish binds 127.0.0.1. Dev's are fixed, and a test
+stack's web and api ports are picked by Docker.
 
 ## Development
 
@@ -140,12 +133,12 @@ pytest uses none of it: each session starts its own Postgres and Redis.
 - **Container names** are `${COMPOSE_PROJECT_NAME}-<service>`.
 - **Volumes and networks** carry no `name:`, so compose prefixes them with the
   project.
-- **No port is published.** Every service sets `ports: !override []`, so any
-  number of stacks and the dev stack run side by side.
-- **Traefik reads only files.** `deploy-containers/traefik/dynamic/test/services.yml`
-  routes to `http://api:8000` and `http://web:5173`, which resolve on the
-  project's own network. A Docker provider would see every stack on the daemon
-  and merge their `api` services into one load balancer.
+- **Docker picks each published port.** The web and api ports publish on
+  127.0.0.1 with no host port named, so any number of stacks and the dev stack
+  run side by side. `lifeops testing status` prints them.
+- **The page and the API share the web port's origin.** The Vite dev server
+  proxies the API's paths to `http://api:8000`, which resolves on the project's
+  own network, and adds the edge secret.
 - **The web container runs Playwright's image**, which carries Node and Chromium,
   so the dev server and the e2e suite share one container.
 
@@ -167,7 +160,7 @@ containers:
 
 ## CI
 
-CI layers a third file over base and test. `lifeops` adds it when `CI=true`,
+CI layers `docker-compose.ci.yml` over the test file. `lifeops` adds it when `CI=true`,
 which GitHub sets on every job. The e2e job runs `./ops/lifeops testing start`
 and `./ops/lifeops test e2e`, the same commands a workstation runs, so the
 project is `life-test-<repository name>`, after the runner's checkout directory.

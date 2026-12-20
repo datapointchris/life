@@ -20,11 +20,10 @@ LIFE_HOME="$(cd "$(dirname "$SCRIPT_PATH")/.." && pwd)"
 # URLs for each environment, derived from the grid ops/health-check.sh also reads
 source "$LIFE_HOME/ops/lib/urls.sh"
 
-DEV_API_URL="$(life_service_url dev api)"
-DEV_APP_URL="$(life_service_url dev app)"
-DEV_DASHBOARD_URL="$(life_service_url dev dashboard)"
+# Dev's page and API share one origin, as production's do
+DEV_URL="$(life_service_url dev app)"
 DEV_OTLP_URL="$(life_service_url dev otel)"
-DEV_API_PORT="http://localhost:8000"
+DEV_API_PORT="http://127.0.0.1:8000"
 
 # Each checkout keeps its own test reports, because several run tests at once
 TEST_REPORTS_DIR="$LIFE_HOME/.test-reports"
@@ -42,7 +41,9 @@ test-project-name() {
 LIFE_TEST_PROJECT="$(test-project-name "$LIFE_HOME")"
 export LIFE_TEST_PROJECT
 
-# Docker compose commands. Every dev and test `up` passes --renew-anon-volumes,
+# Docker compose commands. The dev and test stacks each stand alone in their
+# own file, and docker-compose.yml is life-lxc's production alone.
+# Every dev and test `up` passes --renew-anon-volumes,
 # because compose otherwise hands a recreated container the anonymous
 # /app/.venv of the one it replaces, and a rebuilt image's venv never runs.
 # The test stack interpolates from the suite's committed configuration rather
@@ -50,8 +51,8 @@ export LIFE_TEST_PROJECT
 # Each dev and test `up` and `down` removes any container in the project whose
 # service the compose files do not name. Left running, one keeps its published
 # port from the service that replaced it.
-COMPOSE_DEV="env COMPOSE_REMOVE_ORPHANS=true docker compose --project-name life-dev -f docker-compose.yml -f docker-compose.dev.yml"
-COMPOSE_TEST="env COMPOSE_REMOVE_ORPHANS=true docker compose --project-name $LIFE_TEST_PROJECT --env-file tests/testing.env -f docker-compose.yml -f docker-compose.test.yml"
+COMPOSE_DEV="env COMPOSE_REMOVE_ORPHANS=true docker compose --project-name life-dev -f docker-compose.dev.yml"
+COMPOSE_TEST="env COMPOSE_REMOVE_ORPHANS=true docker compose --project-name $LIFE_TEST_PROJECT --env-file tests/testing.env -f docker-compose.test.yml"
 if [[ "${CI:-}" == true ]]; then
   COMPOSE_TEST+=" -f docker-compose.ci.yml"
 fi
@@ -107,7 +108,6 @@ require_prod_host() {
 
 # Script paths
 HEALTH_CHECK_SCRIPT="$LIFE_HOME/ops/health-check.sh"
-SSL_MANAGER_SCRIPT="$LIFE_HOME/deploy-containers/traefik/scripts/ssl-manager.sh"
 
 # Colors. A CI runner sets no TERM, and tput then writes an error for every
 # call, so there every color is empty.
@@ -281,19 +281,6 @@ function env-docker-config() {
   fi
 }
 
-function ssl-manager() {
-  local action="${1:-info}"
-  local environment="${2:-all}"
-  cd "$LIFE_HOME" || exit
-
-  if [ -x "$SSL_MANAGER_SCRIPT" ]; then
-    "$SSL_MANAGER_SCRIPT" "$action" "$environment"
-  else
-    echo "${red}SSL manager script not found: $SSL_MANAGER_SCRIPT${reset}"
-    return 1
-  fi
-}
-
 # MIGRATION: this tool was named icbops, and dev's database ichrisbirch. A .env
 # still naming it would point the API at a database dev no longer has.
 function refuse-former-database-name() {
@@ -335,16 +322,16 @@ function dev-start() {
   env-initialize development || return 1
 
   echo ""
-  echo "Development environment started:"
-  echo "  ${green}API${reset}:       ${cyan}${DEV_API_URL}${reset}"
-  echo "  ${green}APP${reset}:       ${cyan}${DEV_APP_URL}${reset}"
-  echo "  ${green}DASHBOARD${reset}: ${cyan}${DEV_DASHBOARD_URL}${reset} (user: dev, pass: devpass)"
-  echo "  ${green}OTLP${reset}:      ${cyan}${DEV_OTLP_URL}${reset}"
-  echo ""
-  echo "Direct ports (bypass Traefik):"
-  echo "  ${green}API${reset}:  ${cyan}${DEV_API_PORT}${reset}"
-  echo "  ${green}PostgreSQL${reset}: ${cyan}localhost:5432${reset}"
-  echo "  ${green}Redis${reset}: ${cyan}localhost:6379${reset}"
+  echo "Development environment started, on 127.0.0.1:"
+  dev-print-urls
+}
+
+function dev-print-urls() {
+  echo "  ${green}APP + API${reset}:  ${cyan}${DEV_URL}${reset}  (the page, and the API under /api/v1 as the person)"
+  echo "  ${green}API alone${reset}:  ${cyan}${DEV_API_PORT}${reset}  (no edge secret, so only a bearer token gets in)"
+  echo "  ${green}OTLP${reset}:       ${cyan}${DEV_OTLP_URL}${reset}"
+  echo "  ${green}PostgreSQL${reset}: ${cyan}127.0.0.1:5432${reset}"
+  echo "  ${green}Redis${reset}:      ${cyan}127.0.0.1:6379${reset}"
 }
 
 function dev-stop() {
@@ -423,7 +410,7 @@ function dev-status() {
   echo ""
   $COMPOSE_DEV ps --format "table {{.Service}}\t{{.State}}\t{{.Ports}}" | colored-status
   echo ""
-  echo "${blue}URLs${reset}: $DEV_API_URL | $DEV_APP_URL"
+  dev-print-urls
 }
 
 function dev-health() {
@@ -432,8 +419,9 @@ function dev-health() {
   "$HEALTH_CHECK_SCRIPT" dev
 }
 
+# /health on the page's origin passes through the dev server to the API, so it answers only when both are up.
 function dev-is-ready() {
-  curl -sSf -k "$DEV_API_URL/health" >/dev/null 2>&1
+  curl -sSf "$DEV_URL/health" >/dev/null 2>&1
 }
 
 function dev-ensure() {
@@ -451,7 +439,7 @@ function dev-usage() {
   echo "  ${blue}dev stop${reset}               Stop dev containers"
   echo "  ${blue}dev restart${reset}            Restart dev containers"
   echo "  ${blue}dev rebuild${reset}            Rebuild app services (api, scheduler, web)"
-  echo "  ${blue}dev rebuild --all${reset}      Full rebuild including infra (traefik, postgres, redis)"
+  echo "  ${blue}dev rebuild --all${reset}      Full rebuild including infra (postgres, redis, otel-collector)"
   echo "  ${blue}dev rebuild --volumes${reset}  Wipe named volumes and rebuild (combines with --all)"
   echo "  ${blue}dev status${reset}             Show container status"
   echo "  ${blue}dev health${reset}             Full diagnostic health check"
@@ -466,10 +454,9 @@ function dev-usage() {
 function dev-smoke() {
   echo "Running smoke tests on ${blue}DEV${reset} environment"
   local response
-  # The dev Traefik adds the edge secret, so the request runs as the person.
-  if ! response=$(curl --silent -X POST "$DEV_API_URL/api/v1/admin/smoke-tests" \
-    -k 2>/dev/null) || [[ -z "$response" ]]; then
-    echo "${red}Error: Could not connect to $DEV_API_URL${reset}"
+  # The dev server's proxy adds the edge secret, so the request runs as the person.
+  if ! response=$(curl --silent -X POST "$DEV_URL/api/v1/admin/smoke-tests" 2>/dev/null) || [[ -z "$response" ]]; then
+    echo "${red}Error: Could not connect to $DEV_URL${reset}"
     return 1
   fi
   printf "  %-6s %5s  %-40s %-30s %8s  %s\n" "RESULT" "CODE" "PATH" "NAME" "TIME" "ERROR"
@@ -612,7 +599,8 @@ function test-e2e() {
   testing-ensure || return 1
   mkdir -p "$TEST_REPORTS_DIR"
 
-  local -a exec_args=(--user "$(id -u):$(id -g)" --env HOME=/tmp)
+  # The suite runs beside the dev server, which answers on its own port inside the container.
+  local -a exec_args=(--user "$(id -u):$(id -g)" --env HOME=/tmp --env LIFE_WEB_STACK_URL=http://127.0.0.1:5173)
   if [[ ! -t 0 || ! -t 1 ]]; then
     exec_args+=(-T)
   fi
@@ -636,25 +624,27 @@ function test-usage() {
   echo "and Playwright's traces and screenshots in ${cyan}web/test-results/${reset}."
 }
 
-# The e2e suite drives app.test.localhost through the stack's Traefik, which
-# will not start without a cert for that name. A fresh clone has none, so the
-# stack makes a self-signed one before it starts.
-function testing-cert-ensure() {
-  local certs="$LIFE_HOME/deploy-containers/traefik/certs"
-  if [[ -f "$certs/test.crt" && -f "$certs/test.key" ]]; then
-    return 0
-  fi
-  echo "Making a self-signed cert for ${cyan}*.test.localhost${reset} in ${certs}"
-  mkdir -p "$certs"
-  openssl req -x509 -newkey rsa:2048 -keyout "$certs/test.key" -out "$certs/test.crt" \
-    -days 365 -nodes -subj "/CN=test.localhost" \
-    -addext "subjectAltName=DNS:test.localhost,DNS:*.test.localhost,DNS:api.test.localhost,DNS:app.test.localhost" \
-    2>/dev/null
+# Docker picks each test stack's host ports, so only the running stack can say them.
+function testing-published-url() {
+  local address
+  address=$($COMPOSE_TEST port "$1" "$2" 2>/dev/null | head -n 1)
+  [[ -n "$address" ]] || return 1
+  echo "http://${address}"
+}
+
+function testing-print-urls() {
+  local web api
+  web=$(testing-published-url web 5173) || web="(web is not running)"
+  api=$(testing-published-url api 8000) || api="(api is not running)"
+  echo "  ${green}APP + API${reset}: ${cyan}${web}${reset}  (the page, and the API under /api/v1 as the person)"
+  echo "  ${green}API alone${reset}: ${cyan}${api}${reset}  (no edge secret, so only a bearer token gets in)"
+  echo "  ${green}e2e${reset}:       ${blue}lifeops test e2e${reset}"
+  echo "  ${green}psql${reset}:      ${blue}docker exec -it ${LIFE_TEST_PROJECT}-postgres psql -U postgres life${reset}"
+  echo "  ${green}shell${reset}:     ${blue}docker exec -it ${LIFE_TEST_PROJECT}-api bash${reset}"
 }
 
 function testing-start() {
   require-test-stack-here || return 1
-  testing-cert-ensure || return 1
   cd "$LIFE_HOME" || exit
   testing-remove-orphans
   echo "Starting ${blue}TESTING${reset} environment ${cyan}${LIFE_TEST_PROJECT}${reset}"
@@ -663,10 +653,8 @@ function testing-start() {
   env-initialize testing || return 1
 
   echo ""
-  echo "Testing environment ${cyan}${LIFE_TEST_PROJECT}${reset} started. It publishes no ports."
-  echo "  ${green}e2e${reset}:   ${blue}lifeops test e2e${reset}"
-  echo "  ${green}psql${reset}:  ${blue}docker exec -it ${LIFE_TEST_PROJECT}-postgres psql -U postgres life${reset}"
-  echo "  ${green}shell${reset}: ${blue}docker exec -it ${LIFE_TEST_PROJECT}-api bash${reset}"
+  echo "Testing environment ${cyan}${LIFE_TEST_PROJECT}${reset} started, on 127.0.0.1 ports Docker picked:"
+  testing-print-urls
 }
 
 function testing-stop() {
@@ -677,12 +665,12 @@ function testing-stop() {
 
 function testing-restart() {
   require-test-stack-here || return 1
-  testing-cert-ensure || return 1
   cd "$LIFE_HOME" || exit
   echo "Restarting ${blue}TESTING${reset} environment ${cyan}${LIFE_TEST_PROJECT}${reset}"
   mkdir -p "$TEST_REPORTS_DIR"
   $COMPOSE_TEST up -d --wait --renew-anon-volumes || return 1
-  env-initialize testing
+  env-initialize testing || return 1
+  testing-print-urls
 }
 
 function testing-rebuild() {
@@ -702,7 +690,6 @@ function testing-rebuild() {
     esac
   done
   require-test-stack-here || return 1
-  testing-cert-ensure || return 1
   mkdir -p "$TEST_REPORTS_DIR"
 
   if [[ "$wipe_volumes" == true ]]; then
@@ -733,6 +720,7 @@ function testing-rebuild() {
 
   env-initialize testing || return 1
   echo "${green}TESTING environment rebuilt and initialized${reset}"
+  testing-print-urls
 }
 
 function testing-logs() {
@@ -747,6 +735,8 @@ function testing-status() {
   echo "${blue}TESTING${reset} environment ${cyan}${LIFE_TEST_PROJECT}${reset} status:"
   echo ""
   $COMPOSE_TEST ps --format "table {{.Service}}\t{{.State}}\t{{.Status}}" | colored-status
+  echo ""
+  testing-print-urls
 }
 
 function testing-health() {
@@ -755,10 +745,10 @@ function testing-health() {
   "$HEALTH_CHECK_SCRIPT" test
 }
 
-# The stack publishes no ports, so readiness is each health check's own verdict.
+# Readiness is each health check's own verdict, which needs no published port.
 function testing-is-ready() {
   local service health
-  for service in traefik postgres redis api web; do
+  for service in postgres redis api web; do
     health=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' \
       "${LIFE_TEST_PROJECT}-${service}" 2>/dev/null) || return 1
     if [[ "$health" != healthy ]]; then
@@ -783,9 +773,9 @@ function testing-usage() {
   echo "  ${blue}testing stop${reset}           Stop test containers and remove volumes"
   echo "  ${blue}testing restart${reset}        Restart test containers"
   echo "  ${blue}testing rebuild${reset}        Rebuild app services (api, scheduler, web)"
-  echo "  ${blue}testing rebuild --all${reset}  Full rebuild including infra (traefik, postgres, redis)"
+  echo "  ${blue}testing rebuild --all${reset}  Full rebuild including infra (postgres, redis)"
   echo "  ${blue}testing rebuild --volumes${reset} Wipe named volumes and rebuild (combines with --all)"
-  echo "  ${blue}testing status${reset}         Show container status"
+  echo "  ${blue}testing status${reset}         Show container status and the ports Docker picked"
   echo "  ${blue}testing health${reset}         Full diagnostic health check"
   echo "  ${blue}testing is-ready${reset}       Quick check if every service is healthy (exit 0/1)"
   echo "  ${blue}testing ensure${reset}         Start containers if not already running"
@@ -1213,7 +1203,6 @@ function usage() {
   echo "    ${blue}prod db init${reset} - Initialize schema"
   echo
   echo "${green}Tools:${reset}"
-  echo "  ${blue}ssl-manager <action> [env]${reset} - Manage SSL certificates"
   echo "  ${blue}install${reset} - Symlink CLI to ~/.local/bin/lifeops"
   echo
   echo "${green}Stats:${reset}"
@@ -1221,13 +1210,14 @@ function usage() {
   echo "  ${blue}stats summary${reset} - Dashboard overview"
   echo
   echo "${green}URLs:${reset}"
-  echo "  ${blue}Dev${reset}:  $DEV_API_URL | $DEV_APP_URL"
-  echo "  ${blue}Prod${reset}: $PROD_API_URL | $PROD_APP_URL"
-  echo "  The test stack publishes no ports; its e2e suite runs inside it."
+  echo "  ${blue}Dev${reset}:  $DEV_URL"
+  echo "  ${blue}Prod${reset}: $PROD_APP_URL"
+  echo "  The page and the API share each origin, with the API under /api/v1."
+  echo "  Each test stack publishes on 127.0.0.1 ports Docker picks: ${blue}lifeops testing status${reset}."
   echo
   echo "${green}The grammar:${reset} ${blue}lifeops <environment> <verb>${reset}, where the environment is"
   echo "  dev, testing or prod. Run any environment with no verb to see its own."
-  echo "  ${blue}test${reset}, ${blue}stats${reset} and ${blue}ssl-manager${reset} are tools rather than environments."
+  echo "  ${blue}test${reset} and ${blue}stats${reset} are tools rather than environments."
   echo
   echo "${green}Examples:${reset}"
   echo "  ${blue}lifeops dev start${reset}              # bring the dev stack up"
@@ -1253,7 +1243,6 @@ for arg in "${@:2}"; do
       testing) testing-usage ;;
       prod) prod-usage ;;
       stats) stats-usage ;;
-      ssl-manager) ssl-manager help ;;
       *) usage ;;
     esac
     exit 0
@@ -1391,9 +1380,6 @@ case $1 in
         exit 2
         ;;
     esac
-    ;;
-  ssl-manager)
-    ssl-manager "${2:-}" "${3:-}"
     ;;
   stats)
     case "${2:-}" in

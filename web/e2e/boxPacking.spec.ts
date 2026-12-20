@@ -20,7 +20,7 @@ async function createBox(page: import('@playwright/test').Page, name: string, bo
 // tests in src/views/__tests__/BoxPackingView.test.ts
 
 test.describe('Box Packing Page', () => {
-  test('API calls succeed through Traefik routing (CORS check)', async ({ page }) => {
+  test('API calls on the page succeed through the dev server proxy', async ({ page }) => {
     const apiErrors: string[] = []
     page.on('console', (msg) => {
       if (msg.type() === 'error' && msg.text().includes('request_')) {

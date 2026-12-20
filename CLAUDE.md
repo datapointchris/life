@@ -2,9 +2,9 @@
 
 ## Project Overview
 
-Life is a personal productivity web application: a FastAPI backend, a Vue 3 SPA and an APScheduler service, sharing PostgreSQL and Redis behind Traefik and orchestrated with Docker Compose.
+Life is a personal productivity web application: a FastAPI backend, a Vue 3 SPA and an APScheduler service, sharing PostgreSQL and Redis and orchestrated with Docker Compose.
 
-`./ops/lifeops --help` is the command surface for dev, testing, database, routing and production. Dev is `https://app.docker.localhost/` with the API at `https://api.docker.localhost/`; pytest runs against its own throwaway Postgres and Redis, and the e2e suite inside the checkout's own test stack.
+`./ops/lifeops --help` is the command surface for dev, testing, database, routing and production. Dev serves the page and the API on one origin, `http://127.0.0.1:5173/`, with the API under `/api/v1`. pytest runs against its own throwaway Postgres and Redis, and the e2e suite inside the checkout's own test stack.
 
 ## Production Environment
 
@@ -24,7 +24,7 @@ The active color is in `/var/lib/life/bluegreen-state` on the application host.
 
 ### CLIs — `lifeops` (ops) and `life` (data)
 
-- **`ops/lifeops`** — the bash ops/deploy tool: `./ops/lifeops <dev|testing|prod> <verb>`, plus the tools `test run [path]` (pytest), `test e2e [spec]` (Playwright), `ssl-manager` and `stats`. `prod deploy-status` shows the live color. `lifeops install` symlinks it to `~/.local/bin/lifeops`, and run through that link inside a checkout it hands over to that checkout's own `ops/lifeops`.
+- **`ops/lifeops`** — the bash ops/deploy tool: `./ops/lifeops <dev|testing|prod> <verb>`, plus the tools `test run [path]` (pytest), `test e2e [spec]` (Playwright) and `stats`. `prod deploy-status` shows the live color. `lifeops install` symlinks it to `~/.local/bin/lifeops`, and run through that link inside a checkout it hands over to that checkout's own `ops/lifeops`.
 - **`cli/`** — the `life` Go/cobra resource CLI: a thin REST client over the FastAPI and the programmatic data surface (`life <resource> <verb>`, `--json` on reads). It is its own Go module (`github.com/datapointchris/life/cli`). `cli/README.md` covers build, install and auth, along with the guided-create form (`internal/prompt`) and the `[]prompt.Field` pattern any resource with a closed vocabulary should follow. The Authelia client ids (`life-cli-<host>`) and the keyring service name (`life-cli`) are deployed identifiers: a token is found only under the names it was issued and stored with, so renaming either means every machine logs in again.
 
 ### Vue Frontend
@@ -33,9 +33,7 @@ The active color is in `/var/lib/life/bluegreen-state` on the application host.
 - `useTheme` composable: OKLCH color themes, named themes, accent hue slider, font choice
 - Self-hosted fonts in `web/public/fonts/` (woff2)
 
-**A new page needs no edit outside `web/`.** Every path on life's hosts reaches the web container. In production its Caddyfile, `web/Caddyfile.docker`, sends the API's paths to the API and serves the page for every other path. Its `@api` and `@api_root` matchers list those paths. The dev and test stacks send every path on the app host to the Vite dev server.
-
-**CORS gotcha:** Wildcard `Access-Control-Allow-Headers: *` does NOT work with `credentials: true` — list headers explicitly in Traefik CORS middleware config (including `X-Request-ID`). CORS and security headers are in separate middlewares to prevent chaining conflicts.
+**A new page needs no edit outside `web/`.** Every path on life's hosts reaches the web container. In production its Caddyfile, `web/Caddyfile.docker`, sends the API's paths to the API and serves the page for every other path. Its `@api` and `@api_root` matchers list those paths. In the dev and test stacks the Vite dev server takes every path, and `server.proxy` in `web/vite.config.ts` sends the same paths to the API.
 
 ### Authentication
 
@@ -57,9 +55,9 @@ The mapping passes `StateDir` explicitly rather than taking goclilogin's default
 
 **Vue (Production):** Same-origin proxy — Vue calls `/api/v1/...`, and the web container's Caddy forwards `/api/*` to FastAPI unchanged. No CORS needed.
 
-**Vue (Dev):** Cross-origin — Vue calls `https://api.docker.localhost/api/v1` directly. Traefik `dev-authelia-sim` middleware adds `Life-Edge-Secret` with the test value the dev `.env` and `tests/testing.env` hold as `EDGE_SECRET`.
+**Vue (Dev and test):** Same-origin, as in production — Vue calls `/api/v1/...`, and the Vite dev server proxies `/api/*`, `/.well-known/*` and `/health` to FastAPI. The proxy adds `Life-Edge-Secret` from the web container's `EDGE_SECRET`, which compose fills from the dev `.env` or `tests/testing.env`. No Traefik runs in either stack.
 
-**A cross-site write answers 403.** `RefuseCrossSiteWriteMiddleware` refuses a write whose `Sec-Fetch-Site` or `Origin` marks it cross-site, as Go's `CrossOriginProtection` does, because the edge's cookie rides on a form posted from any site. `TRUSTED_WRITE_ORIGINS` lists the dev and test pages, which call the API from their own host. Production trusts none.
+**A cross-site write answers 403.** `RefuseCrossSiteWriteMiddleware` refuses a write whose `Sec-Fetch-Site` or `Origin` marks it cross-site, as Go's `CrossOriginProtection` does, because the edge's cookie rides on a form posted from any site. Every environment's page writes from the API's own origin, so no origin is trusted beyond it.
 
 **FastAPI:** a handler takes the person as `CurrentUser`, and one on a route `SCOPE_ROUTES` lists takes `CurrentCaller`, both from `life/api/endpoints/auth.py`. `tests/conftest.py` overrides `caller` by function identity, and `txn_api_trusting` leaves it alone and trusts the identity provider stand-in's tokens.
 
@@ -134,7 +132,7 @@ The Claude Code CLI that `claude-agent-sdk` starts inherits the API's whole decr
 
 **pytest starts its own Postgres and Redis.** Every session starts a private pair with testcontainers (`PrivateServices` in `tests/environment.py`), on ports Docker picks, migrates it to head and truncates it; the reaper removes both when the session ends, however it ends. The API runs in-process, so pytest needs no stack, and `lifeops test run` and a bare `uv run pytest` behave alike. Any number of checkouts run pytest at once. An environment with no Docker daemon provides the servers instead: `TEST_DATABASE_URL` and `TEST_REDIS_URL` each replace the container for its service, and the session migrates and truncates the database it names. The database URL logs in as the server's superuser, which only creates the database's two roles: the owner, named for the database, and `<database>_app`. The session migrates and empties tables as the owner, through `as_owner`, and runs everything else as the app role, so a grant a migration forgot fails a test.
 
-**The e2e suite runs inside the checkout's own test stack.** `lifeops test e2e [spec]` starts the stack if it is down and runs Playwright in its web container, whose image is Playwright's. The stack is a compose project named `life-test-<checkout directory>`; compose scopes its containers (`life-test-<checkout>-api`), networks and node_modules volume to it, the API and scheduler run its own image (`life:life-test-<checkout>`), and it publishes no port, so every worktree runs its own beside the others. The browser runs inside because Chromium in the host's network namespace aborts in-flight requests whenever any container on the machine starts or stops (`ERR_NETWORK_CHANGED`). Traefik listens on 8443 inside the stack with network aliases for `api.test.localhost` and `app.test.localhost`, and `playwright.config.ts` maps `*.test.localhost` to `traefik`, because Chromium answers every `*.localhost` name from loopback. So the host cannot browse the test app, run Playwright headed against it, or reach its Postgres by port: `docker exec -it life-test-<checkout>-postgres psql -U postgres life` is the way in. `testing start` removes every `life-test-*` stack, image included, whose checkout no longer holds `.git`. Two clones sharing a directory name share a project, so every verb but `testing stop` refuses a stack another checkout started. `docs/testing/environment.md` has the rest.
+**The e2e suite runs inside the checkout's own test stack.** `lifeops test e2e [spec]` starts the stack if it is down and runs Playwright in its web container, whose image is Playwright's. The stack is a compose project named `life-test-<checkout directory>`, from `docker-compose.test.yml` alone. Compose scopes its containers (`life-test-<checkout>-api`), network and node_modules volume to it, and the API and scheduler run its own image (`life:life-test-<checkout>`). Its web and api ports publish on 127.0.0.1 at host ports Docker picks, so every worktree runs its own beside the others. `lifeops testing start` and `testing status` print them. The page and the API share the web port's origin, through the Vite dev server's proxy. The browser runs inside because Chromium in the host's network namespace aborts in-flight requests whenever any container on the machine starts or stops (`ERR_NETWORK_CHANGED`). `playwright.config.ts` takes its `baseURL` from `LIFE_WEB_STACK_URL`, which `test e2e` sets to `http://127.0.0.1:5173`, the dev server beside the browser. Postgres publishes no port: `docker exec -it life-test-<checkout>-postgres psql -U postgres life` is the way in. `testing start` removes every `life-test-*` stack, image included, whose checkout no longer holds `.git`. Two clones sharing a directory name share a project, so every verb but `testing stop` refuses a stack another checkout started. `docs/testing/environment.md` has the rest.
 
 **The stack's database is ephemeral** — its Postgres keeps its data on tmpfs, so every stop or recreate empties it. Every verb that brings the stack up (`testing start`, `testing restart`, `testing rebuild` with any flags, and `test e2e`'s cold start) ends by initializing the database. If the test DB is in a broken state, the fix is `testing stop` then `testing start` (fresh DB with migrations). Never manually manipulate the test database with psql, alembic stamps, or raw SQL. If the CLI can't recover the DB, that's a CLI bug to fix.
 
@@ -167,12 +165,12 @@ Do not edit the Dockerfile, compose files, or add entrypoint scripts to "fix" st
 
 **Python fixtures** (`tests/conftest.py`): Session-scoped (the private Postgres and Redis, table lifecycle, test users), module-scoped (`test_api`, `test_api_logged_in`, `test_api_logged_in_admin`), function-scoped (`*_function` suffix for isolation).
 
-**Vue test layers**: `test:build` (TypeScript + Vite), `test:unit` (Vitest — store/composable tests *and* the `@pinia/testing` view integration tests; one script covers both layers), `test:e2e` (Playwright through Traefik, which `lifeops test e2e` runs inside the test stack). E2E tests ALWAYS run against test containers, never dev.
+**Vue test layers**: `test:build` (TypeScript + Vite), `test:unit` (Vitest — store/composable tests *and* the `@pinia/testing` view integration tests; one script covers both layers), `test:e2e` (Playwright through the Vite dev server's origin, which `lifeops test e2e` runs inside the test stack). E2E tests ALWAYS run against test containers, never dev.
 
 **Component integration tests** (`web/src/views/__tests__/`): Mount real Vue components with `createTestingPinia({ initialState, stubActions: true, createSpy: vi.fn })`. Verify rendering, conditional CSS classes, store action wiring, and modal props. Stub child components (modals, subnavs) and mock composables (`useNotifications`, `formatDate`).
 `stubActions: true` stubs every function a setup store returns, pure helpers included, so a helper a view calls while rendering lives at module level and is imported.
 
-**E2E smoke-only pattern**: E2E tests are trimmed to smoke-level — each page keeps: CORS/API check, page load, sidebar nav, one CRUD roundtrip. Interaction-heavy tests (edit modals, toggles, filters, search) live in component tests. Every E2E file has a comment pointing to its component test counterpart.
+**E2E smoke-only pattern**: E2E tests are trimmed to smoke-level — each page keeps: API check, page load, sidebar nav, one CRUD roundtrip. Interaction-heavy tests (edit modals, toggles, filters, search) live in component tests. Every E2E file has a comment pointing to its component test counterpart.
 
 **E2E assertion style**: Never assert on exact notification/log text (e.g., `toContainText('Duration added')`). Messages change format frequently and couple tests to implementation details. Assert on generic keywords that verify intent: `'added'`, `'deleted'`, `'completed'`. Test behavior, not message formatting.
 
@@ -188,7 +186,7 @@ Do not edit the Dockerfile, compose files, or add entrypoint scripts to "fix" st
 
 The Dockerfile is multi-stage (`base` → `development` | `testing` | `production`), so always pass `--target`; the production image runs non-root.
 Production is blue/green: `docker-compose.infra.yml` always runs, `docker-compose.app.yml` deploys as alternating colors, and Traefik reads the git-tracked `routing.yml` plus a generated `services.yml` pointing at the active color. Migrations must be backward-compatible. `docs/blue-green-deployment.md` § "Unsafe Operations" lists the changes that take two deploys, and a column's type is one of them: it changes through a new column, never in place. `varchar` to `text` is the exception, because that cast converts nothing.
-Traefik dynamic config is `deploy-containers/traefik/dynamic/`. Production's `web` router sends every path on life's hosts to the web container, whose Caddyfile sets the response headers. Dev and test send the app host to the Vite dev server and the API host to the API, with CORS and security headers as separate middlewares. `lifeops {dev,testing,prod} docker [service]` prints the merged compose; `./ops/lifeops ssl-manager` manages certificates.
+Production's Traefik dynamic config is `deploy-containers/traefik/dynamic/prod/`. Its `web` router sends every path on life's hosts to the web container, whose Caddyfile sets the response headers. The dev and test stacks run no Traefik: `docker-compose.dev.yml` and `docker-compose.test.yml` each stand alone, and `docker-compose.yml` is life-lxc's production. `lifeops {dev,testing,prod} docker [service]` prints the compose that each runs.
 
 ## Conventions
 
@@ -196,7 +194,7 @@ Traefik dynamic config is `deploy-containers/traefik/dynamic/`. Production's `we
 
 The `life` CLI is the programmatic data surface. The installed binary is **not** repo-aware: it targets its config file's `api`, which is **production** (`https://life.ichrisbirch.com`, Authelia OIDC bearer token), regardless of the working directory. So `life tasks list` from inside this repo reads **prod**, not the local dev stack.
 
-To read or write the **local dev** stack, hit the dev API directly (the `dev-authelia-sim` middleware adds the edge secret, so the request runs as the person with no token): `curl -sk https://api.docker.localhost/api/v1/tasks`. Pass `--api https://api.docker.localhost` if you need `life` itself pointed at dev.
+To read or write the **local dev** stack, call its one origin (the dev server's proxy adds the edge secret, so the request runs as the person with no token): `curl -s http://127.0.0.1:5173/api/v1/tasks`. Pass `--api http://127.0.0.1:5173` if you need `life` itself pointed at dev.
 
 ### Always "Cooking Technique", never the bare word "technique"
 
@@ -308,7 +306,7 @@ Every new API endpoint group **must** include a seeder script. No exceptions.
 
 A page is a Pinia store (`createLogger`, `ApiError`, `error: ref<ApiError | null>`), a `<script setup>` view that fetches in `onMounted` and reports through `useNotifications()`, a lazy-loaded route in `web/src/router.ts`, and an entry in `components/sidebarLinks.ts`.
 A layout that differs on a phone switches at `@include breakpoints.phone` in SCSS and `usePhoneViewport()` in script, which read one width.
-Unit tests mock the API with `vi.mock`; E2E runs through `app.test.localhost`, whose page calls `api.test.localhost` across origins, so CORS faults surface.
+Unit tests mock the API with `vi.mock`; E2E drives the test stack's one origin, where the page calls `/api/v1` through the dev server's proxy as production's page calls it through Caddy.
 
 ### Logging
 

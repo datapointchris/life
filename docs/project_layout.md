@@ -36,13 +36,10 @@ life/
 │   ├── life/          # Tests mirror source structure
 │   └── test_data/            # Fixed BASE_DATA model instances per dataset
 ├── deploy-containers/        # Docker deployment configs
-│   └── traefik/              # Traefik reverse proxy
-│       ├── certs/            # SSL certificates (mkcert for dev)
-│       ├── dynamic/          # Dynamic config (CORS, auth, security)
-│       └── scripts/          # Certificate management
+│   └── traefik/dynamic/prod/ # Production Traefik's routers and middlewares
 ├── docs/                     # MkDocs documentation
 ├── scripts/                  # Utility scripts (backup, restore)
-├── ops/                      # `lifeops` bash ops/deploy tool (dev/test/docker/routing/ssl)
+├── ops/                      # `lifeops` bash ops/deploy tool (dev/test/prod/stats)
 ├── cli/                      # `life` Go resource CLI — REST client over the API
 ├── docker-compose.yml        # Production config
 ├── docker-compose.dev.yml    # Development overrides (incl. Vue + path routing)

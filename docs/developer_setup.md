@@ -4,7 +4,6 @@
 
 - Docker Desktop
 - [uv](https://docs.astral.sh/uv/) (Python package manager)
-- [mkcert](https://github.com/FiloSottile/mkcert) (for local HTTPS certificates)
 
 ## Setup
 
@@ -22,17 +21,14 @@ cp .env.example .env
 # Install pre-commit hooks
 pre-commit install
 
-# Generate SSL certificates for local development
-./ops/lifeops ssl-manager generate dev
-
 # Start development environment
 ./ops/lifeops dev start
 ```
 
 ## Access
 
-- App: <https://app.docker.localhost/>
-- API: <https://api.docker.localhost/>
+The page and the API share one origin, <http://127.0.0.1:5173/>, with the API under `/api/v1`.
+`./ops/lifeops dev status` prints every address the stack publishes, each on 127.0.0.1.
 
 ## Secrets management
 

@@ -29,10 +29,9 @@ Welcome to the Life application documentation.
 - [Docker Compose](docker/docker-compose.md) - Service orchestration across environments
 - [Docker Quick Reference](docker/docker-quick-reference.md) - Common commands and troubleshooting
 
-### Traefik Reverse Proxy (Modern Implementation)
+### Traefik Reverse Proxy
 
-- **[CLI Management Guide](cli-traefik-usage.md)** - Simplified CLI interface with eliminated command duplication
-- **[Traefik Deployment Guide](traefik-deployment.md)** - Modern reverse proxy with mkcert browser-trusted certificates
+- **[Traefik in Production](traefik-deployment.md)** - Production's routing to the web container, and why dev and test run no Traefik
 
 ## DevOps
 
@@ -49,7 +48,7 @@ Welcome to the Life application documentation.
 
 ## Frontend
 
-The frontend is a Vue 3 SPA (TypeScript) in `web/`. In production the web image's Caddy serves it and proxies the API's paths to the API, and in dev it is a Vite dev server at `app.docker.localhost`.
+The frontend is a Vue 3 SPA (TypeScript) in `web/`. In production the web image's Caddy serves it and proxies the API's paths to the API, and in dev it is a Vite dev server at `http://127.0.0.1:5173` that proxies the same paths.
 
 - [Vue Frontend](vue-frontend.md) - Vue 3 architecture, testing, migration patterns, and the phone layout with the page a phone opens on
 - [CSS](css.md) - Styling guidelines and SCSS architecture (ITCSS)

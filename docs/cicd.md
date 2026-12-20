@@ -56,9 +56,8 @@ runs for that job. [Test Environment](testing/environment.md) covers how.
 ./ops/lifeops test e2e
 ```
 
-The job first writes `.env` and a self-signed certificate for
-`*.test.localhost`, because Traefik will not start without one. GitHub sets
-`CI=true`, and `lifeops` then adds `docker-compose.ci.yml` to the compose set.
+GitHub sets `CI=true`, and `lifeops` then adds `docker-compose.ci.yml` after
+`docker-compose.test.yml`.
 That file removes the API's Docker socket mount. `test e2e` passes `CI` into
 the web container, where the Playwright config retries a failed test and
 refuses `.only`.

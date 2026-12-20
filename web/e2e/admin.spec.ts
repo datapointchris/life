@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test'
 // because the Vue router guard checks auth.isAdmin before allowing /admin routes.
 
 test.describe('Admin Pages', () => {
-  test('API calls succeed through Traefik routing (CORS check)', async ({ page }) => {
+  test('API calls on the page succeed through the dev server proxy', async ({ page }) => {
     const apiErrors: string[] = []
     page.on('console', (msg) => {
       if (msg.type() === 'error' && msg.text().includes('request_')) {

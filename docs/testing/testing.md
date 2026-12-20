@@ -36,20 +36,11 @@ test calling `get_settings()` directly then gets that environment's settings.
 it builds, never on the cached object `get_settings()` returns.
 [Testing Configuration](test_configuration.md) covers what it does override.
 
-### Local DNS
+### No host names to resolve
 
-Traefik routes by host name, so a browser needs the names resolving. pytest
-does not, because it calls the API in-process.
-
-The `*.test.localhost` names need no host entry. The e2e suite resolves them
-inside the test stack, through Docker's DNS and a Chromium resolver rule. Only
-the dev stack's `*.docker.localhost` names, listed in
-[Quick Start](../quick-start.md), belong in `/etc/hosts`. Those are what a
-browser and `E2E_ENV=dev` need.
-
-```bash
-grep -E 'docker\.localhost' /etc/hosts
-```
+Neither stack needs an `/etc/hosts` entry. The dev stack serves
+`http://127.0.0.1:5173`, and a test stack serves `http://127.0.0.1:<port>` on a
+port Docker picks. pytest calls the API in-process.
 
 ### `pytest-xdist`
 

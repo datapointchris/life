@@ -134,9 +134,7 @@ nav:
       - Shopping List: shopping.md
   - DevOps:
       - Overview: devops/index.md
-      - Traefik:
-          - Deployment: traefik-deployment.md
-          - CLI Usage: cli-traefik-usage.md
+      - Traefik in Production: traefik-deployment.md
       - New Server Setup: devops/new_server.md
       - Homelab Deployment: homelab-deployment.md
       - New Database: devops/new_database.md
@@ -167,7 +165,6 @@ nav:
       - Docker Issues: troubleshooting/docker-issues.md
       - Testing Issues: troubleshooting/testing-issues.md
       - Database Issues: troubleshooting/database-issues.md
-      - SSL Certificates: troubleshooting/ssl-certificates.md
       - CLI Commands: troubleshooting/cli-commands.md
       - Development Setup: troubleshooting/development-issues.md
       - Deployment Issues: troubleshooting/deployment-issues.md

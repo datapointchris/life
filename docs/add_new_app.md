@@ -101,7 +101,7 @@ and appends a link missing from a user's saved order.
 ### 4. Tests
 
 - **Unit tests**: `web/src/stores/__tests__/widgets.test.ts` — mock API, test CRUD + error paths
-- **E2E tests**: `web/e2e/widgets.spec.ts` — Playwright through the test stack's Traefik at `app.test.localhost:8443`
+- **E2E tests**: `web/e2e/widgets.spec.ts` — Playwright inside the test stack, through its dev server's origin
 
 ### 5. Verify
 
@@ -180,7 +180,7 @@ the real command tree through `runTree` and asserts exit codes.
 
 ```bash
 task cli:lint && task cli:test
-life widgets list --api https://api.docker.localhost
+life widgets list --api http://127.0.0.1:5173
 ```
 
 The installed `life` targets the config file's `api`, which is production,

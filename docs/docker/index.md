@@ -1,7 +1,8 @@
 # Docker
 
 Life runs as a set of containers in every environment, orchestrated with
-Docker Compose and fronted by Traefik.
+Docker Compose. Production is fronted by Traefik, and dev and test by the web
+container's Vite dev server.
 
 `./ops/lifeops --help` is the command surface, covering dev, testing and
 production. These pages point at it rather than reproduce it. A `docker compose`
@@ -10,11 +11,9 @@ and nothing fails when it does.
 
 ## Services
 
-The services defined in `docker-compose.yml`:
-
 | Service     | What it is                        |
 | ----------- | --------------------------------- |
-| `traefik`   | Reverse proxy and TLS termination |
+| `traefik`   | Production's reverse proxy        |
 | `api`       | FastAPI backend                   |
 | `web`       | Vue 3 SPA, and the proxy to `api` |
 | `scheduler` | APScheduler background jobs       |
@@ -23,33 +22,32 @@ The services defined in `docker-compose.yml`:
 
 ## Compose files
 
-`docker-compose.yml` is the base, and dev, test and CI layer over it. Its own
-defaults are production ones, down to the `life-prod-` container names, so a
-service read out of the base alone is the production service. Blue/green does
-not use it: `docker-compose.infra.yml` and `docker-compose.app.yml` are
-standalone.
+Each file stands alone, except CI's, which `lifeops` adds over the test file.
+`docker-compose.yml` is life-lxc's single-color production, down to the
+`life-prod-` container names.
 
-| File                       | Environment                                        |
-| -------------------------- | -------------------------------------------------- |
-| `docker-compose.dev.yml`   | Local development                                  |
-| `docker-compose.test.yml`  | Each checkout's test stack, no ports published     |
-| `docker-compose.ci.yml`    | GitHub Actions, added by `lifeops` under `CI=true` |
-| `docker-compose.infra.yml` | Production Traefik, Postgres and Redis             |
-| `docker-compose.app.yml`   | Production api, vue and scheduler, one color       |
+| File                       | Environment                                                 |
+| -------------------------- | ----------------------------------------------------------- |
+| `docker-compose.yml`       | Single-color production on life-lxc                         |
+| `docker-compose.dev.yml`   | Local development, on fixed 127.0.0.1 ports                 |
+| `docker-compose.test.yml`  | Each checkout's test stack, on 127.0.0.1 ports Docker picks |
+| `docker-compose.ci.yml`    | GitHub Actions, added by `lifeops` under `CI=true`          |
+| `docker-compose.infra.yml` | Production Traefik, Postgres and Redis                      |
+| `docker-compose.app.yml`   | Production api, vue and scheduler, one color                |
 
-`lifeops {dev,testing,prod} docker [service]` prints the merged result for
-an environment. No single file shows that, because each one carries only its
-own overrides.
+`lifeops {dev,testing,prod} docker [service]` prints the resolved result for
+an environment.
 
 ## Environments
 
-Development is `https://app.docker.localhost/` with the API at
-`https://api.docker.localhost/`. Dev adds an `otel-collector` service, which
-takes every trace the stack makes at `https://otel.docker.localhost/`.
+Development serves the page and the API on one origin,
+`http://127.0.0.1:5173/`, with the API under `/api/v1`. Dev adds an
+`otel-collector` service, which takes the browser's traces at
+`http://127.0.0.1:14318`.
 [Logging](../logging-configuration.md#the-dev-stacks-collector) says where it
 sends them. pytest runs against its own Postgres and Redis.
-The e2e suite runs inside the checkout's test stack, which publishes no ports,
-so `https://app.test.localhost:8443/` resolves only there.
+The e2e suite runs inside the checkout's test stack, whose origin is
+`http://127.0.0.1:<port>` on a port Docker picks.
 
 Production runs on a self-hosted server, not locally. A push to `main` triggers
 a webhook that runs `scripts/deploy-homelab.sh`, which deploys the color that

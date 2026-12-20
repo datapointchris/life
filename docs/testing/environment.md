@@ -7,7 +7,7 @@ This document details how the test environments are configured, set up, and mana
 Two suites need two different environments, and neither environment is shared between checkouts.
 
 - **pytest** needs Postgres and Redis. Every session starts its own pair with [testcontainers](https://testcontainers-python.readthedocs.io/), on ports Docker picks, through `PrivateServices` in `tests/environment.py`. The API runs in-process through FastAPI's `TestClient`.
-- **Playwright** needs the whole app behind Traefik. It runs inside the checkout's test stack, a Docker Compose project that `./ops/lifeops test e2e` starts when it is down.
+- **Playwright** needs the whole app: the page, the API and their database. It runs inside the checkout's test stack, a Docker Compose project that `./ops/lifeops test e2e` starts when it is down.
 
 So two worktrees run either suite at the same time, and neither truncates the other's tables or serves the other's code.
 
@@ -36,20 +36,23 @@ It truncates every table, then re-inserts the rows the app cannot run without. T
 ## Playwright Runs Inside the Checkout's Test Stack
 
 ```text
-checkout A                          checkout B
-  lifeops test e2e                     lifeops test e2e
-    │ compose exec web                  │
-    ▼                                   ▼
-  project life-test-A                  project life-test-B
-    web (Playwright image)              web (Playwright image)
-      Chromium ── MAP → traefik:8443      Chromium ── MAP → traefik:8443
-      traefik ──→ api:8000                traefik ──→ api:8000
-              ──→ web:5173                        ──→ web:5173
-    postgres  redis  scheduler          postgres  redis  scheduler
-  nothing published to the host
+checkout A                              checkout B
+  lifeops test e2e                        lifeops test e2e
+    │ compose exec web                      │
+    ▼                                       ▼
+  project life-test-A                     project life-test-B
+    web (Playwright image)                  web (Playwright image)
+      Chromium ──→ 127.0.0.1:5173             Chromium ──→ 127.0.0.1:5173
+      Vite: the page                          Vite: the page
+            /api/* /.well-known/* /health           /api/* /.well-known/* /health
+              ──→ api:8000 + Life-Edge-Secret         ──→ api:8000 + Life-Edge-Secret
+    postgres  redis  scheduler              postgres  redis  scheduler
+  web, api on 127.0.0.1:<Docker-picked>   web, api on 127.0.0.1:<Docker-picked>
 ```
 
-`ops/lifeops` names the project `life-test-<checkout directory>`, lowercased to what compose accepts. Compose scopes the containers (`life-test-<checkout>-api`), the networks and the node_modules volume to it. Nothing is published to the host, so any number of stacks run side by side.
+`ops/lifeops` names the project `life-test-<checkout directory>`, lowercased to what compose accepts, and runs `docker-compose.test.yml` alone. Compose scopes the containers (`life-test-<checkout>-api`), the network and the node_modules volume to it. The web and api ports publish on 127.0.0.1 at host ports Docker picks, so any number of stacks run side by side. `testing start`, `restart`, `rebuild` and `status` print them, read from `docker compose port`.
+
+The page and the API share one origin, as they do in production. The web container's Vite dev server serves the page. `server.proxy` in `web/vite.config.ts` sends `/api/*`, `/.well-known/*` and `/health` to `LIFE_API_UPSTREAM`, the same paths production's Caddyfile sends. The proxy adds `Life-Edge-Secret` from the container's `EDGE_SECRET`, which compose fills from `tests/testing.env`, so each request runs as the person, as it does behind production's edge. The api port answers without the secret, so only a bearer token gets in there.
 
 The API and the scheduler run `life:life-test-<checkout>`, which the stack builds on its first start. So each stack's venv comes from its own checkout's lockfile, and a `testing rebuild` in one checkout reaches no other.
 
@@ -57,23 +60,17 @@ The installed `lifeops` is a symlink into the checkout that ran `lifeops install
 
 The browser runs inside the stack for one reason. Chromium in the host's network namespace watches the host's interfaces, and every container that starts or stops anywhere on the machine adds or removes one. Chromium reads that as a network change and aborts its in-flight requests with `ERR_NETWORK_CHANGED`. Inside the web container it sees only that container's interfaces.
 
-Three pieces route the in-stack browser to Traefik:
-
-- **Traefik listens on 8443**, so the URLs are the ones the app, the CORS origins and the CSP already name: `https://app.test.localhost:8443` and `https://api.test.localhost:8443`.
-- **Traefik carries the network aliases `api.test.localhost` and `app.test.localhost`.** Node's own requests in `e2e/global.setup.ts` resolve through Docker's DNS.
-- **`playwright.config.ts` launches Chromium with `--host-resolver-rules=MAP *.test.localhost traefik`.** Chromium answers every `*.localhost` name from loopback without asking DNS, so an alias alone never reaches it.
-
-Test Traefik reads its routers and services from files alone, `deploy-containers/traefik/dynamic/test/`. A Docker provider watches the whole daemon and would merge every checkout's `api` into one load balancer. `services.yml` names `http://api:8000` and `http://web:5173`, which resolve only on the project's own network.
-
 The web service runs Playwright's image, `mcr.microsoft.com/playwright:v<version>-noble`. That image carries Node and the browsers, so the dev server and the suite share one container and one node_modules. Its tag must equal `@playwright/test` in `web/package-lock.json`, because the package launches only its own browser build. `tests/playwright-image-version.bats` holds them level.
 
-`lifeops test e2e` runs `npx playwright test` there through `docker compose exec`, as your user, so traces and screenshots in `web/test-results/` are yours. The JSON report lands in `.test-reports/playwright-report.json`, through a bind mount of the checkout's `.test-reports/`. The container sets `LIFE_TEST_STACK=true`. Without it, `playwright.config.ts` refuses to run and names `./ops/lifeops test e2e`, so a host run fails at once, naming that command, rather than timing out against a stack the host cannot reach.
+`lifeops test e2e` runs `npx playwright test` there through `docker compose exec`, as your user, so traces and screenshots in `web/test-results/` are yours. The JSON report lands in `.test-reports/playwright-report.json`, through a bind mount of the checkout's `.test-reports/`. `playwright.config.ts` takes its `baseURL` from `LIFE_WEB_STACK_URL`, which `test e2e` sets to `http://127.0.0.1:5173`, the dev server beside the browser. Without it the config refuses to run and names `./ops/lifeops test e2e`.
 
-### What the host cannot do
+The SPA's `VITE_OTEL_ENDPOINT` is `http://otlp.invalid`, a name that never resolves. `e2e/telemetry.spec.ts` answers every OTLP post itself with `page.route`, and a test page opened from the host posts to no Collector.
 
-- Browse the test app. The dev stack is the one to browse.
-- Run Playwright headed or in UI mode against the test stack. Traces open on the host with `npx playwright show-trace`.
-- Reach the stack's Postgres or Redis by port. `docker exec -it life-test-<checkout>-postgres psql -U postgres life` is the way in, and `./ops/lifeops testing start` prints it.
+### What the host can and cannot do
+
+- Browse the test app at the web port `testing status` prints.
+- Run Playwright headed against it: `cd web && LIFE_WEB_STACK_URL=<that URL> npx playwright test --headed`. The browser then runs in the host's network namespace, so a container starting anywhere on the machine can abort its requests.
+- Not reach the stack's Postgres or Redis by port, because neither publishes one. `docker exec -it life-test-<checkout>-postgres psql -U postgres life` is the way in, and `./ops/lifeops testing start` prints it.
 
 ### Stack lifecycle
 
@@ -162,14 +159,14 @@ gh run view <run-id> --log-failed
 
 | File | Purpose |
 | --- | --- |
-| `docker-compose.yml` | Base service definitions, and the images pytest's services use |
-| `docker-compose.test.yml` | The per-checkout test stack: project-scoped names, no ports, Playwright's image for vue |
+| `docker-compose.yml` | life-lxc's production, and the images pytest's services use |
+| `docker-compose.test.yml` | The per-checkout test stack, standing alone: project-scoped names, 127.0.0.1 ports Docker picks, Playwright's image for web |
 | `docker-compose.ci.yml` | CI-specific overrides, added by `lifeops` under `CI=true` |
-| `deploy-containers/traefik/dynamic/test/` | Test Traefik's routers, services, middlewares and TLS |
+| `web/vite.config.ts` | The dev server's proxy of the API's paths, with the edge secret |
 | `tests/environment.py` | `PrivateServices`, pytest's Postgres and Redis |
 | `tests/conftest.py` | Pytest fixtures |
 | `tests/utils/database.py` | Test settings |
-| `web/playwright.config.ts` | The e2e suite's URLs and Chromium's resolver rule |
+| `web/playwright.config.ts` | The e2e suite, driving the origin `LIFE_WEB_STACK_URL` names |
 
 ## Fixtures Reference
 

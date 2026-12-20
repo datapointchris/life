@@ -344,11 +344,10 @@ services:
 ./ops/lifeops dev start
 
 # Or one service and its health-check dependencies
-docker compose --project-name life-dev \
-  -f docker-compose.yml -f docker-compose.dev.yml up api
+docker compose --project-name life-dev -f docker-compose.dev.yml up api
 ```
 
-The services are `traefik`, `postgres`, `redis`, `api`, `web` and `scheduler`.
+The services are `postgres`, `redis`, `otel-collector`, `api`, `web` and `scheduler`.
 `api` and `scheduler` declare `depends_on` with `condition: service_healthy`,
 so starting either one brings up Postgres and Redis first.
 
@@ -377,17 +376,18 @@ kill -9 $(lsof -t -i:8000)
 ```
 
 **Resolution:** stop whatever holds the port, or change the dev stack's host side
-in `docker-compose.dev.yml`. Each service there replaces the base file's
-mapping with `ports: !override`:
+in `docker-compose.dev.yml`, which stands alone:
 
 ```yaml
 services:
   api:
-    ports: !override
-      - "8010:8000"  # host port first
+    ports:
+      - "127.0.0.1:8010:8000"  # host port first
 ```
 
-The test stack publishes no ports, so it never takes one from the dev stack.
+The dev origin `http://127.0.0.1:5173` is also written in `ops/lib/urls.sh`, and
+`tests/urls.bats` fails when the two disagree. A test stack takes host ports
+Docker picks, so it never takes one from the dev stack.
 
 ## Debugging and Troubleshooting Tools
 

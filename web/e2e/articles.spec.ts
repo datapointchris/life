@@ -23,7 +23,7 @@ async function createArticle(page: import('@playwright/test').Page, title: strin
 // tests in src/views/__tests__/ArticlesView.test.ts
 
 test.describe('Articles Page', () => {
-  test('API calls succeed through Traefik routing (CORS check)', async ({ page }) => {
+  test('API calls on the page succeed through the dev server proxy', async ({ page }) => {
     const apiErrors: string[] = []
     page.on('console', (msg) => {
       if (msg.type() === 'error' && msg.text().includes('request_')) {

@@ -59,9 +59,9 @@ to agree with a compose file. Nothing builds an engine or a Redis client at impo
 writing the settings in the session fixture reaches every later connection.
 
 `protocol` is `http` because the suite calls the API in-process through
-FastAPI's `TestClient` rather than through Traefik. Playwright's end-to-end
-tests are the exception: they go through the test stack's Traefik, over HTTPS,
-which is what makes a CORS or middleware fault visible.
+FastAPI's `TestClient`. Playwright's end-to-end tests are the exception: they
+go through the test stack's Vite dev server, which proxies the API's paths as
+production's Caddy does, so a proxy or middleware fault is visible.
 [Test Environment](environment.md) covers both.
 
 ## Running tests

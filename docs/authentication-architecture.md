@@ -43,9 +43,10 @@ passes a browser request, the edge's `life-edge-secret` middleware adds
 - **The deploy's smoke call reaches the API inside its container**, not through
   the edge. `scripts/deploy-homelab.sh` has the container send its own
   `EDGE_SECRET`, and `life/api/smoke_tests.py` sends it to each in-process probe.
-- **The dev and test Traefik send a test value** from their
-  `dev-authelia-sim` and `test-authelia-sim` middlewares, which `tests/testing.env`
-  and `.env.example` also hold.
+- **The dev and test stacks' Vite dev server sends a test value** on each
+  request it proxies to the API (`web/vite.config.ts`). It reads the web
+  container's `EDGE_SECRET`, which compose fills from the dev `.env` or
+  `tests/testing.env`.
 
 ## A token is verified here, not at the edge
 
@@ -128,14 +129,13 @@ preflight stops a form-encoded POST.
 check Go's `net/http.CrossOriginProtection` makes:
 
 - `GET`, `HEAD` and `OPTIONS` pass;
-- an `Origin` that `TRUSTED_WRITE_ORIGINS` lists passes;
 - `Sec-Fetch-Site` of `same-origin` or `none` passes, and any other value is refused;
 - with no `Sec-Fetch-Site`, an `Origin` must name the request's own host;
 - a request with neither header came from no browser, and passes.
 
-Production serves the page and the API from one origin, so it trusts no other.
-The dev and test pages call the API from their own host, so each stack lists
-its page in `TRUSTED_WRITE_ORIGINS`.
+Every environment serves the page and the API from one origin, so no other
+origin is trusted. In dev and test the Vite dev server's proxy passes the
+browser's `Sec-Fetch-Site` and `Host` on, as production's Caddy does.
 
 ## A scoped client reaches only the routes its scopes list
 

@@ -31,8 +31,8 @@ Requires Docker, [uv](https://docs.astral.sh/uv/), Python 3.14 and Node 24.
 ./ops/lifeops dev health      # confirm the containers are up
 ```
 
-That serves the app at `https://app.docker.localhost/`, and the API with its
-Swagger docs at `https://api.docker.localhost/`.
+That serves the app and the API on one origin, `http://127.0.0.1:5173/`, with
+the API's Swagger docs at `http://127.0.0.1:5173/api/v1/docs`.
 
 `./ops/lifeops dev db seed --scale 1` fills the database with sample data.
 

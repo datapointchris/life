@@ -1,6 +1,6 @@
 # Vue 3 Frontend
 
-The life frontend is a Vue 3 SPA with TypeScript, in `web/`. In production the web image's Caddy serves it and proxies the API's paths to the API, so the page and the API share one origin. In dev it is a Vite dev server at `app.docker.localhost`, which Traefik sends every path on that host to.
+The life frontend is a Vue 3 SPA with TypeScript, in `web/`. In production the web image's Caddy serves it and proxies the API's paths to the API, so the page and the API share one origin. In dev and test it is a Vite dev server, which proxies the same API paths, so the page and the API share one origin there too: `http://127.0.0.1:5173` in dev.
 
 ## Architecture
 
@@ -15,7 +15,7 @@ The life frontend is a Vue 3 SPA with TypeScript, in `web/`. In production the w
 | HTTP | Axios | API calls, each traced as a client span that sends its traceparent |
 | Logging | consola | Structured logging matching structlog format |
 | Unit Tests | Vitest + Vue Test Utils | Store and component testing |
-| E2E Tests | Playwright | Full-stack testing through Traefik |
+| E2E Tests | Playwright | Full-stack testing through the dev server's origin |
 
 ## Key Infrastructure Files
 
@@ -26,17 +26,17 @@ The life frontend is a Vue 3 SPA with TypeScript, in `web/`. In production the w
 | `web/src/api/client.ts` | Axios with a client span and `traceparent` per request, structured logging, WeakMap metadata |
 | `web/src/utils/telemetry.ts` | OpenTelemetry: a trace per navigation and per later burst of requests, exported where the build set `VITE_OTEL_ENDPOINT` |
 | `web/src/stores/countdowns.ts` | Reference implementation for Pinia store with error handling |
-| `web/e2e/countdowns.spec.ts` | Reference E2E tests through real Traefik routing |
+| `web/e2e/countdowns.spec.ts` | Reference E2E tests through the dev server's proxy |
 
 ## Development
 
 ### Running the Vue Frontend
 
-The Vue service starts automatically with `./ops/lifeops dev start`. It runs as a Vite dev server on port 5173, proxied through Traefik at `app.docker.localhost`.
+The Vue service starts automatically with `./ops/lifeops dev start`. It runs as a Vite dev server on port 5173, published at `http://127.0.0.1:5173`, and proxies `/api/*`, `/.well-known/*` and `/health` to the API.
 
 ### Auth in Development
 
-Traefik's `dev-authelia-sim` middleware adds the `Life-Edge-Secret` header the production edge adds, so every API request runs as the person `PERSON_EMAIL` names. No login page or token management needed in dev.
+The dev server's proxy adds the `Life-Edge-Secret` header the production edge adds, from the `.env`'s `EDGE_SECRET`, so every API request runs as the person `PERSON_EMAIL` names. No login page or token management needed in dev.
 
 ### Auth in Production
 
@@ -71,9 +71,9 @@ Catches: Store logic errors, error handling paths, API response parsing.
 npm run test:e2e:ui     # Interactive UI, against the dev stack
 ```
 
-Catches: CORS failures, auth header issues, Traefik routing, real CRUD operations.
+Catches: proxy routing, auth header issues, real CRUD operations.
 
-E2E tests run through `app.test.localhost:8443`, whose page calls the API at `api.test.localhost:8443` across origins. Both names resolve only inside the test stack, where the suite runs.
+E2E tests drive the test stack's one origin, where the page calls `/api/v1` through the dev server's proxy, as production's page calls it through Caddy.
 
 The `phone` Playwright project reruns the specs its `testMatch` names on a Pixel 7 profile, at phone size and with touch. A page meant to be used from a phone adds its spec there.
 

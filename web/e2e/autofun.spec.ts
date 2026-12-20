@@ -8,7 +8,7 @@ const ERROR = '.flash-messages__message--error'
 // tests in src/views/__tests__/AutoFunView.test.ts
 
 test.describe('AutoFun Page', () => {
-  test('API calls succeed through Traefik routing (CORS check)', async ({ page }) => {
+  test('API calls on the page succeed through the dev server proxy', async ({ page }) => {
     const apiErrors: string[] = []
     page.on('console', (msg) => {
       if (msg.type() === 'error' && msg.text().includes('request_')) {

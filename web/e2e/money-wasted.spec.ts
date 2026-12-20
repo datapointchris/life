@@ -19,7 +19,7 @@ async function createMoneyWasted(page: import('@playwright/test').Page, item: st
 // src/views/__tests__/MoneyWastedView.test.ts
 
 test.describe('Money Wasted Page', () => {
-  test('API calls succeed through Traefik routing (CORS check)', async ({ page }) => {
+  test('API calls on the page succeed through the dev server proxy', async ({ page }) => {
     const apiErrors: string[] = []
     page.on('console', (msg) => {
       if (msg.type() === 'error' && msg.text().includes('request_')) {

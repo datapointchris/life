@@ -31,7 +31,7 @@ The architecture ensures that:
 pytest and Playwright each get an environment no other checkout shares.
 
 - **pytest** starts its own Postgres and Redis for every session, on ports Docker picks, and removes them when the session ends. The API runs in-process.
-- **Playwright** runs inside the checkout's own test stack, a compose project named `life-test-<checkout directory>` that publishes no ports. Its Postgres is on tmpfs, so `testing stop` empties it.
+- **Playwright** runs inside the checkout's own test stack, a compose project named `life-test-<checkout directory>` on 127.0.0.1 ports Docker picks. Its Postgres is on tmpfs, so `testing stop` empties it.
 
 [Test Environment](environment.md) covers both.
 
@@ -69,7 +69,7 @@ The Vue frontend uses a four-layer testing strategy:
 | Build | `vue-tsc` + `vite build` | TypeScript errors, missing imports |
 | Store/Unit | Vitest | Store logic, composables, utilities |
 | Component | Vitest + `@pinia/testing` | View rendering, store wiring, modals |
-| E2E | Playwright | CORS, Traefik routing, real CRUD |
+| E2E | Playwright | The dev server's proxy, real CRUD |
 
 ### Build Verification (`npm run test:build`)
 
@@ -98,9 +98,9 @@ Vitest with `@pinia/testing`. Mounts real Vue view components with controlled st
 
 ### E2E Tests (`./ops/lifeops test e2e`)
 
-Playwright tests running inside the checkout's test stack, through its Traefik at `https://app.test.localhost:8443`. Trimmed to smoke-only — each page keeps:
+Playwright tests running inside the checkout's test stack, against the one origin its dev server serves. Trimmed to smoke-only — each page keeps:
 
-- CORS/API reachability check
+- API reachability check
 - Page load with correct title
 - Sidebar nav active state
 - One CRUD roundtrip (create + delete)

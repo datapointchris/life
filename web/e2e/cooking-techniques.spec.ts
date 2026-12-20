@@ -7,7 +7,7 @@ const ERROR = '.flash-messages__message--error'
 // are covered by component tests in src/views/__tests__/CookingTechniquesView.test.ts
 
 test.describe('Cooking Techniques Page', () => {
-  test('API calls succeed through Traefik routing (CORS check)', async ({ page }) => {
+  test('API calls on the page succeed through the dev server proxy', async ({ page }) => {
     const apiErrors: string[] = []
     page.on('console', (msg) => {
       if (msg.type() === 'error' && msg.text().includes('request_')) {

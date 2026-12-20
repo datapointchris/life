@@ -153,4 +153,3 @@ LOG_LEVEL=INFO ./ops/lifeops testing restart
 
 - [Logging Configuration](../logging-configuration.md) - Full logging architecture details
 - [Test Environment Configuration](environment.md) - Test environment setup
-- [CLI Management Guide](../cli-traefik-usage.md) - CLI command reference

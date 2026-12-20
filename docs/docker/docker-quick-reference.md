@@ -1,29 +1,25 @@
 # Docker Quick Reference
 
 The grammar is `lifeops <environment> <verb>`, where the environment is `dev`,
-`testing` or `prod`. `test`, `stats`, `routing` and `ssl-manager` are tools
-rather than environments. Run any environment with no verb to see its own
+`testing` or `prod`. `test` and `stats` are tools rather than environments. Run any environment with no verb to see its own
 listing. `lifeops --help` lists all of them.
 
 This page covers the common cases. `--help` is the surface of record.
 
 ## URLs
 
-| Environment | App                               | API host                          |
-| ----------- | --------------------------------- | --------------------------------- |
-| Development | `https://app.docker.localhost`    | `https://api.docker.localhost`    |
-| Testing     | `https://app.test.localhost:8443` | `https://api.test.localhost:8443` |
-| Production  | `https://ichrisbirch.com`         | `https://ichrisbirch.com`         |
+| Environment | The page and the API                                             |
+| ----------- | ---------------------------------------------------------------- |
+| Development | `http://127.0.0.1:5173`                                          |
+| Testing     | `http://127.0.0.1:<port>`, which `lifeops testing status` prints |
+| Production  | `https://life.ichrisbirch.com`                                   |
 
-Every resource route is under `/api/v1` on the API host; `/health` is at its root.
+Every resource route is under `/api/v1` on that origin, and `/health` is at its root.
 
-The testing addresses resolve only inside a checkout's test stack, where the
-e2e suite runs. The stack publishes no ports to the host.
-
-Every environment goes through Traefik, so these are the addresses to use.
-Hitting a container's port on `localhost` skips the proxy. CORS and the auth
-middleware live in the proxy, so a request that works there can still fail in
-the browser.
+These are the addresses to use. In dev and test the Vite dev server's proxy
+adds the edge secret, as production's edge does, so each request runs as the
+person. The API's own published port skips the proxy, so it takes only a bearer
+token.
 
 ## Development
 
@@ -84,7 +80,6 @@ for instance. Both read the active color rather than choosing one.
 ## Tools
 
 ```bash
-./ops/lifeops ssl-manager <action> [env]
 ./ops/lifeops stats summary
 ./ops/lifeops install               # symlink to ~/.local/bin/lifeops
 ```

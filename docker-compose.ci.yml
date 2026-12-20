@@ -1,5 +1,5 @@
-# CI-specific overrides for GitHub Actions. `lifeops` adds this file to the
-# test stack's compose set when CI=true.
+# CI-specific overrides for GitHub Actions. `lifeops` adds this file after
+# docker-compose.test.yml when CI=true.
 
 services:
   # CI drops the docker.sock bind-mount that test.yml's api uses for the

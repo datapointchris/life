@@ -1,10 +1,15 @@
-# Test overrides — only what differs from base (docker-compose.yml)
-# Verify merged result: lifeops testing docker
+# The test stack, standing alone. `lifeops testing docker` prints what compose
+# reads.
 #
 # Every checkout runs this file as its own compose project, which `lifeops`
-# names `life-test-<checkout directory>`. Compose scopes the networks and
-# volumes to the project, and each container name starts with it. Nothing is
-# published to the host, so any number of these run side by side.
+# names `life-test-<checkout directory>`. Compose scopes the network and the
+# volume to the project, and each container name starts with it. The web and
+# api ports publish on 127.0.0.1 at host ports Docker picks, so any number of
+# these run side by side. `lifeops testing status` prints them.
+#
+# The page and the API share one origin. The web service's Vite dev server
+# serves the page and proxies the API's paths to the api service, adding the
+# Life-Edge-Secret that production's edge adds (web/vite.config.ts).
 #
 # The e2e browser runs inside the web container, which is where `lifeops test
 # e2e` starts it. A browser on the host shares the host's network namespace,
@@ -23,65 +28,32 @@
 # a stack's venv comes from its own checkout's lockfile whatever another
 # checkout last built. Its configuration is the suite's committed one, in place
 # of the checkout's .env.
+#
+# .venv is an anonymous volume, which Docker seeds from the image layer on
+# every new container, so rebuilding the image always produces a fresh venv. A
+# named volume would persist stale contents across rebuilds and break runtime
+# package resolution.
 x-test-app: &test-app
   image: life:${COMPOSE_PROJECT_NAME}
   build:
     context: .
     target: testing
-  env_file: !override
-    - tests/testing.env
+  env_file: tests/testing.env
+  working_dir: /app
+  restart: on-failure:3
 
 services:
-  # Traefik reads its routers and services from files alone. A Docker provider
-  # watches the whole daemon, so it would merge every checkout's `api` into one
-  # load balancer. Service names resolve only inside this project's networks.
-  #
-  # It listens on 8443 so the URLs are the ones the app, the CORS origins and
-  # the CSP already name. The aliases are for Node's requests in the e2e setup;
-  # Chromium sends every *.localhost name to loopback without asking DNS, so
-  # playwright.config.ts maps those names to `traefik` itself.
-  # Note: v3.6+ required for Docker 29+ API compatibility (auto-negotiation)
-  traefik:
-    container_name: ${COMPOSE_PROJECT_NAME}-traefik
-    command:
-      - "--ping=true"
-      - "--log.level=DEBUG"
-      - "--providers.file.directory=/etc/traefik/dynamic"
-      - "--providers.file.watch=true"
-      - "--entrypoints.websecure.address=:8443"
-      - "--entrypoints.websecure.http.tls.domains[0].main=*.test.localhost"
-    ports: !override []
-    volumes: !override
-      - ./deploy-containers/traefik/dynamic/test:/etc/traefik/dynamic:ro
-      - ./deploy-containers/traefik/certs:/etc/ssl/certs:ro
-    networks:
-      proxy:
-        aliases:
-          - api.test.localhost
-          - app.test.localhost
-      default: {}
-    restart: on-failure:3
-    healthcheck:
-      start_period: 30s
-      start_interval: 1s
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-        tag: "traefik-test"
-
   # Test database — tmpfs for speed, durability disabled
   postgres:
+    image: postgres:16-alpine
     container_name: ${COMPOSE_PROJECT_NAME}-postgres
-    environment: !override
+    environment:
       - POSTGRES_DB=life
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
       - PGDATA=/tmp/postgres
     tmpfs:
       - /tmp/postgres
-    volumes: !override []
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d life"]
       interval: 10s
@@ -112,14 +84,13 @@ services:
   # REDIS_PASSWORD empty to match: redis-py retries a refused AUTH with
   # backoff, so a password here turns every Redis call into seconds of waiting.
   redis:
+    image: redis:7-alpine
     container_name: ${COMPOSE_PROJECT_NAME}-redis
     command: >
       redis-server
       --save ""
       --appendonly no
       --loglevel warning
-    environment: !override []
-    volumes: !override []
     restart: on-failure:3
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -135,6 +106,8 @@ services:
         max-file: "3"
         tag: "redis-test"
 
+  # Published so a tool can reach the API without the dev server in between.
+  # A request there carries no Life-Edge-Secret, so only a bearer token gets in.
   api:
     <<: *test-app
     container_name: ${COMPOSE_PROJECT_NAME}-api
@@ -144,18 +117,25 @@ services:
       --port 8000
       --log-level debug
       --no-access-log
-    environment: !override
+    environment:
       - ENVIRONMENT=testing
       - FASTAPI_DEBUG=False
       - FASTAPI_TESTING=True
       - LOG_FORMAT=${LOG_FORMAT:-json}
       - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
       - LOG_COLORS=${LOG_COLORS:-true}
-    volumes: !override
+    volumes:
       - .:/app
       - /app/.venv
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    restart: on-failure:3
+      - /var/run/docker.sock:/var/run/docker.sock:ro  # For the docker_prune scheduled job
+    ports:
+      - target: 8000
+        host_ip: 127.0.0.1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 15s
@@ -163,7 +143,6 @@ services:
       start_period: 60s
       start_interval: 1s
       retries: 5
-    labels: !override []
     logging:
       driver: "json-file"
       options:
@@ -175,15 +154,14 @@ services:
     <<: *test-app
     container_name: ${COMPOSE_PROJECT_NAME}-scheduler
     command: python -m life.wsgi_scheduler
-    environment: !override
+    environment:
       - ENVIRONMENT=testing
       - LOG_FORMAT=${LOG_FORMAT:-json}
       - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
       - LOG_COLORS=${LOG_COLORS:-true}
-    volumes: !override
+    volumes:
       - .:/app
       - /app/.venv
-    restart: on-failure:3
     depends_on:
       api:
         condition: service_started
@@ -191,7 +169,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    working_dir: /app
+    healthcheck:
+      disable: true
     logging:
       driver: "json-file"
       options:
@@ -199,25 +178,31 @@ services:
         max-file: "3"
         tag: "scheduler-test"
 
-  # The Vite dev server, serving every path on app.test.localhost, in place of
-  # the production Caddy build. Its image is Playwright's, which carries Node
-  # and the browsers, so the e2e suite runs here against this stack. The tag
-  # matches @playwright/test in web/package-lock.json, and
+  # The Vite dev server, in place of the production Caddy build. Its image is
+  # Playwright's, which carries Node and the browsers, so the e2e suite runs
+  # here against this stack at http://127.0.0.1:5173. The tag matches
+  # @playwright/test in web/package-lock.json, and
   # tests/playwright-image-version.bats holds them level. A new checkout
   # installs node_modules from nothing, so the start period allows for a full
   # `npm install`.
   web:
     image: mcr.microsoft.com/playwright:v1.64.0-noble
-    build: !reset null
     container_name: ${COMPOSE_PROJECT_NAME}-web
     working_dir: /app
     command: sh -c "npm install && npm run dev"
-    environment: !override
-      - VITE_API_URL=https://api.test.localhost:8443/api/v1
-      # e2e/telemetry.spec.ts answers the SPA's OTLP posts with page.route.
-      - VITE_OTEL_ENDPOINT=https://otel.test.localhost:8443
-      - LIFE_TEST_STACK=true
+    environment:
+      - LIFE_API_UPSTREAM=api:8000
+      - EDGE_SECRET=${EDGE_SECRET:?tests/testing.env names the EDGE_SECRET the API checks}
+      # A name that never resolves, so a test page opened from the host posts
+      # to no Collector. e2e/telemetry.spec.ts answers the posts with page.route.
+      - VITE_OTEL_ENDPOINT=http://otlp.invalid
       - NPM_CONFIG_UPDATE_NOTIFIER=false
+    ports:
+      - target: 5173
+        host_ip: 127.0.0.1
+    depends_on:
+      api:
+        condition: service_started
     restart: on-failure:3
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5173/ || exit 1"]
@@ -228,11 +213,10 @@ services:
       retries: 3
     # `/.test-reports` is `../.test-reports` from /app, where the Playwright
     # config writes its JSON report, so the report lands in the checkout.
-    volumes: !override
+    volumes:
       - ./web:/app
       - web_test_node_modules:/app/node_modules
       - ./.test-reports:/.test-reports
-    labels: !override []
     logging:
       driver: "json-file"
       options:
@@ -240,27 +224,8 @@ services:
         max-file: "3"
         tag: "web-test"
 
-# Test volumes — override base names to isolate from prod/dev and from every
-# other checkout's stack.
-# .venv is an anonymous volume on api/scheduler (matches dev pattern) —
-# Docker seeds it from the image layer on every new container, so rebuilding
-# the image always produces a fresh venv. A named volume would persist stale
-# contents across rebuilds and break runtime package resolution.
+# Named apart from dev's and from every other checkout's stack.
 volumes:
-  postgres_data:
-    name: ${COMPOSE_PROJECT_NAME}-postgres-data
-    driver: local
-  redis_data:
-    name: ${COMPOSE_PROJECT_NAME}-redis-data
-    driver: local
   web_test_node_modules:
     name: ${COMPOSE_PROJECT_NAME}-web-node-modules
     driver: local
-
-# No `name:`, so compose prefixes each with the project.
-networks:
-  proxy:
-    external: false
-    driver: bridge
-  default:
-    driver: bridge

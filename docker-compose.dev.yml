@@ -1,76 +1,42 @@
-# Dev overrides — only what differs from base (docker-compose.yml)
-# Verify merged result: lifeops dev docker
+# The dev stack, standing alone: `lifeops dev` runs this file by itself as the
+# compose project life-dev. `lifeops dev docker` prints what compose reads.
+#
+# The page and the API share one origin, http://127.0.0.1:5173, as they do in
+# production. The web service's Vite dev server serves the page and proxies the
+# API's paths to the api service, adding the Life-Edge-Secret that production's
+# edge adds (web/vite.config.ts). Every port binds 127.0.0.1 alone, so nothing
+# here is reachable from another machine.
 #
 # `on-failure:3` stops a service after three failed starts, so a removed
 # checkout or a corrupt volume cannot restart-loop. Docker never restarts
 # these when the daemon starts, so after a reboot the stack stays down until
 # `lifeops dev start`.
 
-x-app-build: &app-build
+x-app: &app
   image: life:development
   build:
     context: .
     target: development
+  env_file: .env
+  working_dir: /app
+  restart: on-failure:3
+  volumes:
+    - .:/app
+    - /app/.venv
+    - /var/run/docker.sock:/var/run/docker.sock:ro  # For the docker_prune scheduled job
 
 services:
-  traefik:
-    container_name: life-dev-traefik
-    restart: on-failure:3
-    security_opt:
-      - no-new-privileges:true
-    ports: !override
-      - "80:80"
-      - "443:443"
-      - "8080:8080"
-    volumes: !override
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - ./deploy-containers/traefik/certs/dev.crt:/certs/tls.crt:ro
-      - ./deploy-containers/traefik/certs/dev.key:/certs/tls.key:ro
-      - ./deploy-containers/traefik/dynamic/dev:/etc/traefik/dynamic:ro
-    command:
-      - "--ping=true"
-      - "--entrypoints.web.address=:80"
-      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
-      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
-      - "--entrypoints.web.http.redirections.entrypoint.permanent=true"
-      - "--entrypoints.websecure.address=:443"
-      - "--entrypoints.websecure.http.tls=true"
-      - "--providers.file.directory=/etc/traefik/dynamic"
-      - "--providers.file.watch=true"
-      - "--providers.docker=true"
-      - "--providers.docker.exposedbydefault=false"
-      - "--providers.docker.network=life-dev-proxy"
-      - "--providers.docker.constraints=Label(`traefik.environment`,`development`)"
-      - "--api.dashboard=true"
-      - "--api.insecure=true"
-      - "--log.level=INFO"
-      - "--accesslog=true"
-      - "--accesslog.format=json"
-      - "--metrics.prometheus=true"
-    labels:
-      - "traefik.environment=development"
-      - "traefik.enable=true"
-      - "traefik.http.routers.dashboard.rule=Host(`dashboard.docker.localhost`)"
-      - "traefik.http.routers.dashboard.entrypoints=websecure"
-      - "traefik.http.routers.dashboard.service=api@internal"
-      - "traefik.http.routers.dashboard.tls=true"
-      - "traefik.http.middlewares.dashboard-auth.basicauth.users=${TRAEFIK_DASHBOARD_AUTH}"
-      - "traefik.http.routers.dashboard.middlewares=dashboard-auth@docker"
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-        tag: "traefik-dev"
-
   postgres:
+    image: postgres:16-alpine
     container_name: life-dev-postgres
-    environment: !override
+    environment:
       - POSTGRES_DB=life
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
-    ports: !override
-      - "5432:5432"
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
     command: >
       postgres
       -c log_destination=stderr
@@ -90,11 +56,13 @@ services:
         tag: "postgres-dev"
 
   redis:
+    image: redis:7-alpine
     container_name: life-dev-redis
-    ports: !override
-      - "6379:6379"
+    ports:
+      - "127.0.0.1:6379:6379"
     command: redis-server --save 60 1 --loglevel notice --maxmemory 256mb --maxmemory-policy allkeys-lru
-    environment: !override []
+    volumes:
+      - redis_data:/data
     restart: on-failure:3
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -111,7 +79,10 @@ services:
   # Every OTLP record the stack makes passes through here, stamped
   # deployment.environment.name=development. It goes on to
   # LIFE_OTEL_FORWARD_ENDPOINT, read from the shell or .env. Unset, the debug
-  # exporter prints each record in this service's log.
+  # exporter prints each record in this service's log. The browser posts to the
+  # published port, across origins as production's page does, and the
+  # Collector answers CORS itself. Host port 14318 leaves 4318 to a Collector
+  # the host may run.
   otel-collector:
     # The release the production Collector runs.
     image: otel/opentelemetry-collector-contrib:0.163.2
@@ -120,16 +91,11 @@ services:
     environment:
       # 4319 is the Collector's own printing receiver, which dev.yaml describes.
       - LIFE_OTEL_FORWARD_ENDPOINT=${LIFE_OTEL_FORWARD_ENDPOINT:-http://127.0.0.1:4319}
+    ports:
+      - "127.0.0.1:14318:4318"
     volumes:
       - ./deploy-containers/otel-collector/dev.yaml:/etc/otelcol-contrib/dev.yaml:ro
     restart: on-failure:3
-    networks:
-      - proxy
-      - default
-    labels:
-      - "traefik.environment=development"
-      - "traefik.enable=true"
-      - "traefik.http.services.otel-collector.loadbalancer.server.port=4318"
     logging:
       driver: "json-file"
       options:
@@ -137,39 +103,36 @@ services:
         max-file: "3"
         tag: "otel-collector-dev"
 
+  # Published so a tool can reach the API without the dev server in between.
+  # A request here carries no Life-Edge-Secret, so only a bearer token gets in.
   api:
-    <<: *app-build
+    <<: *app
     container_name: life-dev-api
     command: opentelemetry-instrument uvicorn life.wsgi_api:api --host 0.0.0.0 --port 8000 --reload --reload-dir life/api --reload-dir life/models --reload-dir life/schemas --log-level debug --no-access-log
-    environment: !override
+    environment:
       - ENVIRONMENT=development
       - FASTAPI_DEBUG=True
-      - PUBLIC_URL=https://api.docker.localhost
+      - PUBLIC_URL=http://127.0.0.1:5173
       - LOG_FORMAT=${LOG_FORMAT:-json}
       - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
       - LOG_COLORS=${LOG_COLORS:-true}
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
       - OTEL_SERVICE_NAME=life-api
     depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
       otel-collector:
         condition: service_started
-    ports: !override
-      - "8000:8000"
-    restart: on-failure:3
+    ports:
+      - "127.0.0.1:8000:8000"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
       timeout: 10s
       start_period: 5s
       retries: 3
-    volumes: !override
-      - .:/app
-      - /app/.venv
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    labels: !override
-      - "traefik.environment=development"
-      - "traefik.enable=true"
-      - "traefik.http.services.api.loadbalancer.server.port=8000"
     logging:
       driver: "json-file"
       options:
@@ -177,22 +140,23 @@ services:
         max-file: "3"
         tag: "api-dev"
 
-  # The Vite dev server, serving every path on app.docker.localhost.
-  # !reset clears the inherited build: key from docker-compose.yml (prod builds
-  # a Caddy image from web/Dockerfile). Without this, `docker compose build`
-  # tags the Caddy build output as node:24-alpine, corrupting the base image.
+  # The Vite dev server, serving every path on http://127.0.0.1:5173 and
+  # proxying the API's paths to LIFE_API_UPSTREAM with EDGE_SECRET as
+  # Life-Edge-Secret. The dev .env holds the EDGE_SECRET the API checks.
   web:
     image: node:24-alpine
-    build: !reset null
     container_name: life-dev-web
     working_dir: /app
     command: sh -c "npm install && npm run dev"
-    environment: !override
-      - VITE_API_URL=https://api.docker.localhost/api/v1
-      # The otel-collector service's OTLP/HTTP base URL, through Traefik.
-      - VITE_OTEL_ENDPOINT=https://otel.docker.localhost
-    ports: !override
-      - "5173:5173"
+    environment:
+      - LIFE_API_UPSTREAM=api:8000
+      - EDGE_SECRET=${EDGE_SECRET:?the dev .env names the EDGE_SECRET the API checks}
+      - VITE_OTEL_ENDPOINT=http://127.0.0.1:14318
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      api:
+        condition: service_started
     restart: on-failure:3
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5173/ || exit 1"]
@@ -200,13 +164,9 @@ services:
       timeout: 10s
       start_period: 30s
       retries: 3
-    volumes: !override
+    volumes:
       - ./web:/app
       - web_node_modules:/app/node_modules
-    labels: !override
-      - "traefik.environment=development"
-      - "traefik.enable=true"
-      - "traefik.http.services.web.loadbalancer.server.port=5173"
     logging:
       driver: "json-file"
       options:
@@ -215,10 +175,10 @@ services:
         tag: "web-dev"
 
   scheduler:
-    <<: *app-build
+    <<: *app
     container_name: life-dev-scheduler
     command: opentelemetry-instrument python -m life.wsgi_scheduler
-    environment: !override
+    environment:
       - ENVIRONMENT=development
       - LOG_FORMAT=${LOG_FORMAT:-json}
       - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
@@ -226,13 +186,14 @@ services:
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
       - OTEL_SERVICE_NAME=life-scheduler
     depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
       otel-collector:
         condition: service_started
-    restart: on-failure:3
-    volumes: !override
-      - .:/app
-      - /app/.venv
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+    healthcheck:
+      disable: true
     logging:
       driver: "json-file"
       options:
@@ -240,7 +201,7 @@ services:
         max-file: "3"
         tag: "scheduler-dev"
 
-# Dev volumes — override base names to isolate from prod
+# Named apart from production's and every test stack's.
 volumes:
   postgres_data:
     name: life-dev-postgres-data
@@ -251,11 +212,3 @@ volumes:
   web_node_modules:
     name: life-dev-web-node-modules
     driver: local
-
-networks:
-  proxy:
-    name: life-dev-proxy
-    external: false
-    driver: bridge
-  default:
-    driver: bridge

@@ -77,34 +77,7 @@ lifeops prod start       # Production environment
 - ✅ **Hidden complexity**: Users don't need to know about Traefik implementation
 - ✅ **Professional UX**: Follows industry-standard CLI design patterns
 
-### 3. SSL Manager Command Location
-
-**Problem**: Looking for SSL commands under `traefik` namespace
-
-**Error Messages**:
-
-```bash
-$ life traefik ssl-manager generate dev
-Unknown command: traefik
-```
-
-**Root Cause**: SSL manager is now a **top-level command**, not under `traefik`
-
-**Resolution**: Use ssl-manager as a top-level command
-
-```bash
-# WRONG (old location)
-life traefik ssl-manager generate dev
-
-# CORRECT (current location)
-lifeops ssl-manager generate dev
-lifeops ssl-manager info dev
-lifeops ssl-manager validate dev
-```
-
-**Why This Changed**: SSL management is a fundamental operation that applies to all environments, not just Traefik-specific functionality.
-
-### 4. Documentation References to Old Commands
+### 3. Documentation References to Old Commands
 
 **Problem**: Following outdated documentation that references `traefik-*` commands
 
@@ -120,11 +93,10 @@ lifeops ssl-manager validate dev
 | `life traefik status <env>` | `life <env> status` | Environment status |
 | `life traefik logs <env>` | `life <env> logs` | View logs |
 | `life traefik health <env>` | `life <env> health` | Health checks |
-| `life traefik ssl-manager <cmd>` | `lifeops ssl-manager <cmd>` | SSL management |
 
-**Prevention**: Always refer to the current [CLI Management Guide](../cli-traefik-usage.md) for up-to-date command references.
+**Prevention**: `./ops/lifeops --help` lists the commands that exist, and `./ops/lifeops <environment>` lists that environment's verbs.
 
-### 5. Help Command Not Showing Expected Options
+### 4. Help Command Not Showing Expected Options
 
 **Problem**: Looking for `traefik` in help output
 
@@ -143,9 +115,6 @@ lifeops help
 
 # Environment-specific help
 lifeops dev help
-
-# SSL manager help
-lifeops ssl-manager help
 ```
 
 **Expected Help Output**:
@@ -155,10 +124,9 @@ Available commands:
   dev start/stop/restart/status/logs/health    # Development environment
   testing start/stop/restart/status/logs/health # Testing environment
   prod start/stop/restart/status/logs/health    # Production environment
-  ssl-manager generate/info/validate            # SSL certificate management
 ```
 
-### 6. Script or Automation Using Old Commands
+### 5. Script or Automation Using Old Commands
 
 **Problem**: Automated scripts failing due to removed commands
 
@@ -323,7 +291,6 @@ lifeops prod build-test                 # Test production Docker build locally
 lifeops prod db backup|restore|list|init  # Database commands
 
 # Tools
-lifeops ssl-manager generate|validate|info [env]  # SSL certificates
 lifeops install                         # Symlink CLI to ~/.local/bin/life
 lifeops stats summary|code|tests|quality|activity|events|trends|churn  # Stats
 

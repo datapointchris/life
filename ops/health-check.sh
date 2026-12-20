@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Health check script for Traefik environments
+# Health check for one life environment: its containers, then its page and API
 # Usage: ./health-check.sh [dev|test|prod]
 
 set -e
@@ -41,7 +41,18 @@ get_urls() {
     dev)
       API_URL="$(life_service_url "$ENVIRONMENT" api)"
       APP_URL="$(life_service_url "$ENVIRONMENT" app)"
-      DASHBOARD_URL="$(life_service_url "$ENVIRONMENT" dashboard)"
+      API_HOST=""
+      APP_HOST=""
+      ;;
+    test)
+      # Docker picks each test stack's port, so the running web container says it.
+      local published
+      if ! published=$(docker port "${LIFE_TEST_PROJECT}-web" 5173 2>/dev/null | head -n 1) || [[ -z "$published" ]]; then
+        print_error "${LIFE_TEST_PROJECT}-web publishes no port 5173; is the stack running?"
+        return 1
+      fi
+      API_URL="http://${published}"
+      APP_URL="http://${published}"
       API_HOST=""
       APP_HOST=""
       ;;
@@ -50,7 +61,6 @@ get_urls() {
       # Cloudflare Tunnel routes external traffic, but we can test via localhost
       API_URL="http://localhost:80"
       APP_URL="http://localhost:80"
-      DASHBOARD_URL=""
       API_HOST="$(life_service_host prod api)"
       APP_HOST="$(life_service_host prod app)"
       ;;
@@ -102,33 +112,6 @@ check_url() {
   fi
 }
 
-# Check DNS resolution
-check_dns() {
-  local domain="$1"
-
-  print_info "Checking DNS resolution for $domain"
-
-  if host "$domain" >/dev/null 2>&1; then
-    local ip
-    ip=$(host "$domain" | grep "has address" | awk '{print $4}' | head -1)
-    if [ -n "$ip" ]; then
-      print_success "DNS: $domain resolves to $ip"
-      return 0
-    fi
-  fi
-
-  # Check /etc/hosts
-  if grep -q "$domain" /etc/hosts 2>/dev/null; then
-    local ip
-    ip=$(grep "$domain" /etc/hosts | awk '{print $1}' | head -1)
-    print_success "DNS: $domain found in /etc/hosts ($ip)"
-    return 0
-  fi
-
-  print_error "DNS: $domain does not resolve"
-  return 1
-}
-
 # Check Docker containers
 check_containers() {
   print_info "Checking Docker containers for $ENVIRONMENT environment"
@@ -138,7 +121,6 @@ check_containers() {
   case "$ENVIRONMENT" in
     dev)
       containers=(
-        "life-dev-traefik"
         "life-dev-api"
         "life-dev-web"
         "life-dev-postgres"
@@ -154,7 +136,6 @@ check_containers() {
         exit 1
       fi
       containers=(
-        "${LIFE_TEST_PROJECT}-traefik"
         "${LIFE_TEST_PROJECT}-api"
         "${LIFE_TEST_PROJECT}-web"
         "${LIFE_TEST_PROJECT}-postgres"
@@ -266,42 +247,13 @@ main() {
   check_containers
   echo ""
 
-  # The test stack publishes no ports, so its health checks are the whole
-  # verdict: api's probes /health and web's the dev server.
-  if [ "$ENVIRONMENT" = "test" ]; then
-    print_info "Health check completed for $ENVIRONMENT environment"
-    return 0
-  fi
+  get_urls || return 1
 
-  # Get URLs for the environment
-  get_urls
-
-  # Check DNS resolution for localhost domains.
-  if [ "$ENVIRONMENT" = "dev" ]; then
-    local domain_suffix service
-    domain_suffix=$(life_env_domain "$ENVIRONMENT")
-
-    while read -r service; do
-      check_dns "${service}.${domain_suffix}"
-    done < <(life_services)
-    echo ""
-  fi
-
-  # Check service endpoints (pass host header for production)
+  # In dev and test the page's own origin answers /health through the dev
+  # server's proxy, so one origin carries both checks. Production passes a
+  # Host header to its Traefik.
   check_url "API Health" "$API_URL/health" "" "200" "$API_HOST"
   check_url "App Frontend" "$APP_URL/" "" "200" "$APP_HOST"
-
-  echo ""
-
-  # Check dashboard with authentication
-  case "$ENVIRONMENT" in
-    dev)
-      check_url "Dashboard" "$DASHBOARD_URL/api/overview" "dev:devpass" "200"
-      ;;
-    prod)
-      print_info "Dashboard: Not exposed in production (security)"
-      ;;
-  esac
 
   echo ""
   print_info "Health check completed for $ENVIRONMENT environment"
@@ -309,7 +261,7 @@ main() {
 
 # Show help
 show_help() {
-  echo "Health Check Script for Traefik Environments"
+  echo "Health check for one life environment"
   echo ""
   echo "Usage: $0 [ENVIRONMENT]"
   echo ""
@@ -319,10 +271,8 @@ show_help() {
   echo "  prod    - Production environment"
   echo ""
   echo "This script checks:"
-  echo "  • Docker container status (all a test stack gets, since it publishes no ports)"
-  echo "  • DNS resolution (dev only)"
+  echo "  • Docker container status"
   echo "  • Service endpoints (API, App)"
-  echo "  • Dashboard access (dev only)"
 }
 
 # Check for help

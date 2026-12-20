@@ -140,7 +140,7 @@ A log record carries the trace of the span active when it was written, else of t
 
 #### The dev stack's Collector
 
-The dev stack runs an OpenTelemetry Collector of its own, the `otel-collector` service, configured by `deploy-containers/otel-collector/dev.yaml`. The dev api and scheduler send to it at `http://otel-collector:4318`, as `life-api` and `life-scheduler`. The browser reaches it through Traefik at `https://otel.docker.localhost`, which the dev `web` service passes as `VITE_OTEL_ENDPOINT`. Its receiver answers CORS for the dev app's origins, so the browser needs no token.
+The dev stack runs an OpenTelemetry Collector of its own, the `otel-collector` service, configured by `deploy-containers/otel-collector/dev.yaml`. The dev api and scheduler send to it at `http://otel-collector:4318`, as `life-api` and `life-scheduler`. The browser posts to its published port, `http://127.0.0.1:14318`, which the dev `web` service passes as `VITE_OTEL_ENDPOINT`. The host port is not 4318, so a Collector the host runs keeps that one. Its receiver answers CORS for the dev page's origin, so the browser needs no token.
 
 The Collector stamps every record `deployment.environment.name=development`, so dev records sit beside production's in one store and one filter separates them.
 
@@ -179,7 +179,7 @@ Use the CLI to view colored logs that persist across container restarts:
 ./ops/lifeops dev logs web
 ```
 
-The logs command uses a watch loop that automatically reconnects when containers restart, and supports filter flags described in [CLI Usage](cli-traefik-usage.md).
+The logs command uses a watch loop that automatically reconnects when containers restart, and supports the filter flags that `uv run ops/log_viewer.py --help` lists.
 
 ### Testing
 

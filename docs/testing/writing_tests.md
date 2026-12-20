@@ -144,7 +144,7 @@ def test_ui_interaction(page: Page):
 
 ### Vue Pages (TypeScript Playwright)
 
-Vue E2E tests live in `web/e2e/` and run through real Traefik routing at `https://app.docker.localhost`:
+Vue E2E tests live in `web/e2e/` and run inside the test stack, against the origin where its dev server serves the page and proxies the API:
 
 ```typescript
 import { test, expect } from '@playwright/test'

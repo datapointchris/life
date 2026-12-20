@@ -5,8 +5,6 @@ import { extractApiError } from './errors'
 
 const logger = createLogger('ApiClient')
 
-const apiUrl = import.meta.env.VITE_API_URL || 'https://api.docker.localhost/api/v1'
-
 // Request metadata lives outside Axios's config object, so no type augmentation is needed.
 interface RequestMeta {
   startTime: number
@@ -16,8 +14,9 @@ const requestMeta = new WeakMap<object, RequestMeta>()
 
 const inRequestContext = (meta: RequestMeta | undefined, log: () => void) => (meta ? meta.request.inContext(log) : log())
 
+// Every environment serves the API under the page's own origin.
 export const api = axios.create({
-  baseURL: apiUrl,
+  baseURL: '/api/v1',
   headers: {
     'Content-Type': 'application/json',
   },

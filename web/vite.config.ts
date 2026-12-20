@@ -1,6 +1,18 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type ProxyOptions } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
+
+// The dev server stands where production's web container does: it serves the
+// page and sends the API's paths to the API, so the page calls `/api/v1` on its
+// own origin in every environment. The paths are the ones web/Caddyfile.docker
+// sends to the API. It also adds the Life-Edge-Secret that production's edge
+// adds after its login, so each request runs as the person.
+const apiUpstream = `http://${process.env.LIFE_API_UPSTREAM || 'api:8000'}`
+const edgeSecret = process.env.EDGE_SECRET
+const toTheApi: ProxyOptions = {
+  target: apiUpstream,
+  headers: edgeSecret ? { 'Life-Edge-Secret': edgeSecret } : {},
+}
 
 export default defineConfig({
   plugins: [vue()],
@@ -19,10 +31,11 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 5173,
-    hmr: {
-      clientPort: 443,
-      protocol: 'wss',
-      path: '/__vite_hmr',
+    strictPort: true,
+    proxy: {
+      '/api/': toTheApi,
+      '/.well-known/': toTheApi,
+      '^/health$': toTheApi,
     },
   },
 })

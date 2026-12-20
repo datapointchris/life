@@ -103,10 +103,10 @@ EOF
   done
 }
 
-@test "test e2e runs Playwright in this stack's web container as the caller" {
+@test "test e2e runs Playwright in this stack's web container as the caller, against the dev server beside it" {
   run "$REPO_ROOT/ops/lifeops" test e2e e2e/tasks.spec.ts --trace on
   [ "$status" -eq 0 ]
-  grep -q "^compose --project-name ${PROJECT} .* exec --user $(id -u):$(id -g) --env HOME=/tmp -T web npx playwright test e2e/tasks.spec.ts --trace on\$" "$DOCKER_CALLS"
+  grep -q "^compose --project-name ${PROJECT} .* exec --user $(id -u):$(id -g) --env HOME=/tmp --env LIFE_WEB_STACK_URL=http://127.0.0.1:5173 -T web npx playwright test e2e/tasks.spec.ts --trace on\$" "$DOCKER_CALLS"
 }
 
 @test "under CI the stack takes the CI compose file and Playwright sees CI" {

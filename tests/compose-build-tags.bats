@@ -8,12 +8,13 @@
 # which applies anchors, !reset, !override and the order the files stack in.
 
 # Each set as its runner passes it: lifeops for prod, dev, test and infra, and
-# for ci when CI=true, and the blue/green deploy for app.
+# for ci when CI=true, and the blue/green deploy for app. The dev and test
+# files each stand alone.
 COMPOSE_SETS=(
   "docker-compose.yml"
-  "docker-compose.yml docker-compose.dev.yml"
-  "docker-compose.yml docker-compose.test.yml"
-  "docker-compose.yml docker-compose.test.yml docker-compose.ci.yml"
+  "docker-compose.dev.yml"
+  "docker-compose.test.yml"
+  "docker-compose.test.yml docker-compose.ci.yml"
   "docker-compose.infra.yml"
   "docker-compose.app.yml"
 )
@@ -26,9 +27,11 @@ setup() {
 # Prints each service that builds under an image name this project does not own.
 # An env_file only sets the container's environment, never the image it builds
 # under, so the .env a CI runner lacks is left unread. Compose 5 skips env files
-# under --no-env-resolution, and 2.x opens them anyway.
+# under --no-env-resolution, and 2.x opens them anyway. The files interpolate
+# from the suite's committed configuration, as the registry's compose projects
+# do, because a required ${VARIABLE:?} fails without one.
 foreign_builds() {
-  local args=() file resolved
+  local args=(--env-file tests/testing.env) file resolved
   for file in "$@"; do args+=(-f "$file"); done
   resolved=$(DEPLOY_COLOR=blue docker compose --project-name life-build-tags "${args[@]}" \
     config --no-env-resolution --format json 2>"$BATS_TEST_TMPDIR/compose.err") || {
@@ -55,7 +58,7 @@ foreign_builds() {
 @test "a lockfile change rebuilt in one checkout never reaches another's stack, because each project builds its own app image" {
   local project resolved images
   for project in life-test-one life-test-two; do
-    resolved=$(docker compose --project-name "$project" -f docker-compose.yml -f docker-compose.test.yml \
+    resolved=$(docker compose --project-name "$project" --env-file tests/testing.env -f docker-compose.test.yml \
       config --no-env-resolution --format json 2>"$BATS_TEST_TMPDIR/compose.err") || {
       cat "$BATS_TEST_TMPDIR/compose.err"
       return 1

@@ -29,20 +29,18 @@ tasks:
       - npm ci --prefix web
       - task: setup-local
 
-  # A worktree is a clean checkout, so everything gitignored is absent. Two
-  # things have no manifest to rebuild them from: .env is hand-written, and the
-  # traefik dev certs have no generator anywhere in the repo. Copying from the
-  # primary is the only source.
+  # A worktree is a clean checkout, so everything gitignored is absent. The
+  # hand-written .env has no manifest to rebuild it from, so the primary
+  # checkout's copy is the only source.
   #
   # PRIMARY is derived rather than configured. Every worktree shares the primary's
   # git directory, so --git-common-dir names it from anywhere, and running this in
   # the primary itself resolves to the same tree and no-ops.
   #
-  # The copied .env carries fixed ports (8000, 5432, 6379). Two worktrees
-  # running servers at once collide on all of them — edit the copy when that
-  # happens rather than assuming this handles it.
-  # A checkout cloned fresh, as CI's or a pod's is, has no .env or certs to
-  # copy, and its test stack makes the cert it needs.
+  # The dev stack is the compose project life-dev on fixed host ports, so one
+  # checkout's dev stack runs at a time. Each checkout's test stack takes
+  # ports Docker picks, and reads tests/testing.env rather than the .env.
+  # A checkout cloned fresh, as CI's or a pod's is, has no .env to copy.
   setup-local:
     desc: Copy in what git cannot carry, from the primary checkout, where it has it
     internal: true
@@ -53,8 +51,6 @@ tasks:
       - test "$(pwd)" = "{{.PRIMARY}}"
     cmds:
       - if [ -f {{.PRIMARY}}/.env ]; then cp -n {{.PRIMARY}}/.env .env; fi
-      - mkdir -p deploy-containers/traefik/certs
-      - for f in {{.PRIMARY}}/deploy-containers/traefik/certs/*.crt {{.PRIMARY}}/deploy-containers/traefik/certs/*.key; do if [ -f "$f" ]; then cp -n "$f" deploy-containers/traefik/certs/; fi; done
 
   test:
     desc: Run every suite but e2e — Python, the CLI and the frontend

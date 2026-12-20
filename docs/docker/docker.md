@@ -65,13 +65,13 @@ no-store`. A browser holding an old copy would keep loading the old bundle after
 a deploy. The hashed files under `/assets/` are cached for a year, and a name
 no release holds answers 404.
 
-`VITE_API_URL` is a build argument, not a runtime variable. Vite substitutes it
-into the bundle at build time, so changing it means rebuilding the image.
-Production passes `/api/v1`, on the same origin, which Caddy proxies to FastAPI unchanged.
+The SPA calls the API at `/api/v1` on its own origin in every environment, and
+Caddy proxies it to FastAPI unchanged.
 
 Dev and test never build this image. Their `web` service runs
 `npm install && npm run dev`, dev on `node:24-alpine` and test on Playwright's
 image, so Vite's dev server answers on port 5173 with hot module replacement.
+It proxies the same paths Caddy does (`web/vite.config.ts`).
 
 Caddy serves the frontend you deploy and Vite serves the one you develop
 against. So a fault in the SPA fallback, or anywhere else in
@@ -90,7 +90,7 @@ checks its routes instead.
 
 Production never builds on the server. `.github/workflows/release.yml` builds
 both images on a matrix: the root `Dockerfile` at `--target production`, and
-`web/Dockerfile`, whose `VITE_API_URL` defaults to `/api/v1`. It pushes
+`web/Dockerfile`, with production's `VITE_OTEL_ENDPOINT`. It pushes
 them to GHCR tagged `latest`, `sha-<7>` and `sha-<12>`, the commit's first seven
 and twelve characters. `docker-compose.app.yml` names those images and has no
 `build` section at all. So the deploy pulls a tested artifact rather than
