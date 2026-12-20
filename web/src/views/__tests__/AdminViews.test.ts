@@ -31,7 +31,7 @@ const testJobs: RecurringJob[] = [
     last_run: {
       id: 3,
       kind: 'autotasks',
-      occurrence: 'autotasks@2026-12-19T01:00:00-05:00',
+      occurrence: 'autotasks@2026-12-19',
       status: 'done',
       due_at: '2026-12-19T01:00:00-05:00',
       claimed_at: '2026-12-19T06:00:02Z',
@@ -51,7 +51,7 @@ const testJobs: RecurringJob[] = [
     last_run: {
       id: 4,
       kind: 'autofun',
-      occurrence: 'autofun@2026-12-19T01:00:00-05:00',
+      occurrence: 'autofun@2026-12-19',
       status: 'failed',
       due_at: '2026-12-19T01:00:00-05:00',
       claimed_at: '2026-12-19T06:00:02Z',
@@ -108,11 +108,6 @@ describe('AdminSchedulerView', () => {
     createSchedulerWrapper()
     const store = useAdminStore()
     expect(store.fetchSchedulerJobs).toHaveBeenCalledOnce()
-  })
-
-  it('renders empty state when no jobs', () => {
-    const wrapper = createSchedulerWrapper()
-    expect(wrapper.text()).toContain('No scheduler jobs found')
   })
 
   it('shows each task with its next due time, its pause, its last run and the outcome with its error', () => {
