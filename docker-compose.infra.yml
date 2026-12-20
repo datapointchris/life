@@ -12,7 +12,7 @@ services:
   # Routes traffic to blue or green app containers via file provider (routing.yml)
   # Note: v3.6+ required for Docker 29+ API compatibility (auto-negotiation)
   traefik:
-    image: traefik:v3.6
+    image: traefik:v3.8@sha256:1701c98c915dcfb1e7b38d2aac9b0ac9e0383c7f6fbc5a41bea5a8b5bef183ec
     container_name: life-infra-traefik
     ports:
       - "80:80"
