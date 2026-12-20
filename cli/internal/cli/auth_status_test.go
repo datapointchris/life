@@ -19,7 +19,7 @@ func statusOutput(r statusReport) string {
 }
 
 func TestPrintStatus_NotLoggedInNamesTheLoginCommand(t *testing.T) {
-	got := statusOutput(statusReport{ClientID: "life-cli-archlinux"})
+	got := statusOutput(statusReport{ClientID: goclilogin.Setting{Value: "life-cli-archlinux"}})
 	if !strings.Contains(got, "life auth login") {
 		t.Errorf("got %q, want the login command named", got)
 	}
@@ -28,8 +28,8 @@ func TestPrintStatus_NotLoggedInNamesTheLoginCommand(t *testing.T) {
 func TestPrintStatus_RejectedNamesTheLoginCommand(t *testing.T) {
 	got := statusOutput(statusReport{
 		LoggedIn: true,
-		ClientID: "life-cli-archlinux",
-		Issuer:   "https://auth.example.com",
+		ClientID: goclilogin.Setting{Value: "life-cli-archlinux"},
+		Issuer:   goclilogin.Setting{Value: "https://auth.example.com"},
 		Session:  goclilogin.SessionRejected,
 	})
 	if !strings.Contains(got, "life auth login") {
@@ -43,8 +43,8 @@ func TestPrintStatus_RejectedNamesTheLoginCommand(t *testing.T) {
 func TestPrintStatus_UnverifiedSaysWhyItCouldNotAnswer(t *testing.T) {
 	got := statusOutput(statusReport{
 		LoggedIn:  true,
-		ClientID:  "life-cli-archlinux",
-		Issuer:    "https://auth.example.com",
+		ClientID:  goclilogin.Setting{Value: "life-cli-archlinux"},
+		Issuer:    goclilogin.Setting{Value: "https://auth.example.com"},
 		ExpiresAt: "2026-08-22T06:13:47-04:00",
 		Expired:   true,
 		Session:   goclilogin.SessionUnverified,

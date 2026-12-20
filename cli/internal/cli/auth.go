@@ -226,15 +226,18 @@ type statusReport struct {
 	LoggedIn bool `json:"logged_in"`
 	// Configured is false when the config file lacks a value, which ConfigFile
 	// names and the empty fields below show.
-	Configured bool                    `json:"configured"`
-	ConfigFile string                  `json:"config_file"`
-	Type       credentialType          `json:"type"`
-	API        string                  `json:"api"`
-	ClientID   string                  `json:"client_id"`
-	Issuer     string                  `json:"issuer"`
-	ExpiresAt  string                  `json:"expires_at,omitempty"`
-	Expired    bool                    `json:"expired"`
-	Session    goclilogin.SessionState `json:"session"`
+	Configured bool           `json:"configured"`
+	ConfigFile string         `json:"config_file"`
+	Type       credentialType `json:"type"`
+	// API, ClientID and Issuer are the settings whole, value and source, in
+	// the shape `config show --json` gives them, so a script reads each at
+	// one path whichever command it called.
+	API       goclilogin.Setting      `json:"api"`
+	ClientID  goclilogin.Setting      `json:"client_id"`
+	Issuer    goclilogin.Setting      `json:"issuer"`
+	ExpiresAt string                  `json:"expires_at,omitempty"`
+	Expired   bool                    `json:"expired"`
+	Session   goclilogin.SessionState `json:"session"`
 
 	// Backend is where the token is kept. A host with no OS keyring stores it
 	// in a mode-600 file instead, and that is worth saying out loud.
@@ -265,9 +268,9 @@ func newAuthStatusCommand() *cobra.Command {
 				Configured: loadErr == nil,
 				ConfigFile: deployment.Path,
 				Type:       authorizedUser,
-				API:        deployment.API.Value,
-				ClientID:   deployment.ClientID.Value,
-				Issuer:     deployment.Issuer.Value,
+				API:        deployment.API,
+				ClientID:   deployment.ClientID,
+				Issuer:     deployment.Issuer,
 			}
 			switch {
 			case deployment.HandsTokens():
@@ -387,15 +390,15 @@ func printStatus(out io.Writer, r statusReport, d goclilogin.Deployment) {
 	case r.Type == externalAccount:
 		_, _ = fmt.Fprintf(out, "token_command printed no access_token. Run %q yourself to see what it prints.\n", d.TokenCommand)
 	case r.Type == serviceAccount && r.Session == goclilogin.SessionRejected:
-		_, _ = fmt.Fprintf(out, "Service client refused by %s. Check client_id in the config file, and %s.\n", r.Issuer, config.ClientSecretEnv)
+		_, _ = fmt.Fprintf(out, "Service client refused by %s. Check client_id in the config file, and %s.\n", r.Issuer.Value, config.ClientSecretEnv)
 	case r.Type == serviceAccount && r.Session == goclilogin.SessionUnverified:
-		_, _ = fmt.Fprintf(out, "Service client configured; %s could not be reached.\n", r.Issuer)
+		_, _ = fmt.Fprintf(out, "Service client configured; %s could not be reached.\n", r.Issuer.Value)
 	case r.Type == serviceAccount:
 		_, _ = fmt.Fprintln(out, "Service client (client credentials)")
 	case !r.LoggedIn:
-		_, _ = fmt.Fprintf(out, "Not logged in as %s. Run `life auth login` to authenticate.\n", r.ClientID)
+		_, _ = fmt.Fprintf(out, "Not logged in as %s. Run `life auth login` to authenticate.\n", r.ClientID.Value)
 	case r.Session == goclilogin.SessionRejected:
-		_, _ = fmt.Fprintf(out, "Session rejected by %s. Run `life auth login` to authenticate.\n", r.Issuer)
+		_, _ = fmt.Fprintf(out, "Session rejected by %s. Run `life auth login` to authenticate.\n", r.Issuer.Value)
 	default:
 		_, _ = fmt.Fprintln(out, "Logged in")
 	}
@@ -417,6 +420,6 @@ func printStatus(out io.Writer, r statusReport, d goclilogin.Deployment) {
 		_, _ = fmt.Fprintf(out, "  %-11s%s — no OS keyring on this host\n", "storage", r.Backend)
 	}
 	if r.Type != serviceAccount && r.Session == goclilogin.SessionUnverified {
-		_, _ = fmt.Fprintf(out, "  %-11sunverified — %s could not be reached\n", "session", r.Issuer)
+		_, _ = fmt.Fprintf(out, "  %-11sunverified — %s could not be reached\n", "session", r.Issuer.Value)
 	}
 }
