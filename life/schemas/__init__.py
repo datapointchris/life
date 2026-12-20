@@ -1,6 +1,4 @@
 from life.schemas import admin as admin
-from life.schemas.admin_settings import AdminSettings
-from life.schemas.admin_settings import AdminSettingsUpdate
 from life.schemas.article import Article
 from life.schemas.article import ArticleBulkImport
 from life.schemas.article import ArticleConflict
@@ -117,13 +115,9 @@ from life.schemas.task import TaskCreate
 from life.schemas.task import TaskDrop
 from life.schemas.task import TaskUpdate
 from life.schemas.user import User
-from life.schemas.user import UserCreate
-from life.schemas.user import UserUpdate
 
 __all__ = [
     'admin',
-    'AdminSettings',
-    'AdminSettingsUpdate',
     'Article',
     'ArticleBulkImport',
     'ArticleConflict',
@@ -240,6 +234,4 @@ __all__ = [
     'TaskDrop',
     'TaskUpdate',
     'User',
-    'UserCreate',
-    'UserUpdate',
 ]

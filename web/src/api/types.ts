@@ -34,12 +34,9 @@ export interface UserPreferences {
 
 export interface User {
   id: number
-  alternative_id: number
   name: string
   email: string
-  is_admin: boolean
   created_on: string
-  last_login?: string
   preferences: UserPreferences
 }
 
@@ -734,94 +731,9 @@ export interface SchedulerJobRun {
   error_message: string | null
 }
 
-export interface DockerContainerStatus {
-  name: string
-  status: string
-  started_at: string | null
-  image: string
-}
-
-export interface TableRowCount {
-  schema_name: string
-  table_name: string
-  row_count: number
-}
-
-export interface DatabaseStats {
-  tables: TableRowCount[]
-  total_size_mb: number
-  active_connections: number
-}
-
-export interface RedisStats {
-  key_count: number
-  memory_used_human: string
-  connected_clients: number
-  uptime_seconds: number
-}
-
-export interface DiskUsage {
-  total_gb: number
-  used_gb: number
-  free_gb: number
-  percent_used: number
-}
-
-export interface ServerInfo {
-  environment: string
-  api_url: string
-  server_time: string
-  deploy_color: string | null
-}
-
-export interface SystemHealth {
-  server: ServerInfo
-  docker: DockerContainerStatus[] | null
-  database: DatabaseStats | null
-  redis: RedisStats | null
-  disk: DiskUsage
-}
-
-export interface RecentError {
-  timestamp: string
-  method: string
-  path: string
-  status: number
-  duration_ms: number
-  request_id: string
-}
-
 export interface EnvironmentConfigSection {
   name: string
   settings: Record<string, unknown>
-}
-
-export interface SmokeTestResult {
-  path: string
-  name: string
-  status_code: number | null
-  response_time_ms: number
-  passed: boolean
-  error: string | null
-}
-
-export interface SmokeTestReport {
-  run_at: string
-  environment: string
-  total: number
-  passed: number
-  failed: number
-  duration_ms: number
-  all_passed: boolean
-  results: SmokeTestResult[]
-}
-
-export interface AdminSettings {
-  is_signup_open: boolean
-}
-
-export interface AdminSettingsUpdate {
-  is_signup_open?: boolean
 }
 
 // --- Recipe ---

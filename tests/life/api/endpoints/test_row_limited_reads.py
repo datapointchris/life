@@ -58,7 +58,6 @@ READ_IDS = [endpoint for endpoint, _ in LIMITED_READS]
 # answers something a cap would make wrong rather than shorter:
 #
 #   /admin/config         a config block, not a paged collection
-#   /admin/system/health  one status report
 #   /strains/vocabulary   the whole declared vocabulary, which a client reads to
 #                         build its dropdowns — a short one offers fewer values
 #   /recipes/vocabulary   every value a recipe's closed fields accept, for the
@@ -73,8 +72,6 @@ READ_IDS = [endpoint for endpoint, _ in LIMITED_READS]
 UNCAPPED_READS = {
     '/admin/config',
     '/admin/scheduler/jobs',
-    '/admin/system/errors',
-    '/admin/system/health',
     '/articles/search',
     '/autofun',
     '/books/search',

@@ -24,10 +24,8 @@ function userIn(timezone: string | null): User {
   }
   return {
     id: 1,
-    alternative_id: 1,
     name: 'Zone',
     email: 'zone@example.com',
-    is_admin: false,
     created_on: '2026-01-01T00:00:00Z',
     preferences: preferences as UserPreferences,
   }

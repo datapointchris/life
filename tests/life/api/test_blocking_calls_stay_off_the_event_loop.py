@@ -120,7 +120,6 @@ HELD_CALLS = [
         'test_api_logged_in_admin',
         id='goodreads',
     ),
-    pytest.param('docker.from_env', 'GET', '/admin/system/health', {}, 'test_api_logged_in_admin', id='admin-health'),
 ]
 
 

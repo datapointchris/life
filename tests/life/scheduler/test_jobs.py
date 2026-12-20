@@ -3,10 +3,12 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from freezegun import freeze_time
+from sqlalchemy import delete
 from sqlalchemy import select
 
 from life import models
 from life.database.session import create_session
+from life.person import the_person
 from life.scheduler import jobs
 from tests.util import show_status_and_response
 from tests.utils.database import delete_test_data
@@ -150,28 +152,56 @@ def test_check_and_run_autotasks_completing_frees_a_slot(test_api_logged_in):
     assert len(after) == 12, after
 
 
-def set_admin_zone(zone: str | None) -> None:
+@pytest.fixture
+def person_preferences():
+    """Merge preferences into the person's row for one test, then put back what the row held."""
     with create_session(test_settings) as session:
-        for admin in session.scalars(select(models.User).where(models.User.is_admin.is_(True))):
-            admin.preferences = {**(admin.preferences or {}), 'timezone': zone}
+        held = dict(the_person(session, test_settings).preferences or {})
+
+    def merge(**preferences) -> None:
+        with create_session(test_settings) as session:
+            person = the_person(session, test_settings)
+            person.preferences = {**(person.preferences or {}), **preferences}
+            session.commit()
+
+    yield merge
+    with create_session(test_settings) as session:
+        the_person(session, test_settings).preferences = held
         session.commit()
 
 
 @pytest.fixture
-def admin_in_new_york():
-    set_admin_zone('America/New_York')
+def person_in_new_york(person_preferences):
+    person_preferences(timezone='America/New_York')
+
+
+@pytest.fixture
+def fun_items():
+    with create_session(test_settings) as session:
+        session.add_all(models.AutoFun(name=f'Fun item {n}') for n in range(3))
+        session.commit()
     yield
-    set_admin_zone(None)
-
-
-def test_the_scheduler_calendar_is_the_admins_zone(admin_in_new_york):
     with create_session(test_settings) as session:
-        assert jobs.admin_calendar_zone(session) == ZoneInfo('America/New_York')
+        session.execute(delete(models.AutoFunActiveTask))
+        session.execute(delete(models.AutoFun))
+        session.commit()
 
 
-def test_the_scheduler_calendar_is_utc_before_the_admin_has_a_zone():
+def test_the_daily_tasks_read_the_persons_zone_and_autofun_settings(test_api_logged_in, person_preferences, fun_items):
+    person_preferences(timezone='America/New_York', autofun={'max_concurrent': 2, 'task_window_days': 9})
+
     with create_session(test_settings) as session:
-        assert jobs.admin_calendar_zone(session) == ZoneInfo('UTC')
+        assert jobs.person_calendar_zone(session, test_settings) == ZoneInfo('America/New_York')
+    jobs.check_and_run_autofun(test_settings)
+
+    fun_tasks = [task for task in all_tasks(test_api_logged_in) if task['name'].startswith('Fun item')]
+    assert len(fun_tasks) == 2, fun_tasks
+    assert {task['window_days'] for task in fun_tasks} == {9}
+
+
+def test_the_scheduler_calendar_is_utc_before_the_person_has_a_zone():
+    with create_session(test_settings) as session:
+        assert jobs.person_calendar_zone(session, test_settings) == ZoneInfo('UTC')
 
 
 DAILY_NAME = 'Daily template last run at 10:00 in New York'
@@ -195,7 +225,7 @@ def spawned_from_daily_template(client) -> list[dict]:
     return [task for task in client.get('/tasks', params={'status': 'all'}).json() if task['name'] == DAILY_NAME]
 
 
-def test_an_autotask_is_due_by_the_admins_calendar(test_api_logged_in, admin_in_new_york):
+def test_an_autotask_is_due_by_the_persons_calendar(test_api_logged_in, person_in_new_york):
     """02:00 UTC on the 21st is 22:00 on the 20th in New York, the day the template last ran."""
     insert_daily_template_run_on_the_20th()
 
@@ -205,7 +235,7 @@ def test_an_autotask_is_due_by_the_admins_calendar(test_api_logged_in, admin_in_
     assert spawned_from_daily_template(test_api_logged_in) == []
 
 
-def test_an_autotask_is_due_by_utc_before_the_admin_has_a_zone(test_api_logged_in):
+def test_an_autotask_is_due_by_utc_before_the_person_has_a_zone(test_api_logged_in):
     insert_daily_template_run_on_the_20th()
 
     with freeze_time(dt.datetime(2026, 8, 21, 2, tzinfo=dt.UTC)):

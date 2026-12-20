@@ -12,7 +12,7 @@ test.describe('Profile Page', () => {
     await expect(page.locator('h2', { hasText: 'Profile' })).toBeVisible()
     await expect(page.locator('dt', { hasText: 'Name' })).toBeVisible()
     await expect(page.locator('dt', { hasText: 'Email' })).toBeVisible()
-    await expect(page.locator('dt', { hasText: 'Role' })).toBeVisible()
+    await expect(page.locator('dt', { hasText: 'Member Since' })).toBeVisible()
   })
 
   test('settings sections are visible on profile page', async ({ page }) => {

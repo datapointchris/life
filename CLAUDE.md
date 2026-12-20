@@ -99,9 +99,8 @@ nothing leaves it. `tests/life/services/test_outbound_http_is_the_only_http_clie
 fails on an HTTP client imported anywhere else in `life/`, naming the file and
 line; a new exception goes in its `ALLOWED` with the reason.
 
-Two subprocesses are sanctioned: the one in `scheduler/jobs.py`, and the Claude
-Code CLI that `claude-agent-sdk` starts for each call from
-`ai/assistants/anthropic.py`.
+One subprocess is sanctioned: the Claude Code CLI that `claude-agent-sdk`
+starts for each call from `ai/assistants/anthropic.py`.
 
 ### What a Dependency Can Reach
 

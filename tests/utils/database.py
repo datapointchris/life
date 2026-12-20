@@ -198,25 +198,14 @@ def get_test_login_users() -> list[dict]:
     # NOTE: These have to be dicts, if they are models.User objects, they will be incorrect
     # when called after the first module that uses them because they will change somehow (sqlalchemy bullshit magic)
 
-    # Sacrificial test user is inserted first to be deleted when testing the users endpoint,
-    # so as not to delete the login users
-
     return [
-        {
-            'name': 'Test User to be Sacrificed for Delete Test',
-            'email': 'sacrifice@testgods.com',
-            'password': 'repentance',
-        },
         {
             'name': 'Test Login Regular User',
             'email': 'testloginregular@testuser.com',
-            'password': 'regularpassword',
         },
         {
             'name': 'Test Login Admin User',
             'email': 'testloginadmin@testadmin.com',
-            'password': 'adminpassword',
-            'is_admin': True,
         },
     ]
 

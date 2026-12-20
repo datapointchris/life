@@ -1,6 +1,5 @@
 import datetime as dt
 import enum
-import random
 from typing import Any
 
 from sqlalchemy import BigInteger
@@ -9,15 +8,11 @@ from sqlalchemy import DateTime
 from sqlalchemy import Identity
 from sqlalchemy import Integer
 from sqlalchemy import Text
-from sqlalchemy import event
-from sqlalchemy import inspect
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import validates
 from sqlalchemy_json import mutable_json_type
-from werkzeug.security import check_password_hash
-from werkzeug.security import generate_password_hash
 
 from life.database.base import Base
 from life.iana_zone import refuse_unknown_zone
@@ -191,36 +186,19 @@ class User(Base):
     __tablename__ = 'users'
 
     @staticmethod
-    def generate_63_bit_int():
-        """Generate a 63-bit integer to use as alternative_id.
-
-        63 bits to ensure it will fit inside Postgres BigInt column
-        """
-        return random.getrandbits(63)
-
-    @staticmethod
     def default_preferences():
         return DEFAULT_USER_PREFERENCES
 
     id: Mapped[int] = mapped_column(Integer, Identity(always=True), primary_key=True)
-    alternative_id: Mapped[int] = mapped_column(BigInteger, unique=True, default=generate_63_bit_int)
     name: Mapped[str] = mapped_column(Text, unique=False, nullable=False)
     email: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
-    password: Mapped[str] = mapped_column(Text, primary_key=False, unique=False, nullable=False, info={'record_changes': False})
-    is_admin: Mapped[bool] = mapped_column(Boolean, primary_key=False, unique=False, nullable=False, default=False)
     created_on: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.UTC))
-    last_login: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.UTC))
+    # The table still holds these four, and no code reads them. The contract migration that drops them drops them here too.
+    alternative_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, nullable=True)
+    password: Mapped[str | None] = mapped_column(Text, nullable=True, info={'record_changes': False})
+    is_admin: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    last_login: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     preferences: Mapped[Any] = mapped_column(MutableJSONB, index=False, unique=False, default=default_preferences)
-
-    @staticmethod
-    def _hash_password(mapper, connection, target):
-        """Hash a password assigned since the last flush, on insert and on update alike.
-
-        A password is set by assigning the plaintext, and this listener is the one place it is
-        hashed. A flush that leaves the password alone carries the stored hash unchanged.
-        """
-        if inspect(target).attrs.password.history.has_changes():
-            target.password = generate_password_hash(target.password)
 
     def _validate_preferences(self, updated_preferences: dict, preferences=DEFAULT_USER_PREFERENCES):
         """Validate if the preference exists and the value is valid."""
@@ -336,33 +314,5 @@ class User(Base):
         """The IANA zone this user's days are read in: the preference, else UTC."""
         return self.get_preference('timezone') or CALENDAR_FALLBACK_ZONE
 
-    @property
-    def is_active(self):
-        return True
-
-    @property
-    def is_authenticated(self):
-        return self.is_active
-
-    @property
-    def is_anonymous(self):
-        return False
-
-    def get_id(self):
-        """Return the alternative_id to keep primary id consistent upon session invalidation."""
-        return str(self.alternative_id)
-
-    def set_alternative_id(self):
-        """Set alternative_id as 64-bit integer."""
-        self.alternative_id = self.generate_63_bit_int()
-
-    def check_password(self, password):
-        """Check hashed password."""
-        return check_password_hash(self.password, password)
-
     def __repr__(self):
-        return f'User(name={self.name}, email={self.email}, created_on={self.created_on}, last_login={self.last_login})'
-
-
-event.listen(User, 'before_insert', User._hash_password)
-event.listen(User, 'before_update', User._hash_password)
+        return f'User(name={self.name}, email={self.email}, created_on={self.created_on})'

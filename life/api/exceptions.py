@@ -16,16 +16,12 @@ class Refusal(enum.StrEnum):
 
     A refusal carrying a value the caller supplied is not a member — it cannot
     be, since the text differs per call. Assert the interpolated value beside a
-    stable condition instead, the way the `can only {operation}` refusal in
-    `endpoints/users.py` is tested.
+    stable condition instead, the way `caller`'s scope refusal is tested: the
+    member, then each route the client's scopes reach.
     """
 
-    ADMIN_REQUIRED = 'Admin access required'
-    CANNOT_DELETE_OWN_ACCOUNT = 'Cannot delete your own account'
-    EMAIL_TAKEN = 'An account with that email already exists'
     INVALID_CREDENTIALS = 'Invalid credentials'
     OUTSIDE_CLIENT_SCOPES = "Route is outside this client's scopes"
-    SIGNUPS_CLOSED = 'New signups for VIP users only.'
 
 
 class NotFoundException(HTTPException):

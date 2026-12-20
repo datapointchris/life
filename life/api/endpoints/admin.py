@@ -1,9 +1,5 @@
-import shutil
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
 from typing import Any
 
-import docker
 import pendulum
 import structlog
 from fastapi import APIRouter
@@ -13,17 +9,12 @@ from fastapi import Query
 from fastapi import Request
 from fastapi import status
 from sqlalchemy import select
-from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
-from sqlalchemy.orm import Session
 
 from life import models
 from life import schemas
 from life.api import smoke_tests
 from life.api.endpoints.auth import CurrentUser
 from life.api.endpoints.auth import DbSession
-from life.api.middleware import recent_errors
-from life.api.redis_client import get_redis_client
 from life.api.time_window import TimeWindowQuery
 from life.config import Settings
 from life.config import get_settings
@@ -160,124 +151,9 @@ async def run_smoke_tests_endpoint(request: Request, user: CurrentUser, settings
     return await smoke_tests.run_smoke_tests(request.app, settings)
 
 
-# --- Admin settings ---
-
-
-@router.get('/settings', response_model=schemas.AdminSettings)
-def get_admin_settings(session: DbSession):
-    return session.scalars(select(models.AdminSettings)).one()
-
-
-@router.patch('/settings', response_model=schemas.AdminSettings)
-def update_admin_settings(
-    update: schemas.AdminSettingsUpdate,
-    session: DbSession,
-    user: CurrentUser,
-):
-    """A changed setting reaches the next request that reads it, with no restart."""
-    admin_settings = session.scalars(select(models.AdminSettings)).one()
-    changes = update.model_dump(exclude_unset=True)
-    for attr, value in changes.items():
-        setattr(admin_settings, attr, value)
-    session.commit()
-    session.refresh(admin_settings)
-    logger.info('admin_settings_updated', user_id=user.id, changes=changes)
-    return admin_settings
-
-
-# --- System health endpoints ---
+# --- Config ---
 
 SENSITIVE_FIELD_KEYWORDS = {'key', 'secret', 'password', 'token'}
-
-# Each probe call, and the Docker probe as a whole, gets this long before it reads as unavailable.
-PROBE_TIMEOUT_SECONDS = 2
-
-TABLE_ROW_COUNTS_SQL = text('SELECT schemaname, relname, n_live_tup FROM pg_stat_user_tables ORDER BY schemaname, relname')
-DATABASE_SIZE_SQL = text('SELECT pg_database_size(current_database())')
-CONNECTION_COUNT_SQL = text('SELECT count(*) FROM pg_stat_activity')
-
-# A slow daemon holds one thread at most, however often the page refreshes. A health read arriving
-# meanwhile queues behind that thread until its own deadline.
-docker_probe_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='docker-probe')
-
-
-def list_docker_containers() -> list[schemas.admin.DockerContainerStatus]:
-    with closing(docker.from_env(timeout=PROBE_TIMEOUT_SECONDS)) as client:
-        statuses = []
-        for container in sorted(client.containers.list(all=True, filters={'name': 'life-'}), key=lambda c: c.name):
-            image = container.image
-            statuses.append(
-                schemas.admin.DockerContainerStatus(
-                    name=container.name,
-                    status=container.status,
-                    started_at=container.attrs.get('State', {}).get('StartedAt'),
-                    image=','.join(image.tags) if image.tags else image.short_id,
-                )
-            )
-        return statuses
-
-
-def get_docker_containers() -> list[schemas.admin.DockerContainerStatus] | None:
-    """None when the daemon errors or misses the deadline. An empty list means it answered and no container matched."""
-    probe = docker_probe_executor.submit(list_docker_containers)
-    try:
-        return probe.result(timeout=PROBE_TIMEOUT_SECONDS)
-    except TimeoutError:
-        probe.cancel()
-        logger.warning('docker_status_unavailable', error=f'no answer within {PROBE_TIMEOUT_SECONDS}s')
-        return None
-    except Exception as e:
-        logger.warning('docker_status_unavailable', error=str(e))
-        return None
-
-
-def get_database_stats(session: Session) -> schemas.admin.DatabaseStats | None:
-    """Get database statistics via raw SQL."""
-    try:
-        session.execute(
-            text("SELECT set_config('statement_timeout', :timeout_ms, true)"),
-            {'timeout_ms': str(round(PROBE_TIMEOUT_SECONDS * 1000))},
-        )
-        rows = session.execute(TABLE_ROW_COUNTS_SQL).fetchall()
-        size_result = session.execute(DATABASE_SIZE_SQL).scalar()
-        conn_result = session.execute(CONNECTION_COUNT_SQL).scalar()
-    except OperationalError as e:
-        session.rollback()
-        logger.warning('database_stats_unavailable', error=str(e))
-        return None
-
-    tables = [schemas.admin.TableRowCount(schema_name=r[0], table_name=r[1], row_count=r[2]) for r in rows]
-    total_size_mb = round((size_result or 0) / (1024 * 1024), 2)
-    return schemas.admin.DatabaseStats(tables=tables, total_size_mb=total_size_mb, active_connections=conn_result or 0)
-
-
-def get_redis_stats(settings: Settings) -> schemas.admin.RedisStats | None:
-    """Get Redis server statistics."""
-    try:
-        with get_redis_client(settings, read_timeout=PROBE_TIMEOUT_SECONDS) as client:
-            info = client.info()
-        db_info = info.get(f'db{settings.redis.db}', {})
-        key_count = db_info.get('keys', 0) if isinstance(db_info, dict) else 0
-        return schemas.admin.RedisStats(
-            key_count=key_count,
-            memory_used_human=info.get('used_memory_human', 'N/A'),
-            connected_clients=info.get('connected_clients', 0),
-            uptime_seconds=info.get('uptime_in_seconds', 0),
-        )
-    except Exception as e:
-        logger.warning('redis_stats_unavailable', error=str(e))
-        return None
-
-
-def get_disk_usage() -> schemas.admin.DiskUsage:
-    """Get disk usage for the root filesystem."""
-    usage = shutil.disk_usage('/')
-    return schemas.admin.DiskUsage(
-        total_gb=round(usage.total / (1024**3), 2),
-        used_gb=round(usage.used / (1024**3), 2),
-        free_gb=round(usage.free / (1024**3), 2),
-        percent_used=round(usage.used / usage.total * 100, 1),
-    )
 
 
 def mask_settings_value(key: str, value: object) -> Any:
@@ -302,32 +178,6 @@ def serialize_settings_section(section: object) -> dict:
         else:
             result[attr] = mask_settings_value(attr, value)
     return result
-
-
-@router.get('/system/health', response_model=schemas.admin.SystemHealth)
-def get_system_health(
-    session: DbSession,
-    settings: Settings = Depends(get_settings),
-):
-    """Get combined system health information."""
-    return schemas.admin.SystemHealth(
-        server=schemas.admin.ServerInfo(
-            environment=settings.ENVIRONMENT,
-            api_url=settings.api_url,
-            server_time=pendulum.now().isoformat(timespec='seconds'),
-            deploy_color=settings.deploy_color,
-        ),
-        docker=get_docker_containers(),
-        database=get_database_stats(session),
-        redis=get_redis_stats(settings),
-        disk=get_disk_usage(),
-    )
-
-
-@router.get('/system/errors', response_model=list[schemas.admin.RecentError])
-def get_recent_errors():
-    """Get recent 4xx/5xx errors from the in-memory ring buffer."""
-    return list(recent_errors)
 
 
 @router.get('/config', response_model=list[schemas.admin.EnvironmentConfigSection])

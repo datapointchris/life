@@ -13,7 +13,6 @@ export const useAuthStore = defineStore('auth', () => {
   const error = ref<ApiError | null>(null)
 
   const isAuthenticated = computed(() => user.value !== null)
-  const isAdmin = computed(() => user.value?.is_admin ?? false)
   const preferences = computed(() => user.value?.preferences ?? null)
 
   function setUser(newUser: User | null) {
@@ -80,7 +79,6 @@ export const useAuthStore = defineStore('auth', () => {
     loading,
     error,
     isAuthenticated,
-    isAdmin,
     preferences,
     setUser,
     clear,

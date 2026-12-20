@@ -9,13 +9,11 @@ by the yield in `get_sqlalchemy_session` cannot be used as a context manager.
 import datetime as dt
 import functools
 import random
-import subprocess  # nosec B404
 import uuid
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import asdict
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -32,28 +30,28 @@ from life import models
 from life.config import Settings
 from life.database.session import create_session
 from life.models.user import CALENDAR_FALLBACK_ZONE
+from life.person import PersonMissing
+from life.person import the_person
 from life.services.task_queue import new_task
-from life.util import find_project_root
 
 logger = structlog.get_logger()
 tracer = trace.get_tracer(__name__)
 
 
-def first_admin_user(session: Session) -> models.User | None:
-    return session.scalars(select(models.User).where(models.User.is_admin.is_(True))).first()
+def person_calendar_zone(session: Session, settings: Settings) -> ZoneInfo:
+    """The scheduler's calendar is the person's.
 
-
-def admin_calendar_zone(session: Session) -> ZoneInfo:
-    """The scheduler's calendar is the admin's.
-
-    No task, autotask or habit row records a user, so the admin is the one user a
-    job can ask. A database with no users table yet has no admin either, which is
-    how the test scheduler starts: before its database is initialized.
+    No task, autotask or habit row records a user, so the person is the one user
+    a job can ask. A database with no users table yet has no person either, which
+    is how the test scheduler starts: before its database is initialized. Either
+    way the calendar falls back to UTC.
     """
     if not inspect(session.connection()).has_table(models.User.__tablename__):
         return ZoneInfo(CALENDAR_FALLBACK_ZONE)
-    admin = first_admin_user(session)
-    return ZoneInfo(admin.calendar_zone if admin else CALENDAR_FALLBACK_ZONE)
+    try:
+        return ZoneInfo(the_person(session, settings).calendar_zone)
+    except PersonMissing:
+        return ZoneInfo(CALENDAR_FALLBACK_ZONE)
 
 
 @dataclass
@@ -167,16 +165,6 @@ def run_traced_job(func: Callable, span: trace.Span, job_run_id: str, *args, **k
         structlog.contextvars.unbind_contextvars('job_name', 'job_run_id')
 
 
-@job_logger
-def make_logs(settings: Settings) -> None:
-    logger.debug('scheduler_test_log', time=str(pendulum.now()))
-    logger.info('scheduler_test_log', cwd=str(Path.cwd()))
-    logger.info('scheduler_test_log', project_root=str(find_project_root()))
-    logger.debug('scheduler_test_log', environment=settings.ENVIRONMENT)
-    logger.warning('scheduler_test_warning')
-    logger.error('scheduler_test_error_pause_job_to_stop')
-
-
 def open_copy_limit(autotask: models.AutoTask) -> int:
     match autotask.anchor:
         case 'completion':
@@ -192,7 +180,7 @@ def check_and_run_autotasks(settings: Settings) -> None:
     """Add a copy of every autotask that is due today and under its open-copy limit."""
     with create_session(settings) as session:
         # Read on every run, so a zone changed in settings applies from the next one.
-        zone = admin_calendar_zone(session)
+        zone = person_calendar_zone(session, settings)
         today = dt.datetime.now(zone).date()
         open_copies: dict[int, int] = defaultdict(int)
         last_closed_at: dict[int, dt.datetime] = {}
@@ -238,18 +226,18 @@ def check_and_run_autofun(settings: Settings) -> None:
        available fun item and create a task for it.
     """
     with create_session(settings) as session:
-        # Load scheduler settings from the single admin user's preferences
-        admin_user = first_admin_user(session)
-        if not admin_user:
-            logger.warning('autofun_no_admin_user')
+        try:
+            person = the_person(session, settings)
+        except PersonMissing:
+            logger.warning('autofun_no_person', person_email=settings.auth.person_email)
             return
 
-        if admin_user.get_preference('autofun.is_paused'):
+        if person.get_preference('autofun.is_paused'):
             logger.info('autofun_paused')
             return
 
-        max_concurrent: int = admin_user.get_preference('autofun.max_concurrent')
-        task_window_days: int = admin_user.get_preference('autofun.task_window_days')
+        max_concurrent: int = person.get_preference('autofun.max_concurrent')
+        task_window_days: int = person.get_preference('autofun.task_window_days')
 
         # Step 1: clean up completed, dropped or deleted tasks
         active_records = list(session.scalars(select(models.AutoFunActiveTask)).all())
@@ -303,37 +291,6 @@ def check_and_run_autofun(settings: Settings) -> None:
         session.commit()
 
 
-@job_logger
-def docker_prune(settings: Settings) -> None:
-    """Weekly cleanup of old Docker images.
-
-    Prunes images older than 7 days (168 hours) to free disk space while
-    preserving recent build cache for faster rebuilds.
-
-    Note: Requires Docker socket to be mounted to the scheduler container.
-    Add to docker-compose.yml scheduler service:
-        volumes:
-          - /var/run/docker.sock:/var/run/docker.sock:ro
-    """
-    result = subprocess.run(  # nosec B603, B607
-        ['docker', 'image', 'prune', '-af', '--filter', 'until=168h'],
-        capture_output=True,
-        text=True,
-    )
-    logger.info(
-        'docker_prune_completed',
-        stdout=result.stdout.strip() if result.stdout else '',
-        stderr=result.stderr.strip() if result.stderr else '',
-        return_code=result.returncode,
-    )
-    if result.returncode != 0:
-        logger.error(
-            'docker_prune_failed',
-            return_code=result.returncode,
-            stderr=result.stderr.strip() if result.stderr else '',
-        )
-
-
 def get_jobs_to_add(settings: Settings, zone: ZoneInfo) -> list[JobToAdd]:
     """Get the list of jobs to add to the scheduler.
 
@@ -341,12 +298,6 @@ def get_jobs_to_add(settings: Settings, zone: ZoneInfo) -> list[JobToAdd]:
     the scheduler restarts.
     """
     return [
-        JobToAdd(
-            func=make_logs,
-            args=(settings,),
-            trigger=CronTrigger(second=15, timezone=zone),
-            id='make_logs',
-        ),
         JobToAdd(
             func=check_and_run_autotasks,
             args=(settings,),
@@ -358,11 +309,5 @@ def get_jobs_to_add(settings: Settings, zone: ZoneInfo) -> list[JobToAdd]:
             args=(settings,),
             trigger=CronTrigger(hour=1, timezone=zone),
             id='check_and_run_autofun_daily',
-        ),
-        JobToAdd(
-            func=docker_prune,
-            args=(settings,),
-            trigger=CronTrigger(day_of_week='sun', hour=3, minute=0, timezone=zone),
-            id='docker_prune_weekly',
         ),
     ]

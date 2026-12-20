@@ -35,12 +35,9 @@ vi.mock('@/composables/useTheme', () => ({
 
 const testUser: User = {
   id: 1,
-  alternative_id: 100,
   name: 'Chris Birch',
   email: 'chris@example.com',
-  is_admin: true,
   created_on: '2024-01-01T00:00:00Z',
-  last_login: '2026-03-29T12:00:00Z',
   preferences: {
     theme_color: 'blue',
     font_family: 'Inter',
@@ -103,7 +100,6 @@ describe('ProfileView', () => {
     const wrapper = createWrapper({ user: testUser, preferences: testUser.preferences })
     expect(wrapper.text()).toContain('Chris Birch')
     expect(wrapper.text()).toContain('chris@example.com')
-    expect(wrapper.text()).toContain('Admin')
   })
 
   it('renders appearance settings', () => {

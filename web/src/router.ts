@@ -252,13 +252,12 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin',
     component: () => import('@/views/AdminView.vue'),
-    meta: { title: 'Admin', requiresAdmin: true },
+    meta: { title: 'Admin' },
     children: [
       {
         path: '',
         name: 'admin',
-        component: () => import('@/views/AdminSystemView.vue'),
-        meta: { title: 'Admin — System' },
+        redirect: { name: 'admin-scheduler' },
       },
       {
         path: 'scheduler',
@@ -267,22 +266,10 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Admin — Scheduler' },
       },
       {
-        path: 'users',
-        name: 'admin-users',
-        component: () => import('@/views/AdminUsersView.vue'),
-        meta: { title: 'Admin — Users' },
-      },
-      {
         path: 'config',
         name: 'admin-config',
         component: () => import('@/views/AdminConfigView.vue'),
         meta: { title: 'Admin — Config' },
-      },
-      {
-        path: 'smoke',
-        name: 'admin-smoke',
-        component: () => import('@/views/AdminSmokeView.vue'),
-        meta: { title: 'Admin — Smoke Tests' },
       },
       {
         path: 'design',
@@ -316,20 +303,9 @@ router.beforeEach((to, from) => {
   if (isPhoneViewport() || isInstalledApp()) return { path: '/today', replace: true }
 })
 
-router.beforeEach(async (to) => {
+router.beforeEach((to) => {
   const title = to.meta.title as string
   document.title = title ? `${title} | Life` : 'Life'
-
-  if (to.matched.some((record) => record.meta.requiresAdmin)) {
-    const { useAuthStore } = await import('@/stores/auth')
-    const auth = useAuthStore()
-    if (!auth.user) {
-      await auth.fetchCurrentUser()
-    }
-    if (!auth.isAdmin) {
-      return { name: 'home' }
-    }
-  }
 })
 
 export default router

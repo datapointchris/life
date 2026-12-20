@@ -26,11 +26,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useAuthStore } from '@/stores/auth'
 import { PROJECT_LINKS, SERVICE_LINKS } from '@/config/homeLinks'
 
-const authStore = useAuthStore()
-
-const allLinks = computed(() => (authStore.isAdmin ? [...PROJECT_LINKS, ...SERVICE_LINKS] : PROJECT_LINKS))
+const allLinks = [...PROJECT_LINKS, ...SERVICE_LINKS]
 </script>

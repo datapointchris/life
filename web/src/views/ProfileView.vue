@@ -22,12 +22,8 @@
           <dd>{{ auth.user.name }}</dd>
           <dt>Email</dt>
           <dd>{{ auth.user.email }}</dd>
-          <dt>Role</dt>
-          <dd>{{ auth.user.is_admin ? 'Admin' : 'User' }}</dd>
           <dt>Member Since</dt>
           <dd>{{ formatDate(auth.user.created_on, 'shortDate') }}</dd>
-          <dt>Last Login</dt>
-          <dd>{{ auth.user.last_login ? formatDate(auth.user.last_login, 'shortDate') : 'Never' }}</dd>
         </dl>
       </div>
 
