@@ -166,6 +166,7 @@ check_containers() {
           "life-prod-api"
           "life-prod-web"
           "life-prod-postgres"
+          "life-prod-redis"
           "life-prod-scheduler"
         )
       fi

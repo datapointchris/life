@@ -34,6 +34,7 @@ Every set `lifeops` and the deploy run is a single file.
 | ----------- | --------------------- | ------------------------------------- |
 | `traefik`   | 80                    | Production only, behind Cloudflare    |
 | `postgres`  | 5432                  | PostgreSQL 16                         |
+| `redis`     | 6379                  | Production files only, read by no app |
 | `api`       | 8000                  | FastAPI                               |
 | `web`       | 5173, or 8080 in prod | Vite dev server, or Caddy             |
 | `scheduler` | none                  | APScheduler, no listening socket      |

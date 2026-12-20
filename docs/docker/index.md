@@ -18,6 +18,7 @@ and nothing fails when it does.
 | `web`       | Vue 3 SPA, and the proxy to `api` |
 | `scheduler` | APScheduler background jobs       |
 | `postgres`  | Application database              |
+| `redis`     | Production files only, unread     |
 
 ## Compose files
 
