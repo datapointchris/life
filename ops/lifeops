@@ -977,8 +977,9 @@ function prod-deploy-status() {
   echo "  ${green}Routing:${reset}"
   local services_file="$LIFE_HOME/deploy-containers/traefik/dynamic/prod/services.yml"
   if [[ -f "$services_file" ]]; then
+    # The generator heads the file with the color, whichever services it names.
     local routing_color
-    routing_color=$(grep -o 'life-\(blue\|green\)-web' "$services_file" | head -1 | sed 's/life-\(.*\)-web/\1/') || routing_color=""
+    routing_color=$(sed -n 's/^# Active color: //p' "$services_file" | head -1) || routing_color=""
     echo "    Traefik routing → ${cyan}${routing_color}${reset}"
     if [[ "$routing_color" != "$color" ]]; then
       echo "    ${red}WARNING: services.yml points to ${routing_color} but state says ${color}!${reset}"
@@ -1006,16 +1007,19 @@ function prod-rollback() {
   echo "${yellow}Rolling back:${reset} ${current_color} → ${previous_color}"
   echo ""
 
-  # Check if previous color containers are still running. An unreachable
+  # The previous color serves only with its API and its page container up: web,
+  # or vue on a color from a release before the web container. An unreachable
   # daemon stops the rollback here, before routing or state changes.
   local prev_running
-  prev_running=$(docker ps --format '{{.Names}}' --filter "name=life-${previous_color}-api")
+  prev_running=$(docker ps --format '{{.Names}}' --filter "name=life-${previous_color}-")
 
-  if [[ -z "$prev_running" ]]; then
+  if ! grep -qx "life-${previous_color}-api" <<<"$prev_running" \
+    || ! grep -qxE "life-${previous_color}-(web|vue)" <<<"$prev_running"; then
     echo "Previous containers (${previous_color}) not running. Starting them..."
     compose_app "$previous_color" up -d
 
-    if ! wait-for-healthy "life-${previous_color}-api" 90; then
+    if ! wait-for-healthy "life-${previous_color}-api" 90 \
+      || ! wait-for-healthy "life-${previous_color}-web" 90; then
       echo "${red}Previous containers did not become healthy. Rollback aborted.${reset}"
       return 1
     fi

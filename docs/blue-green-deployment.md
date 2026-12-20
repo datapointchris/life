@@ -71,6 +71,15 @@ http:
 
 To add a new Traefik-routed service: add it to `docker-compose.app.yml`, `routing.yml`, and `scripts/generate-services-yml.sh`, which both the deploy and the rollback path call.
 
+### The move from the vue container to the web container
+
+A color released before the web container runs `life-<color>-api` and `life-<color>-vue`. The generator writes that color the `api` and `vue` services instead of `web`. Only the legacy routers in `routing.yml` name those two services. Traefik skips a router whose service is missing, so either kind of color serves through its own routers. The move runs in this order:
+
+1. homelab's life hook gates each deploy on the release job `Build & Push Image — life-web`. That gate lands and is applied before the first web release merges. A release built before the web container fails that gate and deploys nothing, so the live color keeps serving.
+2. The first web release deploys. It writes `routing.yml` with the `web` router beside the legacy routers, then switches `services.yml` to the new color's `web`.
+3. During the grace period, `lifeops prod rollback` to the old color writes its `api` and `vue` services, and the legacy routers serve it.
+4. Once that deploy succeeds, one commit removes the legacy routers from `routing.yml`, their middlewares from `middlewares.yml`, and the generator's `api` and `vue` branch.
+
 Traefik has `--providers.file.watch=true`, so it hot-reloads within 1-2 seconds of the file changing. No restart needed.
 
 ### State Tracking
@@ -258,7 +267,7 @@ This command:
 
 1. Reads `bluegreen-state` to find the current color
 2. Determines the previous color
-3. Checks if previous containers are still running (within grace period) or restarts them
+3. Checks that the previous color's API and page containers are still running (within grace period), or starts them
 4. Regenerates `services.yml` to point to the previous color
 5. Updates `bluegreen-state`
 

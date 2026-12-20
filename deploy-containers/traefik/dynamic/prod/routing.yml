@@ -26,12 +26,13 @@ http:
         - web
 
     # A color from a release before the web container runs life-<color>-api and
-    # life-<color>-vue, which its services.yml names api and vue. The routers
-    # below serve such a color. Traefik skips a router whose service the
-    # services file does not name, so while that color is live these serve and
-    # the web router does not, and once a web color is live only the web router
-    # serves. The deploy writes this file before it switches colors, so these
-    # keep the live color serving through the first deploy of the web container.
+    # life-<color>-vue. Its services file names them api and vue, and every
+    # router below names one of those two services. Traefik skips a router
+    # whose service the services file does not name. So these serve only while
+    # such a color is live, and the web router serves only while a web color
+    # is. The deploy writes this file before it switches colors. These routers
+    # keep the old color serving through that deploy, and through a rollback
+    # to it.
     api-proxy:
       rule: "(Host(`ichrisbirch.com`) || Host(`life.ichrisbirch.com`)) && PathPrefix(`/api`)"
       service: api
@@ -82,10 +83,13 @@ http:
       entrypoints:
         - web
 
-    # The projects page moved to the projects app, so its address forwards there.
+    # The projects page belongs to the projects app, at its own host. The
+    # redirect answers before any service is reached. The router names vue so
+    # Traefik skips it once a web color is live, and the web container's own
+    # redirect answers instead.
     projects-moved:
       rule: "(Host(`ichrisbirch.com`) || Host(`www.ichrisbirch.com`) || Host(`life.ichrisbirch.com`)) && (Path(`/projects`) || PathPrefix(`/projects/`))"
-      service: noop@internal
+      service: vue
       priority: 100
       middlewares:
         - security-headers-prod@file
