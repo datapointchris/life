@@ -1,0 +1,87 @@
+# `alembic upgrade head` from the API's own image, against the Postgres the API
+# uses. It logs in from Secret postgres, the same keys as app/'s postgres-app,
+# as life, the role that owns the schema, so only this Job can change it. It
+# reads the rest of its settings from ConfigMap life-settings, as the API does.
+# Each migration keeps the release before it working, so the old pods serve on
+# the new schema while the new ones start.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: life-migrate
+  labels:
+    app.kubernetes.io/instance: life-migrate
+    app.kubernetes.io/component: migration
+automountServiceAccountToken: false
+---
+# A Job's pod template cannot change once created, so Flux's force annotation
+# replaces the Job when a release changes its image, and that runs the next
+# migration. It sets no ttlSecondsAfterFinished: Flux would recreate a Job the
+# TTL deleted, and run it again. Applied without Flux, delete the finished Job
+# before applying a new release.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: life-migrate
+  labels:
+    app.kubernetes.io/instance: life-migrate
+    app.kubernetes.io/component: migration
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+    kubernetes.io/description: Migrates the life Postgres schema to the release's newest before its API rolls out
+    ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "Flux recreates a Job its TTL deleted, and would run the migration again"
+spec:
+  # Retries cover a Postgres that is still starting. alembic exits 1 for that
+  # and for a migration that fails, so no exit code is told apart.
+  backoffLimit: 4
+  activeDeadlineSeconds: 600
+  # A drain or a preemption spends no retry.
+  podFailurePolicy:
+    rules:
+      - action: Ignore
+        onPodConditions:
+          - type: DisruptionTarget
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: life-migrate
+        app.kubernetes.io/component: migration
+    spec:
+      restartPolicy: Never
+      serviceAccountName: life-migrate
+      automountServiceAccountToken: false
+      # As in app/: a Service named postgres would otherwise set POSTGRES_PORT.
+      enableServiceLinks: false
+      # As in app/: the pod names the uid that the image's USER sets.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10300
+        runAsGroup: 10300
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: life
+          imagePullPolicy: IfNotPresent
+          # alembic.ini names its scripts relative to itself, so any working directory runs it.
+          command: [alembic, -c, /app/life/alembic.ini, upgrade, head]
+          # Listed last, the Secret's login wins over any key of the same name in the ConfigMap.
+          envFrom:
+            - configMapRef:
+                name: life-settings
+            - secretRef:
+                name: postgres
+          # Every migration from an empty database, `alembic upgrade head` under
+          # GNU time against a local Postgres 16, peaked at 96 MiB resident on
+          # 2026-12-20. A data migration moving rows can take more, so the limit
+          # sits above the request.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

@@ -848,6 +848,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: bash "$RUNNER_TEMP/run-hook" sqlfluff-lint
 
+      - name: pre-commit run kubernetes-manifests
+        if: ${{ !cancelled() && steps.hook-scope.outcome == 'success' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash "$RUNNER_TEMP/run-hook" kubernetes-manifests
+
       # The table on the run's summary page, one row per hook in the order they
       # ran. It is written once, from the rows each hook's step kept, so the
       # table is one piece of markdown.
