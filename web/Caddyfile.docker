@@ -21,7 +21,8 @@
 		format json
 	}
 
-	# The projects page moved to the projects app at its own host.
+	# The projects page belongs to the projects app, at its own host, so the old
+	# paths here forward there.
 	@projects path /projects /projects/*
 	redir @projects https://projects.ichrisbirch.com{uri} permanent
 

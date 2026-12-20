@@ -33,7 +33,7 @@ The active color is in `/var/lib/life/bluegreen-state` on the application host.
 - `useTheme` composable: OKLCH color themes, named themes, accent hue slider, font choice
 - Self-hosted fonts in `web/public/fonts/` (woff2)
 
-**A new page needs no edit outside `web/`.** Every path on life's hosts reaches the web container. In production its Caddyfile, `web/Caddyfile.docker`, sends `/api/*`, `/.well-known/*` and `/health` to the API and serves the page for every other path. The dev and test stacks send every path on the app host to the Vite dev server.
+**A new page needs no edit outside `web/`.** Every path on life's hosts reaches the web container. In production its Caddyfile, `web/Caddyfile.docker`, sends the API's paths to the API and serves the page for every other path. Its `@api` and `@api_root` matchers list those paths. The dev and test stacks send every path on the app host to the Vite dev server.
 
 **CORS gotcha:** Wildcard `Access-Control-Allow-Headers: *` does NOT work with `credentials: true` — list headers explicitly in Traefik CORS middleware config (including `X-Request-ID`). CORS and security headers are in separate middlewares to prevent chaining conflicts.
 
@@ -57,7 +57,7 @@ The mapping passes `StateDir` explicitly rather than taking goclilogin's default
 
 **Vue (Dev):** Cross-origin — Vue calls `https://api.docker.localhost/api/v1` directly. Traefik `dev-authelia-sim` middleware injects `Remote-User: admin@icb.com`.
 
-**`Remote-*` headers reach the API only on `/api/*`.** The header strategy ignores them on any request carrying `Authorization`. The web container's Caddyfile deletes `Remote-User`, `Remote-Email`, `Remote-Name` and `Remote-Groups` on the API's other paths, `/.well-known/*` and `/health`, because one Traefik router sends every path to the web container and cannot strip them per path. A new path the Caddyfile sends to the API deletes them too, unless it is under `/api`. `docs/authentication-architecture.md` gives the two bypasses this closes.
+**`Remote-*` headers reach the API only on `/api/*`.** The header strategy ignores them on any request carrying `Authorization`. The web container's Caddyfile deletes `Remote-User`, `Remote-Email`, `Remote-Name` and `Remote-Groups` on the API's other paths, `/.well-known/*` and `/health`. The `web` router sends every path to the web container, so Traefik cannot strip them per path. A new path the Caddyfile sends to the API deletes them too, unless it is under `/api`. `docs/authentication-architecture.md` gives the two bypasses this closes.
 
 **FastAPI:** verified Authelia OIDC access tokens (highest priority) + Authelia `Remote-User` header + this app's own services by `X-Service-Key`. Protected routes use `Depends(auth.get_current_user)`, and a router with a route in `SCOPE_ROUTES` uses `get_current_user_or_scoped_client`. `tests/conftest.py` overrides each by function identity. An override reaches a `Depends` on that function and not a direct call to it, so `get_current_user_or_scoped_client`, which calls `get_current_user` directly, needs its own line there.
 
@@ -186,7 +186,7 @@ Do not edit the Dockerfile, compose files, or add entrypoint scripts to "fix" st
 
 The Dockerfile is multi-stage (`base` → `development` | `testing` | `production`), so always pass `--target`; the production image runs non-root.
 Production is blue/green: `docker-compose.infra.yml` always runs, `docker-compose.app.yml` deploys as alternating colors, and Traefik reads the git-tracked `routing.yml` plus a generated `services.yml` pointing at the active color. Migrations must be backward-compatible. `docs/blue-green-deployment.md` § "Unsafe Operations" lists the changes that take two deploys, and a column's type is one of them: it changes through a new column, never in place. `varchar` to `text` is the exception, because that cast converts nothing.
-Traefik dynamic config is `deploy-containers/traefik/dynamic/`. Production's one router sends every path on life's hosts to the web container, whose Caddyfile sets the response headers. Dev and test send the app host to the Vite dev server and the API host to the API, with CORS and security headers as separate middlewares. `lifeops {dev,testing,prod} docker [service]` prints the merged compose; `./ops/lifeops ssl-manager` manages certificates.
+Traefik dynamic config is `deploy-containers/traefik/dynamic/`. Production's `web` router sends every path on life's hosts to the web container, whose Caddyfile sets the response headers. Dev and test send the app host to the Vite dev server and the API host to the API, with CORS and security headers as separate middlewares. `lifeops {dev,testing,prod} docker [service]` prints the merged compose; `./ops/lifeops ssl-manager` manages certificates.
 
 ## Conventions
 

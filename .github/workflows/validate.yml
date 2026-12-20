@@ -1001,7 +1001,7 @@ jobs:
 
       # The same commands as a workstation: the stack makes its Traefik cert,
       # builds, starts and initializes its database, and the browser runs
-      # inside its vue container, whose image carries Node and Chromium.
+      # inside the stack's web container, whose image carries Node and Chromium.
       - name: Start test stack
         run: ./ops/lifeops testing start
 

@@ -69,8 +69,9 @@ COPY Caddyfile.docker /etc/caddy/Caddyfile
 RUN apk upgrade --no-cache \
  && chown 10028:10028 /data /config
 
-# A numeric uid, so a cluster's runAsNonRoot can check it. 10028 is the uid the
-# homelab gives the life pages' account, and a namespace admits only its own.
+# A numeric uid, so a cluster's runAsNonRoot can check it. 10028 is the uid
+# homelab's host-deploys/system-users.json gives the life pages' account, and a
+# namespace admits only its own.
 USER 10028:10028
 EXPOSE 8080
 

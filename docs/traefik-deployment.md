@@ -9,7 +9,7 @@ This guide covers the complete deployment of Traefik reverse proxy for the Life 
 - **File provider routing** in `deploy-containers/traefik/dynamic/{dev,test,prod}/routing.yml`
 - **Docker provider** for service discovery (container ports) in dev and production; the test stack reads files alone
 - **Browser-trusted HTTPS** with mkcert for local development
-- **One router per host** sends every path on the app host to the web container, so a new page needs no routing edit
+- **The `web` router** sends every path on the app's hosts to the web container, so a new page needs no routing edit
 - **Separate CORS and security middlewares** in dev and test; production's response headers come from the web container's Caddyfile
 
 ## 🏗️ Architecture Overview
@@ -63,9 +63,9 @@ deploy-containers/traefik/
     │   ├── middlewares.yml         # cors-test, security-headers-test, etc.
     │   └── tls.yml
     └── prod/
-        ├── routing.yml             # web: every path on life's hosts
+        ├── routing.yml             # routers, web first
         ├── services.yml            # Generated per deploy (blue/green color)
-        └── middlewares.yml         # rate-limit-prod
+        └── middlewares.yml         # middlewares the routers name
 ```
 
 ## 🔧 Configuration Details
@@ -94,7 +94,7 @@ http:
 
 ### Middleware Stack
 
-CORS and security headers are in **separate middlewares** to prevent chaining conflicts (wildcard `*` in one middleware overriding explicit lists in another). In production the page and the API share one origin, so no CORS middleware runs, and the web container's Caddyfile (`web/Caddyfile.docker`) sets the security headers:
+CORS and security headers are in **separate middlewares** to prevent chaining conflicts (wildcard `*` in one middleware overriding explicit lists in another). In production the page and the API share one origin, so the `web` router takes no CORS middleware, and the web container's Caddyfile (`web/Caddyfile.docker`) sets the security headers:
 
 | Middleware | Dev | Test | Prod |
 | --- | --- | --- | --- |
@@ -103,8 +103,8 @@ CORS and security headers are in **separate middlewares** to prevent chaining co
 | Auth Simulation | `dev-authelia-sim` | `test-authelia-sim` | (Authelia ForwardAuth) |
 | Rate Limiting | (none) | `rate-limit-test` | `rate-limit-prod` |
 
-In prod the Caddyfile deletes `Remote-User`, `Remote-Email`, `Remote-Name` and `Remote-Groups` on the API's root paths, `/.well-known/*` and `/health`, and passes them on for `/api/*` alone.
-One Traefik router sends every path to the web container, so it cannot strip them per path.
+In prod the Caddyfile passes the `Remote-*` identity headers on for its `@api` matcher alone, and deletes them on `@api_root`.
+The `web` router sends every path to the web container, so Traefik cannot strip them per path.
 
 ### Network Architecture
 
@@ -112,7 +112,7 @@ One Traefik router sends every path to the web container, so it cannot strip the
 graph TB
     Client[Client Browser] --> Traefik[Traefik Reverse Proxy]
     Traefik -->|"every path on life's hosts"| WEB[web: Caddy and the built SPA]
-    WEB -->|"/api/*, /.well-known/*, /health"| API[FastAPI Backend]
+    WEB -->|"the API's paths"| API[FastAPI Backend]
     API --> DB[(PostgreSQL)]
     API --> CACHE[(Redis)]
 
@@ -127,7 +127,7 @@ graph TB
 
 ### Every Path to the Web Container
 
-Production's one router sends every path on life's hosts to the web container. Its Caddyfile sends `/api/*`, `/.well-known/*` and `/health` to the API and serves the page for every other path, so a new page needs no routing edit. In dev and test the web container is the Vite dev server, which takes every path on `app.*.localhost`, and the page calls the API at `api.*.localhost` across origins.
+Production's `web` router sends every path on life's hosts to the web container. Its Caddyfile sends the paths in its `@api` and `@api_root` matchers to the API and serves the page for every other path, so a new page needs no routing edit. In dev and test the web container is the Vite dev server, which takes every path on `app.*.localhost`, and the page calls the API at `api.*.localhost` across origins.
 
 ### Dev Auth Simulation
 

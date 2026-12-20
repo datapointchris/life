@@ -64,12 +64,11 @@ request, a `Remote-User` header came from the client.
 
 Two rules close it in this repo, whatever the edge does:
 
-- The web container's Caddyfile passes `Remote-User`, `Remote-Email`,
-  `Remote-Name` and `Remote-Groups` on to the API for `/api/*` alone, and
-  deletes them on the API's other paths, `/.well-known/*` and `/health`. One
-  Traefik router sends every path to the web container, so the Caddyfile is
-  where they are stripped per path. A path added to the API's routes there
-  deletes them too, unless it is under `/api`.
+- The web container's Caddyfile passes the `Remote-*` identity headers on to
+  the API for `/api/*` alone, and deletes them on every other path it sends to
+  the API, its `@api_root` matcher. The `web` router sends every path to the
+  web container, so the Caddyfile is where they are stripped per path. A path
+  added to the API's routes there deletes them too, unless it is under `/api`.
 - The header strategy returns None for any request carrying an `Authorization`
   header, whatever that header holds.
 

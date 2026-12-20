@@ -53,11 +53,11 @@ Two loggers writing the same requests is two formats to parse.
 ## The web image is built for production and not for dev
 
 `web/Dockerfile` builds from `web/` as its context. `node:24-alpine` runs
-`npm ci` and `npm run build`, a Go stage compiles Caddy, and `caddy:2.11-alpine`
-takes the bundle and `web/Caddyfile.docker` and serves on port 8080 as uid
-10028. Caddy sends `/api/*`, `/.well-known/*` and `/health` to the API that
-`LIFE_API_UPSTREAM` names, as `host:port`, and the container refuses to start
-without it. Every other path is a file from the bundle, or else `index.html`,
+`npm ci` and `npm run build`, a Go stage compiles Caddy, and a Caddy base image
+takes the bundle and `web/Caddyfile.docker`. It serves on port 8080, as the
+numeric uid that `web/Dockerfile` names. Caddy sends the API's paths to the API
+that `LIFE_API_UPSTREAM` names, as `host:port`, and the container refuses to
+start without it. Every other path is a file from the bundle, or else `index.html`,
 so a deep link renders rather than 404ing.
 
 Every path that answers with `index.html` is sent with `Cache-Control:

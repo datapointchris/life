@@ -89,7 +89,7 @@ depends_on:
 
 Traefik's routers and middlewares are files, at
 `deploy-containers/traefik/dynamic/{env}/routing.yml`. Compose labels declare
-only the service ports Traefik forwards to. Production's one router sends every
+only the service ports Traefik forwards to. Production's `web` router sends every
 path on life's hosts to the web container, whose Caddyfile sends the API's paths
 to the API, and dev and test send every path on the app host to the Vite dev
 server. So a new Vue route needs no routing edit.

@@ -1,7 +1,7 @@
 # Traefik middlewares for production environment
 #
-# The web container sets every response header, in web/Caddyfile.docker, so
-# Traefik's own middlewares act on the request alone.
+# The web container sets the response headers for the web router, in
+# web/Caddyfile.docker. That router takes rate-limit-prod alone.
 
 http:
   middlewares:
@@ -76,7 +76,7 @@ http:
           Remote-Name: ""
           Remote-Groups: ""
 
-    # The projects page moved to the projects app at its own host.
+    # The projects page belongs to the projects app, at its own host.
     redirect-to-projects-app:
       redirectRegex:
         regex: ".*"
