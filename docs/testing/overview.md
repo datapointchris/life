@@ -83,14 +83,14 @@ Runs `vue-tsc` (TypeScript checking) and `vite build` to catch:
 
 Vitest with Vue Test Utils. Tests Pinia stores, composables, and utility functions with mocked API calls.
 
-- Located in `frontend/src/**/__tests__/` (store and composable directories)
+- Located in `web/src/**/__tests__/` (store and composable directories)
 - API mocked via `vi.mock('@/api/client')`
 
 ### Component Integration Tests (part of `npm run test:unit`)
 
 Vitest with `@pinia/testing`. Mounts real Vue view components with controlled store state.
 
-- Located in `frontend/src/views/__tests__/`
+- Located in `web/src/views/__tests__/`
 - Pattern: `createTestingPinia({ initialState, stubActions: true, createSpy: vi.fn })`
 - Stub child components (modals, subnavs) and mock composables (`useNotifications`, `formatDate`)
 - Verify: rendering states, conditional CSS classes, store action calls on user interaction, modal prop wiring
@@ -107,22 +107,22 @@ Playwright tests running inside the checkout's test stack, through its Traefik a
 
 Interaction-heavy tests (edit modals, toggles, filters, search, sort) live in component tests. Every E2E file has a comment pointing to its component test counterpart.
 
-- Located in `frontend/e2e/`
-- `./ops/lifeops test e2e` starts the stack if it is down, then runs Playwright in its vue container
+- Located in `web/e2e/`
+- `./ops/lifeops test e2e` starts the stack if it is down, then runs Playwright in its web container
 - Sequential execution (`workers: 1`) to maintain consistent database state
 
 ### Running Vue Tests
 
 ```bash
 # Build check + all unit/component tests (fast, no containers needed)
-npm --prefix frontend test
+npm --prefix web test
 
 # E2E tests, inside this checkout's test stack
 ./ops/lifeops test e2e
 ./ops/lifeops test e2e e2e/tasks.spec.ts --trace on
 
 # E2E with interactive UI, against the dev stack
-npm --prefix frontend run test:e2e:ui
+npm --prefix web run test:e2e:ui
 ```
 
 ### Pre-commit Integration

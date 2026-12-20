@@ -39,7 +39,7 @@ jobs:
     uses: ./.github/workflows/validate.yml
     secrets: inherit
 
-  # The images the deploy host pulls, the API and the Vue frontend. They need
+  # The images the deploy host pulls, the API and the web app. They need
   # validate for a sharper reason than the CLI release does: a pushed `:latest`
   # is what the deploy pulls, so a red commit that built an image would be
   # running before anyone read the run.
@@ -68,11 +68,13 @@ jobs:
       matrix:
         include:
           - image: life
+            context: .
             dockerfile: Dockerfile
             target: production
           # otel_endpoint is where the image's SPA posts its traces and logs, with OTEL_INGEST_TOKEN.
-          - image: life-vue
-            dockerfile: frontend/Dockerfile
+          - image: life-web
+            context: web
+            dockerfile: web/Dockerfile
             target: ""
             otel_endpoint: https://otel.ichrisbirch.com
     steps:
@@ -137,7 +139,7 @@ jobs:
         if: steps.published.outputs.digest == ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
+          context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           target: ${{ matrix.target }}
           # The strategy block cannot read secrets, so the ingest token joins here.

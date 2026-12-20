@@ -168,7 +168,7 @@ skips = ["B113", "B311", "B404", "B603"]
 
 
 [tool.codespell]
-skip = '*.css.map,tests/stats/fixtures/tool_outputs/codespell_with_issues.txt,frontend/package-lock.json'
+skip = '*.css.map,tests/stats/fixtures/tool_outputs/codespell_with_issues.txt,web/package-lock.json'
 ignore-words-list = "astroid,aNULL,ANULL,anull,convertor,convertors,dependant,iterm,te"
 exclude-file = "uv.lock"
 check-filenames = true

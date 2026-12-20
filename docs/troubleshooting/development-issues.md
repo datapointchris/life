@@ -348,7 +348,7 @@ docker compose --project-name life-dev \
   -f docker-compose.yml -f docker-compose.dev.yml up api
 ```
 
-The services are `traefik`, `postgres`, `redis`, `api`, `vue` and `scheduler`.
+The services are `traefik`, `postgres`, `redis`, `api`, `web` and `scheduler`.
 `api` and `scheduler` declare `depends_on` with `condition: service_healthy`,
 so starting either one brings up Postgres and Redis first.
 

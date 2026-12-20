@@ -59,7 +59,7 @@ class TestNpmDependenciesRunner:
     def test_npm_runner_returns_none_for_missing_file(self) -> None:
         """Test runner returns None when package.json doesn't exist."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            # Point __file__ to a location where frontend/package.json does not exist
+            # Point __file__ to a location where web/package.json does not exist
             fake_file = Path(tmpdir) / 'stats' / 'collectors' / 'npm_dependencies.py'
             fake_file.parent.mkdir(parents=True)
             fake_file.touch()
@@ -72,7 +72,7 @@ class TestNpmDependenciesRunner:
     def test_npm_runner_parses_package_json(self) -> None:
         """Test runner correctly parses a package.json file."""
         package_data = {
-            'name': 'life-frontend',
+            'name': 'life-web',
             'dependencies': {
                 'vue': '^3.4.0',
                 'pinia': '~2.1.7',
@@ -87,16 +87,16 @@ class TestNpmDependenciesRunner:
         with tempfile.TemporaryDirectory() as tmpdir:
             real_tmpdir = Path(tmpdir).resolve()
 
-            # The runner does: Path(__file__).resolve().parent.parent.parent / 'frontend' / 'package.json'
+            # The runner does: Path(__file__).resolve().parent.parent.parent / 'web' / 'package.json'
             # With __file__ at <root>/stats/collectors/npm_dependencies.py, parent.parent.parent = <root>
-            # So we create <root>/stats/collectors/npm_dependencies.py and <root>/frontend/package.json
+            # So we create <root>/stats/collectors/npm_dependencies.py and <root>/web/package.json
             fake_file = real_tmpdir / 'stats' / 'collectors' / 'npm_dependencies.py'
             fake_file.parent.mkdir(parents=True)
             fake_file.touch()
 
-            frontend_dir = real_tmpdir / 'frontend'
-            frontend_dir.mkdir()
-            package_json = frontend_dir / 'package.json'
+            web_dir = real_tmpdir / 'web'
+            web_dir.mkdir()
+            package_json = web_dir / 'package.json'
             package_json.write_text(json.dumps(package_data))
 
             with patch('stats.collectors.npm_dependencies.__file__', str(fake_file)):

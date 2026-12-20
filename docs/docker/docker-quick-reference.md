@@ -84,15 +84,10 @@ for instance. Both read the active color rather than choosing one.
 ## Tools
 
 ```bash
-./ops/lifeops routing generate      # after editing vue-paths.txt
 ./ops/lifeops ssl-manager <action> [env]
 ./ops/lifeops stats summary
 ./ops/lifeops install               # symlink to ~/.local/bin/lifeops
 ```
-
-`routing generate` rewrites all three routing files from
-`deploy-containers/traefik/vue-paths.txt`. A new Vue route needs an entry there
-first, or Traefik routes that path to the API and the page 404s.
 
 ## When a change is not taking effect
 

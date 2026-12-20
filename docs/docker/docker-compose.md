@@ -66,14 +66,14 @@ base already set looks like the override's doing.
 
 ## Services
 
-| Service     | Internal port       | Notes                                 |
-| ----------- | ------------------- | ------------------------------------- |
-| `traefik`   | 80, 443, 8080       | Reverse proxy, TLS, dashboard on 8080 |
-| `postgres`  | 5432                | PostgreSQL 16                         |
-| `redis`     | 6379                | Redis 7                               |
-| `api`       | 8000                | FastAPI                               |
-| `vue`       | 5173, or 80 in prod | Vite dev server, or Caddy             |
-| `scheduler` | none                | APScheduler, no listening socket      |
+| Service     | Internal port         | Notes                                 |
+| ----------- | --------------------- | ------------------------------------- |
+| `traefik`   | 80, 443, 8080         | Reverse proxy, TLS, dashboard on 8080 |
+| `postgres`  | 5432                  | PostgreSQL 16                         |
+| `redis`     | 6379                  | Redis 7                               |
+| `api`       | 8000                  | FastAPI                               |
+| `web`       | 5173, or 8080 in prod | Vite dev server, or Caddy             |
+| `scheduler` | none                  | APScheduler, no listening socket      |
 
 `api` and `scheduler` wait on health checks rather than start order:
 
@@ -89,10 +89,10 @@ depends_on:
 
 Traefik's routers and middlewares are files, at
 `deploy-containers/traefik/dynamic/{env}/routing.yml`. Compose labels declare
-only the service ports Traefik forwards to. Vue path prefixes are generated
-into those routing files from `deploy-containers/traefik/vue-paths.txt` by
-`lifeops routing generate`, so a new Vue route needs an entry there or Traefik
-sends the path to the API.
+only the service ports Traefik forwards to. Production's `web` router sends every
+path on life's hosts to the web container, whose Caddyfile sends the API's paths
+to the API, and dev and test send every path on the app host to the Vite dev
+server. So a new Vue route needs no routing edit.
 
 ## Development
 
@@ -104,8 +104,8 @@ an edit outside those directories needs a restart.
 
 ```yaml
 volumes:
-  - ./frontend:/app
-  - vue_node_modules:/app/node_modules
+  - ./web:/app
+  - web_node_modules:/app/node_modules
 ```
 
 The bind mount alone would expose the host's `node_modules/` to the container,
@@ -113,13 +113,13 @@ which is either empty or built for the host's platform. The named volume
 shadows that one subpath, so packages installed in the container land in
 Docker-managed storage.
 
-Docker needs `./frontend/node_modules/` to exist on the host as a mount point.
+Docker needs `./web/node_modules/` to exist on the host as a mount point.
 Where it does not, the daemon creates it, and the daemon runs as root. The
 directory ends up owned by `root:root`:
 
 - The host directory looks empty even after `npm install` ran in the container.
 - A host-side `npm install` writes into a root-owned directory and fails with
-  `EACCES`. Create it as yourself first with `mkdir frontend/node_modules` if
+  `EACCES`. Create it as yourself first with `mkdir web/node_modules` if
   you need host-side packages, for a pre-commit typecheck.
 - No compose setting changes this. It is mount semantics, not configuration.
 
@@ -143,11 +143,11 @@ pytest uses none of it: each session starts its own Postgres and Redis.
 - **No port is published.** Every service sets `ports: !override []`, so any
   number of stacks and the dev stack run side by side.
 - **Traefik reads only files.** `deploy-containers/traefik/dynamic/test/services.yml`
-  routes to `http://api:8000` and `http://vue:5173`, which resolve on the
+  routes to `http://api:8000` and `http://web:5173`, which resolve on the
   project's own network. A Docker provider would see every stack on the daemon
   and merge their `api` services into one load balancer.
-- **Vue runs Playwright's image**, which carries Node and Chromium, so the dev
-  server and the e2e suite share one container.
+- **The web container runs Playwright's image**, which carries Node and Chromium,
+  so the dev server and the e2e suite share one container.
 
 Its Postgres keeps data on tmpfs and runs with `fsync`, `synchronous_commit`
 and `full_page_writes` off. Tests do not need durability. Dropping it is most

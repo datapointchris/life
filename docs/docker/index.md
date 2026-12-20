@@ -16,7 +16,7 @@ The services defined in `docker-compose.yml`:
 | ----------- | --------------------------------- |
 | `traefik`   | Reverse proxy and TLS termination |
 | `api`       | FastAPI backend                   |
-| `vue`       | Vue 3 SPA                         |
+| `web`       | Vue 3 SPA, and the proxy to `api` |
 | `scheduler` | APScheduler background jobs       |
 | `postgres`  | Application database              |
 | `redis`     | Cache and session storage         |
@@ -81,10 +81,10 @@ build always passes `--target`. Dependencies are installed with `uv`. The
 `production` stage runs as a non-root user. `development` and `testing` run as
 root, because both bind-mount the source tree and run `uv` against it.
 
-`frontend/Dockerfile` builds `vue` for production only. Node builds the bundle
-and Caddy serves it on port 80. In dev and test there is no build: the `vue`
-service is a plain `node:24-alpine` running `npm install && npm run dev`, so
-the Vite dev server is what answers.
+`web/Dockerfile` builds `life-web` for production only. Node builds the bundle,
+and Caddy serves it on port 8080 beside a proxy that passes the API's paths to
+the API. In dev and test there is no build: the `web` service runs
+`npm install && npm run dev`, so the Vite dev server is what answers.
 
 Dev and test read Python code from a bind mount rather than from the image, so
 a Dockerfile fault can pass both and fail the production build.

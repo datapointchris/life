@@ -1,0 +1,9 @@
+# The image builds from what web/Dockerfile copies. npm ci and the build remake
+# the rest.
+node_modules
+dist
+e2e
+test-results
+playwright-report
+**/__tests__
+*.md

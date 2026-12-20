@@ -47,8 +47,11 @@ export LIFE_TEST_PROJECT
 # /app/.venv of the one it replaces, and a rebuilt image's venv never runs.
 # The test stack interpolates from the suite's committed configuration rather
 # than the checkout's .env, which on a workstation is the development one.
-COMPOSE_DEV="docker compose --project-name life-dev -f docker-compose.yml -f docker-compose.dev.yml"
-COMPOSE_TEST="docker compose --project-name $LIFE_TEST_PROJECT --env-file tests/testing.env -f docker-compose.yml -f docker-compose.test.yml"
+# Each dev and test `up` and `down` removes any container in the project whose
+# service the compose files do not name. Left running, one keeps its published
+# port from the service that replaced it.
+COMPOSE_DEV="env COMPOSE_REMOVE_ORPHANS=true docker compose --project-name life-dev -f docker-compose.yml -f docker-compose.dev.yml"
+COMPOSE_TEST="env COMPOSE_REMOVE_ORPHANS=true docker compose --project-name $LIFE_TEST_PROJECT --env-file tests/testing.env -f docker-compose.yml -f docker-compose.test.yml"
 if [[ "${CI:-}" == true ]]; then
   COMPOSE_TEST+=" -f docker-compose.ci.yml"
 fi
@@ -162,7 +165,7 @@ function colored-logs() {
   local RED_REDIS="${red}redis${reset}"
   local GREEN_POSTGRES="${green}postgres${reset}"
   local BRIGHT_GREEN_API="${bright_green}api${reset}"
-  local BRIGHT_BLUE_VUE="${bright_blue}vue${reset}"
+  local BRIGHT_BLUE_WEB="${bright_blue}web${reset}"
   local YELLOW_SCHEDULER="${yellow}scheduler${reset}"
   local CYAN_TRAEFIK="${cyan}traefik${reset}"
 
@@ -175,7 +178,7 @@ function colored-logs() {
     -e 's/green-//g' \
     -e 's/infra-//g' \
     -e 's/^api[ ]*|/'"${BRIGHT_GREEN_API}"' |/' \
-    -e 's/^vue[ ]*|/'"${BRIGHT_BLUE_VUE}"' |/' \
+    -e 's/^web[ ]*|/'"${BRIGHT_BLUE_WEB}"' |/' \
     -e 's/^redis[ ]*|/'"${RED_REDIS}"' |/' \
     -e 's/^postgres[ ]*|/'"${GREEN_POSTGRES}"' |/' \
     -e 's/^scheduler[ ]*|/'"${YELLOW_SCHEDULER}"' |/' \
@@ -424,7 +427,7 @@ function dev-rebuild() {
     echo "Building app image..."
     $COMPOSE_DEV build api
     echo "Recreating app services..."
-    $COMPOSE_DEV up -d --renew-anon-volumes --force-recreate api scheduler vue
+    $COMPOSE_DEV up -d --renew-anon-volumes --force-recreate api scheduler web
   fi
 
   env-initialize development || return 1
@@ -475,7 +478,7 @@ function dev-usage() {
   echo "  ${blue}dev start${reset}              Start dev containers"
   echo "  ${blue}dev stop${reset}               Stop dev containers"
   echo "  ${blue}dev restart${reset}            Restart dev containers"
-  echo "  ${blue}dev rebuild${reset}            Rebuild app services (api, scheduler, vue)"
+  echo "  ${blue}dev rebuild${reset}            Rebuild app services (api, scheduler, web)"
   echo "  ${blue}dev rebuild --all${reset}      Full rebuild including infra (traefik, postgres, redis)"
   echo "  ${blue}dev rebuild --volumes${reset}  Wipe named volumes and rebuild (combines with --all)"
   echo "  ${blue}dev status${reset}             Show container status"
@@ -625,8 +628,8 @@ function test-run() {
   uv run pytest "${json_report_flags[@]}" "$@" 2>&1 | tee "$TEST_REPORTS_DIR/pytest-output.log"
 }
 
-# The browser runs in the stack's vue container, as this user, so traces and
-# screenshots in frontend/test-results/ belong to whoever ran the suite.
+# The browser runs in the stack's web container, as this user, so traces and
+# screenshots in web/test-results/ belong to whoever ran the suite.
 function test-e2e() {
   case "${1:-}" in
     -h | --help | help)
@@ -649,7 +652,7 @@ function test-e2e() {
   echo ""
   echo "${green}Running e2e tests in ${LIFE_TEST_PROJECT}...${reset}"
   echo ""
-  $COMPOSE_TEST exec "${exec_args[@]}" vue npx playwright test "$@"
+  $COMPOSE_TEST exec "${exec_args[@]}" web npx playwright test "$@"
 }
 
 function test-usage() {
@@ -659,7 +662,7 @@ function test-usage() {
   echo ""
   echo "Arguments after the path go to pytest or Playwright."
   echo "The output and JSON reports land in ${cyan}.test-reports/${reset} in this checkout,"
-  echo "and Playwright's traces and screenshots in ${cyan}frontend/test-results/${reset}."
+  echo "and Playwright's traces and screenshots in ${cyan}web/test-results/${reset}."
 }
 
 # The e2e suite drives app.test.localhost through the stack's Traefik, which
@@ -754,7 +757,7 @@ function testing-rebuild() {
     echo "Building app image..."
     $COMPOSE_TEST build api
     echo "Recreating app services..."
-    $COMPOSE_TEST up -d --wait --renew-anon-volumes --force-recreate api scheduler vue || return 1
+    $COMPOSE_TEST up -d --wait --renew-anon-volumes --force-recreate api scheduler web || return 1
   fi
 
   env-initialize testing || return 1
@@ -784,7 +787,7 @@ function testing-health() {
 # The stack publishes no ports, so readiness is each health check's own verdict.
 function testing-is-ready() {
   local service health
-  for service in traefik postgres redis api vue; do
+  for service in traefik postgres redis api web; do
     health=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' \
       "${LIFE_TEST_PROJECT}-${service}" 2>/dev/null) || return 1
     if [[ "$health" != healthy ]]; then
@@ -808,7 +811,7 @@ function testing-usage() {
   echo "  ${blue}testing start${reset}          Start test containers and initialize the database"
   echo "  ${blue}testing stop${reset}           Stop test containers and remove volumes"
   echo "  ${blue}testing restart${reset}        Restart test containers"
-  echo "  ${blue}testing rebuild${reset}        Rebuild app services (api, scheduler, vue)"
+  echo "  ${blue}testing rebuild${reset}        Rebuild app services (api, scheduler, web)"
   echo "  ${blue}testing rebuild --all${reset}  Full rebuild including infra (traefik, postgres, redis)"
   echo "  ${blue}testing rebuild --volumes${reset} Wipe named volumes and rebuild (combines with --all)"
   echo "  ${blue}testing status${reset}         Show container status"
@@ -974,8 +977,9 @@ function prod-deploy-status() {
   echo "  ${green}Routing:${reset}"
   local services_file="$LIFE_HOME/deploy-containers/traefik/dynamic/prod/services.yml"
   if [[ -f "$services_file" ]]; then
+    # The generator heads the file with the color, whichever services it names.
     local routing_color
-    routing_color=$(grep -o 'life-\(blue\|green\)-api' "$services_file" | head -1 | sed 's/life-\(.*\)-api/\1/') || routing_color=""
+    routing_color=$(sed -n 's/^# Active color: //p' "$services_file" | head -1) || routing_color=""
     echo "    Traefik routing → ${cyan}${routing_color}${reset}"
     if [[ "$routing_color" != "$color" ]]; then
       echo "    ${red}WARNING: services.yml points to ${routing_color} but state says ${color}!${reset}"
@@ -1003,16 +1007,19 @@ function prod-rollback() {
   echo "${yellow}Rolling back:${reset} ${current_color} → ${previous_color}"
   echo ""
 
-  # Check if previous color containers are still running. An unreachable
+  # The previous color serves only with its API and its page container up: web,
+  # or vue on a color from a release before the web container. An unreachable
   # daemon stops the rollback here, before routing or state changes.
   local prev_running
-  prev_running=$(docker ps --format '{{.Names}}' --filter "name=life-${previous_color}-api")
+  prev_running=$(docker ps --format '{{.Names}}' --filter "name=life-${previous_color}-")
 
-  if [[ -z "$prev_running" ]]; then
+  if ! grep -qx "life-${previous_color}-api" <<<"$prev_running" \
+    || ! grep -qxE "life-${previous_color}-(web|vue)" <<<"$prev_running"; then
     echo "Previous containers (${previous_color}) not running. Starting them..."
     compose_app "$previous_color" up -d
 
-    if ! wait-for-healthy "life-${previous_color}-api" 90; then
+    if ! wait-for-healthy "life-${previous_color}-api" 90 \
+      || ! wait-for-healthy "life-${previous_color}-web" 90; then
       echo "${red}Previous containers did not become healthy. Rollback aborted.${reset}"
       return 1
     fi
@@ -1237,7 +1244,6 @@ function usage() {
   echo
   echo "${green}Tools:${reset}"
   echo "  ${blue}ssl-manager <action> [env]${reset} - Manage SSL certificates"
-  echo "  ${blue}routing generate${reset} - Regenerate Traefik routing from vue-paths.txt"
   echo "  ${blue}install${reset} - Symlink CLI to ~/.local/bin/lifeops"
   echo
   echo "${green}Stats:${reset}"
@@ -1251,7 +1257,7 @@ function usage() {
   echo
   echo "${green}The grammar:${reset} ${blue}lifeops <environment> <verb>${reset}, where the environment is"
   echo "  dev, testing or prod. Run any environment with no verb to see its own."
-  echo "  ${blue}test${reset}, ${blue}stats${reset}, ${blue}routing${reset} and ${blue}ssl-manager${reset} are tools rather than environments."
+  echo "  ${blue}test${reset}, ${blue}stats${reset} and ${blue}ssl-manager${reset} are tools rather than environments."
   echo
   echo "${green}Examples:${reset}"
   echo "  ${blue}lifeops dev start${reset}              # bring the dev stack up"
@@ -1268,13 +1274,6 @@ if [ -z "${1:-}" ]; then
   exit 0
 fi
 
-function routing-usage() {
-  echo "${green}Routing Commands:${reset}"
-  echo "  ${blue}routing generate${reset} - Regenerate Traefik routing from vue-paths.txt"
-  echo ""
-  echo "Canonical path list: deploy-containers/traefik/vue-paths.txt"
-}
-
 # A help flag after a verb prints its group's usage, so no verb acts on it.
 for arg in "${@:2}"; do
   if [[ "$arg" == -h || "$arg" == --help ]]; then
@@ -1284,7 +1283,6 @@ for arg in "${@:2}"; do
       testing) testing-usage ;;
       prod) prod-usage ;;
       stats) stats-usage ;;
-      routing) routing-usage ;;
       ssl-manager) ssl-manager help ;;
       *) usage ;;
     esac
@@ -1426,21 +1424,6 @@ case $1 in
     ;;
   ssl-manager)
     ssl-manager "${2:-}" "${3:-}"
-    ;;
-  routing)
-    case "${2:-}" in
-      generate)
-        bash "$LIFE_HOME/deploy-containers/traefik/generate-routing.sh"
-        echo ""
-        if ! git -C "$LIFE_HOME" diff --quiet deploy-containers/traefik/dynamic/; then
-          echo "${blue}Changes:${reset}"
-          git -C "$LIFE_HOME" diff --stat deploy-containers/traefik/dynamic/
-        else
-          echo "${green}No changes — routing files already up to date.${reset}"
-        fi
-        ;;
-      *) routing-usage ;;
-    esac
     ;;
   stats)
     case "${2:-}" in

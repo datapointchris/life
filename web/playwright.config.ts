@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test'
  * Tests run against the real frontend + API + database (Docker-based).
  * Sequential execution to maintain consistent database state.
  *
- * By default, tests run inside this checkout's test stack, in its vue
+ * By default, tests run inside this checkout's test stack, in its web
  * container, which `./ops/lifeops test e2e` starts them in. The stack publishes
  * no ports. Set E2E_ENV=dev to run on the host against dev containers
  * (app.docker.localhost).
@@ -33,9 +33,8 @@ export default defineConfig({
   maxFailures: 3,
 
   use: {
-    // Must use app.*.localhost (not vue.*.localhost) to test through
-    // Traefik path-based routing — this is what users actually hit, and it's
-    // the only way to catch cross-origin CORS issues with api.*.localhost.
+    // The app host is what users hit, and the page there calls api.*.localhost
+    // across origins, so a CORS fault shows here.
     baseURL,
     launchOptions,
     ignoreHTTPSErrors: true,

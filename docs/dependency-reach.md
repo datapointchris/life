@@ -31,7 +31,7 @@ Where an endpoint is set, each process posts its spans there over OTLP/HTTP. A s
 
 So the collector the endpoint names sees which saved links a user fetched, though not the pages' text, and not a column's value.
 
-The SPA carries the browser SDK, started by `frontend/src/utils/telemetry.ts`. Where the build set `VITE_OTEL_ENDPOINT`, the browser posts its spans and log records there over OTLP/HTTP, with `VITE_OTEL_INGEST_TOKEN` as a bearer token. Where it was unset, nothing leaves the browser. A browser span or record carries:
+The SPA carries the browser SDK, started by `web/src/utils/telemetry.ts`. Where the build set `VITE_OTEL_ENDPOINT`, the browser posts its spans and log records there over OTLP/HTTP, with `VITE_OTEL_INGEST_TOKEN` as a bearer token. Where it was unset, nothing leaves the browser. A browser span or record carries:
 
 - each API request's method and full URL, query string included
 - the route each navigation reached and the path it left

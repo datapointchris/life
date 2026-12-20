@@ -90,7 +90,7 @@ docker compose exec api nc -zv postgres 5432
 
 **Problem:** Containers on one Docker network can reach their gateway but NOT the internet (ping `1.1.1.1` times out, `wget https://registry.npmjs.org` hangs). Containers on OTHER Docker networks on the same host work fine. DNS resolves correctly.
 
-**Symptoms specific to this repo:** a test stack's `life-test-<checkout>-vue` can't finish `npm install` (times out fetching packages) while `life-dev-vue` works. Every checkout's stack creates its own networks, so a new worktree is the usual place to meet this. Testing containers show "health: starting" indefinitely.
+**Symptoms specific to this repo:** a test stack's `life-test-<checkout>-web` can't finish `npm install` (times out fetching packages) while `life-dev-web` works. Every checkout's stack creates its own networks, so a new worktree is the usual place to meet this. Testing containers show "health: starting" indefinitely.
 
 **Cause (Arch Linux and similar):** The Linux kernel can have BOTH netfilter backends loaded simultaneously — `nftables` (modern) and `xt_tables` (legacy). Both evaluate packets at each netfilter hook. Docker writes MASQUERADE and FORWARD rules to its currently-configured backend (usually nft on modern systems), but if orphan rules exist in the OTHER backend referencing dead bridge IDs, they can drop traffic for newer Docker networks before nft's rules can NAT them.
 
@@ -307,20 +307,20 @@ services:
 
 ### Root-Owned `node_modules/` on the Host (Expected, Not a Bug)
 
-**Problem:** `./frontend/node_modules/` exists on the host as an empty directory owned by `root:root`, and you can't `npm install` into it as your user.
+**Problem:** `./web/node_modules/` exists on the host as an empty directory owned by `root:root`, and you can't `npm install` into it as your user.
 
-**Cause:** The Vue services mount `./frontend:/app` (bind mount) AND `vue_*_node_modules:/app/node_modules` (named volume) on top of it. For Docker to satisfy both mounts, the mount point `./frontend/node_modules/` must exist on the host side of the bind mount. If it doesn't, the Docker daemon auto-creates it — and because the daemon runs as root, that directory inherits root ownership. At runtime, the named volume shadows it, so container writes go to the volume, not the host directory. This is documented Docker behavior, not a bug in the project.
+**Cause:** The Vue services mount `./web:/app` (bind mount) AND `web_*_node_modules:/app/node_modules` (named volume) on top of it. For Docker to satisfy both mounts, the mount point `./web/node_modules/` must exist on the host side of the bind mount. If it doesn't, the Docker daemon auto-creates it — and because the daemon runs as root, that directory inherits root ownership. At runtime, the named volume shadows it, so container writes go to the volume, not the host directory. This is documented Docker behavior, not a bug in the project.
 
 **Consequences:**
 
 - Host-side `npm install` writes go to an empty, shadowed directory (invisible to the container)
 - Pre-commit hooks that run `npm` on the host fail with EACCES unless the directory is pre-created by your user
-- `git clean -fdx frontend/` requires sudo
+- `git clean -fdx web/` requires sudo
 
 **Resolution (pick based on goal):**
 
 - **Accept the artifact** — if you only ever npm-install inside the container, nothing is broken. Leave the root-owned empty dir alone.
-- **Pre-create as your user** — before starting containers, run `mkdir frontend/node_modules` so Docker finds it existing. Your host's node_modules content will seed the named volume on the next `down --volumes` + `up`, which may or may not be what you want.
+- **Pre-create as your user** — before starting containers, run `mkdir web/node_modules` so Docker finds it existing. Your host's node_modules content will seed the named volume on the next `down --volumes` + `up`, which may or may not be what you want.
 - **Never edit compose files to "fix" the ownership** — there is no compose-level fix for this. The root-owned directory is a consequence of Docker's mount-point creation logic running as root.
 
 ### Container Crash Loop That Crashes `dockerd`
@@ -340,8 +340,8 @@ sudo systemctl start docker
 
 # 2. IMMEDIATELY kill the looping container (before restart policy puts docker back in the same loop)
 project=life-test-<checkout>
-docker rm -f "$project-vue" 2>/dev/null
-docker volume rm "$project-vue-node-modules" 2>/dev/null
+docker rm -f "$project-web" 2>/dev/null
+docker volume rm "$project-web-node-modules" 2>/dev/null
 
 # 3. Clean rebuild
 ./ops/lifeops testing rebuild --all --volumes

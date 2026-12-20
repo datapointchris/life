@@ -1,6 +1,6 @@
 # Backends for the test environment's routers. Each name resolves on the
 # compose project's own network, so every checkout's Traefik reaches its own
-# API and Vue dev server.
+# API and Vite dev server.
 
 http:
   services:
@@ -9,7 +9,7 @@ http:
         servers:
           - url: "http://api:8000"
 
-    vue:
+    web:
       loadBalancer:
         servers:
-          - url: "http://vue:5173"
+          - url: "http://web:5173"

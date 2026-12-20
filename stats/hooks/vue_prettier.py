@@ -10,8 +10,8 @@ from pathlib import Path
 
 from stats.schemas.hooks.vue import VuePrettierHookEvent
 
-FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / 'frontend'
-VUE_FILE_PATTERN = re.compile(r'^frontend/.*\.(vue|js|ts|jsx|tsx|css|scss|json|md)$')
+WEB_DIR = Path(__file__).resolve().parent.parent.parent / 'web'
+VUE_FILE_PATTERN = re.compile(r'^web/.*\.(vue|js|ts|jsx|tsx|css|scss|json|md)$')
 
 
 def run(staged_files: list[str], branch: str, project: str) -> VuePrettierHookEvent:
@@ -36,7 +36,7 @@ def run(staged_files: list[str], branch: str, project: str) -> VuePrettierHookEv
         ['npx', 'prettier', '--check', 'src/'],
         capture_output=True,
         text=True,
-        cwd=FRONTEND_DIR,
+        cwd=WEB_DIR,
     )
 
     duration = time.perf_counter() - start_time

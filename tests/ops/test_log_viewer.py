@@ -16,7 +16,7 @@ def test_parse_prefix_strips_the_environment_prefix():
 
 def test_parse_prefix_strips_a_test_stack_named_after_a_hyphenated_checkout():
     assert log_viewer.parse_prefix('life-test-fast-test-stack-api  | x') == ('api', 'x')
-    assert log_viewer.parse_prefix('life-test-life-vue | y') == ('vue', 'y')
+    assert log_viewer.parse_prefix('life-test-life-web | y') == ('web', 'y')
 
 
 def test_parse_prefix_handles_plain_container_name():
@@ -58,9 +58,9 @@ def test_filter_request_id_requires_exact_match():
 
 def test_filter_module_is_case_insensitive_substring():
     f = log_viewer.Filters(module='tasks')
-    assert log_viewer.passes_filters({'event': 'x', 'module': 'TasksStore'}, '', 'vue', f)
+    assert log_viewer.passes_filters({'event': 'x', 'module': 'TasksStore'}, '', 'web', f)
     assert log_viewer.passes_filters({'event': 'x', 'module': 'tasks_endpoints'}, '', 'api', f)
-    assert not log_viewer.passes_filters({'event': 'x', 'module': 'BooksStore'}, '', 'vue', f)
+    assert not log_viewer.passes_filters({'event': 'x', 'module': 'BooksStore'}, '', 'web', f)
 
 
 def test_filter_event_is_case_insensitive_substring():

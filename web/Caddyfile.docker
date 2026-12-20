@@ -1,0 +1,97 @@
+# The life-web image's Caddyfile. The host's route sends every path here, and
+# this splits them: the API's paths go to the API, and the rest is the built
+# SPA. So the browser sees one origin, and no CORS is needed.
+{
+	# Nothing reconfigures a running container, so the admin endpoint and the
+	# copy of the config it would save stay off.
+	admin off
+	persist_config off
+	# TLS ends at the edge in front of this container.
+	auto_https off
+}
+
+# A high port, so the process needs no capability to bind it.
+:8080 {
+	encode gzip
+
+	# One JSON object a line on stdout. Caddy redacts the Cookie and
+	# Authorization headers from it.
+	log {
+		output stdout
+		format json
+	}
+
+	# The projects page belongs to the projects app, at its own host, so the old
+	# paths here forward there.
+	@projects path /projects /projects/*
+	redir @projects https://projects.ichrisbirch.com{uri} permanent
+
+	# The API's routes. Each deployment names its own API, so a blue/green
+	# color's pages never reach the other color's API. The edge's login sets
+	# the Remote-* identity headers on these requests, and they pass on.
+	@api path /api/*
+	handle @api {
+		reverse_proxy {$LIFE_API_UPSTREAM}
+	}
+
+	# The API's paths at the host root: its health check, and the RFC 9728
+	# metadata a CLI reads before it holds a token. The rest of /.well-known
+	# goes there too, so no document under it is answered with the SPA's page.
+	# Only the edge's login may set the Remote-* headers, and it runs only in
+	# front of /api, so they are deleted here.
+	@api_root path /.well-known/* /health
+	handle @api_root {
+		reverse_proxy {$LIFE_API_UPSTREAM} {
+			header_up -Remote-User
+			header_up -Remote-Email
+			header_up -Remote-Name
+			header_up -Remote-Groups
+		}
+	}
+
+	# The build names each file here by a hash of its content, so a file is
+	# cached for a year. A name no release holds answers 404 rather than the
+	# page, which a tab still running an older release would otherwise parse
+	# as a script and keep for that year.
+	handle /assets/* {
+		root * /srv
+		@present file
+		header @present Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Every other path is a file from public/, such as a font or an icon, or
+	# else the one page.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+
+		@static path *.js *.css *.png *.jpg *.jpeg *.gif *.ico *.svg *.woff *.woff2
+		header @static Cache-Control "public, max-age=31536000, immutable"
+
+		# The page is never cached, so a release shows on the next load.
+		# `header` runs before `try_files` rewrites the path, so this matches
+		# the path as requested, never /index.html.
+		@page not path *.js *.css *.png *.jpg *.jpeg *.gif *.ico *.svg *.woff *.woff2
+		header @page Cache-Control "no-cache, no-store, must-revalidate"
+		header @page Pragma "no-cache"
+		header @page Expires "0"
+	}
+
+	# Production's response headers, on the page and the API alike. Deferred,
+	# so each replaces a header of the same name from the API.
+	header {
+		defer
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		X-XSS-Protection "1; mode=block"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), microphone=(), camera=()"
+		X-Environment "production"
+		# connect-src names the one other origin the SPA posts to: the gateway taking its OTLP.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; img-src 'self' data: https:; connect-src 'self' https://otel.ichrisbirch.com; font-src 'self' data: https://fonts.gstatic.com;"
+		-Server
+	}
+}

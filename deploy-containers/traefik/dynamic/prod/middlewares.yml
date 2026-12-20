@@ -1,11 +1,20 @@
 # Traefik middlewares for production environment
 #
-# CORS and security are separate middlewares — CORS fields belong in cors-prod
-# only, not in security-headers-prod. This prevents conflicting CORS settings
-# when both middlewares are applied to the same router.
+# The web container sets the response headers for the web router, in
+# web/Caddyfile.docker. That router takes rate-limit-prod alone.
 
 http:
   middlewares:
+    # Rate limiting (strict for production)
+    rate-limit-prod:
+      rateLimit:
+        average: 50
+        burst: 100
+        period: 1s
+
+    # The middlewares below serve the routers for a color from a release
+    # before the web container, in routing.yml.
+
     # CORS — allow methods, headers, and origins for cross-origin requests
     cors-prod:
       headers:
@@ -56,13 +65,6 @@ http:
           Content-Security-Policy: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; img-src 'self' data: https:; connect-src 'self' https://otel.ichrisbirch.com; font-src 'self' data: https://fonts.gstatic.com;"
           Permissions-Policy: "geolocation=(), microphone=(), camera=()"
 
-    # Rate limiting (strict for production)
-    rate-limit-prod:
-      rateLimit:
-        average: 50
-        burst: 100
-        period: 1s
-
     # The API resolves Remote-User and Remote-Email to an account. Only ForwardAuth
     # may set them, and it runs only in front of api-proxy, so every other router
     # blanks them. An empty value makes Traefik delete the header.
@@ -74,16 +76,7 @@ http:
           Remote-Name: ""
           Remote-Groups: ""
 
-    # IP allowlist for admin endpoints
-    admin-whitelist:
-      ipAllowList:
-        sourceRange:
-          - "127.0.0.1/32"
-          - "10.0.0.0/8"
-          - "192.168.0.0/16"
-          - "172.16.0.0/12"
-
-    # The projects page moved to the projects app at its own host.
+    # The projects page belongs to the projects app, at its own host.
     redirect-to-projects-app:
       redirectRegex:
         regex: ".*"

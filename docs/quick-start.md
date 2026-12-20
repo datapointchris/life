@@ -120,7 +120,7 @@ The CLI has been **completely simplified** to eliminate confusing command duplic
 - **Traefik Dashboard**: `https://dashboard.docker.localhost/` (dev/devpass)
 - **OpenTelemetry Collector**: `https://otel.docker.localhost/` (OTLP/HTTP; spans print in `lifeops dev logs otel-collector`)
 
-> **Note**: All 14 pages are served by Vue 3 at `app.docker.localhost`. Routing is controlled by `deploy-containers/traefik/vue-paths.txt`.
+> **Note**: Every page is served by Vue 3 at `app.docker.localhost`, which Traefik sends every path on that host to.
 
 ### What's Running
 
@@ -133,7 +133,7 @@ The CLI has been **completely simplified** to eliminate confusing command duplic
 # [✓] life-dev-traefik    (Up 2 minutes)
 # [✓] life-dev-postgres   (Up 2 minutes (healthy))
 # [✓] life-dev-api        (Up 2 minutes (healthy))
-# [✓] life-dev-vue        (Up 2 minutes (healthy))
+# [✓] life-dev-web        (Up 2 minutes (healthy))
 #
 # Development environment URLs:
 #   API:       https://api.docker.localhost/
@@ -168,7 +168,7 @@ The CLI has been **completely simplified** to eliminate confusing command duplic
 # View specific service logs
 ./ops/lifeops dev logs traefik    # Traefik proxy logs
 ./ops/lifeops dev logs api        # API backend logs
-./ops/lifeops dev logs vue        # Vue frontend logs
+./ops/lifeops dev logs web        # Vue frontend logs
 
 # Restart if needed
 ./ops/lifeops dev restart

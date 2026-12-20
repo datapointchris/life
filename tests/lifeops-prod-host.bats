@@ -26,9 +26,6 @@ setup() {
   grep -qx "PROD_INSTALL_DIR=\"$BATS_TEST_TMPDIR/install\"" "$CHECKOUT/ops/lifeops"
   grep -qx "BLUEGREEN_STATE_FILE=\"$STATE_FILE\"" "$CHECKOUT/ops/lifeops"
 
-  echo blue >"$STATE_FILE"
-  "$CHECKOUT/scripts/generate-services-yml.sh" blue "$SERVICES_FILE" setup
-
   cat >"$BATS_TEST_TMPDIR/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"$DOCKER_CALLS"
@@ -41,6 +38,9 @@ EOF
   printf '#!/usr/bin/env bash\necho SECRET_FROM_SOPS=value\n' >"$BATS_TEST_TMPDIR/bin/sops"
   chmod +x "$BATS_TEST_TMPDIR/bin/docker" "$BATS_TEST_TMPDIR/bin/sops"
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+
+  echo blue >"$STATE_FILE"
+  "$CHECKOUT/scripts/generate-services-yml.sh" blue "$SERVICES_FILE" setup
 }
 
 @test "every prod verb that inspects or drives the host's containers runs to its end" {
@@ -57,7 +57,7 @@ EOF
   run "$CHECKOUT/ops/lifeops" prod rollback
   [ "$status" -eq 0 ]
   grep -q '^compose --project-name life-green -f docker-compose.app.yml up -d$' "$DOCKER_CALLS"
-  grep -q 'life-green-api' "$SERVICES_FILE"
+  grep -q 'life-green-web' "$SERVICES_FILE"
   [ "$(cat "$STATE_FILE")" = green ]
 }
 

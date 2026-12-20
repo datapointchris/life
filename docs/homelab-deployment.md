@@ -263,7 +263,7 @@ If you need to restore from a `.dump` or `.sql.gz` file:
 
 ```bash
 # Stop app services first
-docker stop life-<color>-api life-<color>-vue life-<color>-scheduler
+docker stop life-<color>-api life-<color>-web life-<color>-scheduler
 
 # Terminate existing connections and recreate database
 docker exec life-infra-postgres psql -U postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'life' AND pid <> pg_backend_pid();"
@@ -277,7 +277,7 @@ cat /path/to/backup.dump | docker exec -i life-infra-postgres pg_restore -U life
 gunzip -c /path/to/backup.sql.gz | docker exec -i life-infra-postgres psql -U postgres -d life --set ON_ERROR_STOP=1
 
 # Start services
-docker start life-<color>-api life-<color>-vue life-<color>-scheduler
+docker start life-<color>-api life-<color>-web life-<color>-scheduler
 ```
 
 ### SSL/Protocol Errors
@@ -320,8 +320,7 @@ You may need to copy data between volumes or update the project name.
   - `life-infra-redis` (6379, Docker internal)
 - **App Services** (project `life-blue` or `life-green`, alternates per deploy):
   - `life-{color}-api` (8000, Docker internal)
-  - `life-{color}-app` (5000, Docker internal)
-  - `life-{color}-vue` (80, Docker internal)
+  - `life-{color}-web` (8080, Docker internal; proxies the API's paths to `life-{color}-api`)
   - `life-{color}-scheduler` (no port)
 - **System Services**:
   - cloudflared (tunnel daemon, systemd service)

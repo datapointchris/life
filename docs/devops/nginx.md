@@ -25,11 +25,12 @@ anything.
 
 !!! warning "Not the current deploy path"
     Traefik is the reverse proxy now, and it runs as the `traefik` service in
-    `docker-compose.yml`. It terminates TLS, routes by host and carries the CORS
-    and security middlewares. Nothing reads these NGINX configs.
+    `docker-compose.yml`. It routes by host and sends every path to the web
+    container, whose Caddy serves the page and proxies the API. Nothing reads
+    these NGINX configs.
 
     Routing changes go through `deploy-containers/traefik/` and
-    `lifeops routing generate`. Running `deploy-nginx.sh` against a production
+    `web/Caddyfile.docker`. Running `deploy-nginx.sh` against a production
     host would write config for a server that is not installed.
 
 The files are kept because they record the port layout the container deploy

@@ -11,7 +11,7 @@ through a REST API, a browser UI and a command-line client.
 | Service | Framework | Purpose |
 | --- | --- | --- |
 | API | FastAPI | REST backend, Authelia ForwardAuth and OIDC auth |
-| Vue | Vue 3 + TypeScript | Single-page frontend, every page |
+| Web | Vue 3 + TypeScript, served by Caddy | Every page, and the proxy that passes the API's paths to the API |
 | Scheduler | APScheduler | Daily jobs — autotasks, autofun |
 
 All three share one PostgreSQL database and a Redis cache. Docker Compose runs
@@ -43,7 +43,7 @@ task test                    # every suite but e2e: Python, the CLI and the fron
 task lint                    # every read-only check; task format rewrites
 ./ops/lifeops test run        # Python suite, against its own Postgres and Redis
 ./ops/lifeops test e2e        # Playwright, inside this checkout's test stack
-cd frontend && npm test      # TypeScript build check plus unit tests
+cd web && npm test           # TypeScript build check plus unit tests
 ```
 
 Each pytest session starts and discards its own Postgres and Redis, unless

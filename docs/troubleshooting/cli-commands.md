@@ -324,7 +324,6 @@ lifeops prod db backup|restore|list|init  # Database commands
 
 # Tools
 lifeops ssl-manager generate|validate|info [env]  # SSL certificates
-lifeops routing generate                # Regenerate Traefik routing
 lifeops install                         # Symlink CLI to ~/.local/bin/life
 lifeops stats summary|code|tests|quality|activity|events|trends|churn  # Stats
 

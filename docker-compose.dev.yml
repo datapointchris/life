@@ -177,13 +177,14 @@ services:
         max-file: "3"
         tag: "api-dev"
 
-  # !reset clears the inherited build: key from docker-compose.yml (prod Vue builds
-  # a Caddy image from frontend/Dockerfile). Without this, `docker compose build`
+  # The Vite dev server, serving every path on app.docker.localhost.
+  # !reset clears the inherited build: key from docker-compose.yml (prod builds
+  # a Caddy image from web/Dockerfile). Without this, `docker compose build`
   # tags the Caddy build output as node:24-alpine, corrupting the base image.
-  vue:
+  web:
     image: node:24-alpine
     build: !reset null
-    container_name: life-dev-vue
+    container_name: life-dev-web
     working_dir: /app
     command: sh -c "npm install && npm run dev"
     environment: !override
@@ -200,18 +201,18 @@ services:
       start_period: 30s
       retries: 3
     volumes: !override
-      - ./frontend:/app
-      - vue_node_modules:/app/node_modules
+      - ./web:/app
+      - web_node_modules:/app/node_modules
     labels: !override
       - "traefik.environment=development"
       - "traefik.enable=true"
-      - "traefik.http.services.vue.loadbalancer.server.port=5173"
+      - "traefik.http.services.web.loadbalancer.server.port=5173"
     logging:
       driver: "json-file"
       options:
         max-size: "10m"
         max-file: "3"
-        tag: "vue-dev"
+        tag: "web-dev"
 
   scheduler:
     <<: *app-build
@@ -247,8 +248,8 @@ volumes:
   redis_data:
     name: life-dev-redis-data
     driver: local
-  vue_node_modules:
-    name: life-dev-vue-node-modules
+  web_node_modules:
+    name: life-dev-web-node-modules
     driver: local
 
 networks:

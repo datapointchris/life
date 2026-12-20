@@ -144,7 +144,7 @@ def test_ui_interaction(page: Page):
 
 ### Vue Pages (TypeScript Playwright)
 
-Vue E2E tests live in `frontend/e2e/` and run through real Traefik routing at `https://app.docker.localhost`:
+Vue E2E tests live in `web/e2e/` and run through real Traefik routing at `https://app.docker.localhost`:
 
 ```typescript
 import { test, expect } from '@playwright/test'
@@ -168,12 +168,12 @@ Run Vue E2E tests:
 
 ```bash
 ./ops/lifeops test e2e                        # Inside this checkout's test stack
-npm --prefix frontend run test:e2e:ui        # Interactive UI, against the dev stack
+npm --prefix web run test:e2e:ui        # Interactive UI, against the dev stack
 ```
 
 ### Vue Unit Tests (Vitest)
 
-Vue unit tests live in `frontend/src/**/__tests__/` and use mocked API calls:
+Vue unit tests live in `web/src/**/__tests__/` and use mocked API calls:
 
 ```typescript
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -207,7 +207,7 @@ describe('CountdownsStore', () => {
 Run Vue unit tests:
 
 ```bash
-cd frontend
+cd web
 npm run test:unit       # One-shot
 npm run test:watch      # Watch mode
 npm run test:ui         # Interactive Vitest UI

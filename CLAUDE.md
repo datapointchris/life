@@ -24,16 +24,16 @@ The active color is in `/var/lib/life/bluegreen-state` on the application host.
 
 ### CLIs — `lifeops` (ops) and `life` (data)
 
-- **`ops/lifeops`** — the bash ops/deploy tool: `./ops/lifeops <dev|testing|prod> <verb>`, plus the tools `test run [path]` (pytest), `test e2e [spec]` (Playwright), `routing`, `ssl-manager` and `stats`. `prod deploy-status` shows the live color. `lifeops install` symlinks it to `~/.local/bin/lifeops`, and run through that link inside a checkout it hands over to that checkout's own `ops/lifeops`.
+- **`ops/lifeops`** — the bash ops/deploy tool: `./ops/lifeops <dev|testing|prod> <verb>`, plus the tools `test run [path]` (pytest), `test e2e [spec]` (Playwright), `ssl-manager` and `stats`. `prod deploy-status` shows the live color. `lifeops install` symlinks it to `~/.local/bin/lifeops`, and run through that link inside a checkout it hands over to that checkout's own `ops/lifeops`.
 - **`cli/`** — the `life` Go/cobra resource CLI: a thin REST client over the FastAPI and the programmatic data surface (`life <resource> <verb>`, `--json` on reads). It is its own Go module (`github.com/datapointchris/life/cli`). `cli/README.md` covers build, install and auth, along with the guided-create form (`internal/prompt`) and the `[]prompt.Field` pattern any resource with a closed vocabulary should follow. The Authelia client ids (`life-cli-<host>`) and the keyring service name (`life-cli`) are deployed identifiers: a token is found only under the names it was issued and stored with, so renaming either means every machine logs in again.
 
 ### Vue Frontend
 
 - Pinia stores with `ApiError`, structured logging via `createLogger()`, `error: ref<ApiError | null>`
 - `useTheme` composable: OKLCH color themes, named themes, accent hue slider, font choice
-- Self-hosted fonts in `frontend/public/fonts/` (woff2)
+- Self-hosted fonts in `web/public/fonts/` (woff2)
 
-**Critical:** Every new Vue path or static asset path must be added to `deploy-containers/traefik/vue-paths.txt`, then run `lifeops routing generate` to update all three routing files (dev, test, prod).
+**A new page needs no edit outside `web/`.** Every path on life's hosts reaches the web container. In production its Caddyfile, `web/Caddyfile.docker`, sends the API's paths to the API and serves the page for every other path. Its `@api` and `@api_root` matchers list those paths. The dev and test stacks send every path on the app host to the Vite dev server.
 
 **CORS gotcha:** Wildcard `Access-Control-Allow-Headers: *` does NOT work with `credentials: true` — list headers explicitly in Traefik CORS middleware config (including `X-Request-ID`). CORS and security headers are in separate middlewares to prevent chaining conflicts.
 
@@ -43,7 +43,7 @@ The active color is in `/var/lib/life/bluegreen-state` on the application host.
 
 **OIDC bearer (the `life` CLI):** the CLI logs in with the device authorization grant, so its access token is an RFC 9068 JWT rather than an edge-authorized opaque token. `life/api/oidc_auth.py` verifies it in-process with PyJWT's `PyJWKClient`: header `typ` is `at+jwt`, RS256 signature against Authelia's JWKS, `iss` matches, `client_id` starts with `life-cli-`, `sub` non-empty, `exp` in the future. Authelia does not carry the audience through the device grant, so `aud` is empty and the `client_id` prefix is what keeps another product's token out. Every rejection returns one opaque 401, and a presented-but-invalid access token never falls through to a weaker strategy.
 
-**API paths:** every resource route is under `/api/v1` (`API_PREFIX` in `life/api/__init__.py`), and nothing between the edge and FastAPI rewrites the path. `/`, `/health` and `/.well-known/oauth-protected-resource` are at the root, and the prod router `api-root` carries the last two. Vue and pytest take the prefix in their base URL and name routes below it; the CLI adds it in `cli/internal/api/client.go`.
+**API paths:** every resource route is under `/api/v1` (`API_PREFIX` in `life/api/__init__.py`), and nothing between the edge and FastAPI rewrites the path. `/`, `/health` and `/.well-known/oauth-protected-resource` are at the root, and the web container's Caddyfile sends the last two to the API. Vue and pytest take the prefix in their base URL and name routes below it; the CLI adds it in `cli/internal/api/client.go`.
 
 **RFC 9728 metadata:** `/.well-known/oauth-protected-resource` is served without authentication, only where `PUBLIC_URL` is set. `docs/authentication-architecture.md` says why the address is configured rather than derived.
 
@@ -53,11 +53,11 @@ The active color is in `/var/lib/life/bluegreen-state` on the application host.
 
 The mapping passes `StateDir` explicitly rather than taking goclilogin's default, which would resolve under the keyring service name. That directory holds the refresh lock and the mode-600 token file used where there is no OS keyring. The lock is `$XDG_STATE_HOME/life/<client_id>.refresh.lock`, whose path follows the product name alone, because two versions naming different lock files would not exclude each other during an upgrade.
 
-**Vue (Production):** Same-origin proxy — Vue calls `/api/v1/...`, and Traefik's `api-proxy` router (priority 200) forwards `/api` to FastAPI unchanged. No CORS needed.
+**Vue (Production):** Same-origin proxy — Vue calls `/api/v1/...`, and the web container's Caddy forwards `/api/*` to FastAPI unchanged. No CORS needed.
 
 **Vue (Dev):** Cross-origin — Vue calls `https://api.docker.localhost/api/v1` directly. Traefik `dev-authelia-sim` middleware injects `Remote-User: admin@icb.com`.
 
-**`Remote-*` headers are trusted only through `api-proxy`.** The header strategy ignores them on any request carrying `Authorization`, and the prod Traefik blanks them on every other router with `strip-authelia-identity-headers`. A new prod router takes that middleware unless ForwardAuth runs in front of it. `docs/authentication-architecture.md` gives the two bypasses this closes.
+**`Remote-*` headers reach the API only on `/api/*`.** The header strategy ignores them on any request carrying `Authorization`. The web container's Caddyfile deletes `Remote-User`, `Remote-Email`, `Remote-Name` and `Remote-Groups` on the API's other paths, `/.well-known/*` and `/health`. The `web` router sends every path to the web container, so Traefik cannot strip them per path. A new path the Caddyfile sends to the API deletes them too, unless it is under `/api`. `docs/authentication-architecture.md` gives the two bypasses this closes.
 
 **FastAPI:** verified Authelia OIDC access tokens (highest priority) + Authelia `Remote-User` header + this app's own services by `X-Service-Key`. Protected routes use `Depends(auth.get_current_user)`, and a router with a route in `SCOPE_ROUTES` uses `get_current_user_or_scoped_client`. `tests/conftest.py` overrides each by function identity. An override reaches a `Depends` on that function and not a direct call to it, so `get_current_user_or_scoped_client`, which calls `get_current_user` directly, needs its own line there.
 
@@ -132,13 +132,13 @@ The Claude Code CLI that `claude-agent-sdk` starts inherits the API's whole decr
 
 **pytest starts its own Postgres and Redis.** Every session starts a private pair with testcontainers (`PrivateServices` in `tests/environment.py`), on ports Docker picks, migrates it to head and truncates it; the reaper removes both when the session ends, however it ends. The API runs in-process, so pytest needs no stack, and `lifeops test run` and a bare `uv run pytest` behave alike. Any number of checkouts run pytest at once. An environment with no Docker daemon provides the servers instead: `TEST_DATABASE_URL` and `TEST_REDIS_URL` each replace the container for its service, and the session migrates and truncates the database it names. The database URL logs in as the server's superuser, which only creates the database's two roles: the owner, named for the database, and `<database>_app`. The session migrates and empties tables as the owner, through `as_owner`, and runs everything else as the app role, so a grant a migration forgot fails a test.
 
-**The e2e suite runs inside the checkout's own test stack.** `lifeops test e2e [spec]` starts the stack if it is down and runs Playwright in its vue container, whose image is Playwright's. The stack is a compose project named `life-test-<checkout directory>`; compose scopes its containers (`life-test-<checkout>-api`), networks and node_modules volume to it, the API and scheduler run its own image (`life:life-test-<checkout>`), and it publishes no port, so every worktree runs its own beside the others. The browser runs inside because Chromium in the host's network namespace aborts in-flight requests whenever any container on the machine starts or stops (`ERR_NETWORK_CHANGED`). Traefik listens on 8443 inside the stack with network aliases for `api.test.localhost` and `app.test.localhost`, and `playwright.config.ts` maps `*.test.localhost` to `traefik`, because Chromium answers every `*.localhost` name from loopback. So the host cannot browse the test app, run Playwright headed against it, or reach its Postgres by port: `docker exec -it life-test-<checkout>-postgres psql -U postgres life` is the way in. `testing start` removes every `life-test-*` stack, image included, whose checkout no longer holds `.git`. Two clones sharing a directory name share a project, so every verb but `testing stop` refuses a stack another checkout started. `docs/testing/environment.md` has the rest.
+**The e2e suite runs inside the checkout's own test stack.** `lifeops test e2e [spec]` starts the stack if it is down and runs Playwright in its web container, whose image is Playwright's. The stack is a compose project named `life-test-<checkout directory>`; compose scopes its containers (`life-test-<checkout>-api`), networks and node_modules volume to it, the API and scheduler run its own image (`life:life-test-<checkout>`), and it publishes no port, so every worktree runs its own beside the others. The browser runs inside because Chromium in the host's network namespace aborts in-flight requests whenever any container on the machine starts or stops (`ERR_NETWORK_CHANGED`). Traefik listens on 8443 inside the stack with network aliases for `api.test.localhost` and `app.test.localhost`, and `playwright.config.ts` maps `*.test.localhost` to `traefik`, because Chromium answers every `*.localhost` name from loopback. So the host cannot browse the test app, run Playwright headed against it, or reach its Postgres by port: `docker exec -it life-test-<checkout>-postgres psql -U postgres life` is the way in. `testing start` removes every `life-test-*` stack, image included, whose checkout no longer holds `.git`. Two clones sharing a directory name share a project, so every verb but `testing stop` refuses a stack another checkout started. `docs/testing/environment.md` has the rest.
 
 **The stack's database is ephemeral** — its Postgres keeps its data on tmpfs, so every stop or recreate empties it. Every verb that brings the stack up (`testing start`, `testing restart`, `testing rebuild` with any flags, and `test e2e`'s cold start) ends by initializing the database. If the test DB is in a broken state, the fix is `testing stop` then `testing start` (fresh DB with migrations). Never manually manipulate the test database with psql, alembic stamps, or raw SQL. If the CLI can't recover the DB, that's a CLI bug to fix.
 
 **Test `.venv` is an anonymous Docker volume (matches dev/prod)** (⚠️ MANDATORY): The api/scheduler services in `docker-compose.test.yml` mount `/app/.venv` as an anonymous volume (no `source:`), which Docker seeds from the image layer. Every `lifeops` `up` passes `--renew-anon-volumes`, because compose otherwise hands a recreated container its predecessor's volume and a rebuilt venv never runs. Commands are direct (`uvicorn`, `python -m …`) — **never** `uv run` at container startup. A named volume for `.venv` or the uv cache, combined with `uv run`, keeps stale venv state across rebuilds and leaves the API stuck in "health: starting" while uv resyncs at runtime. Do not reintroduce named volumes for `.venv` or the uv cache in test, dev, or CI compose files — that architectural invariant is what makes the three environments behave the same way.
 
-**If test containers still misbehave — wipe first, investigate second**: Even with anonymous `.venv` volumes, Docker can keep stale state in other named volumes (notably `life-test-<checkout>-vue-node-modules`). Partial-install state in that volume (e.g., npm install interrupted mid-run) produces `ENOTEMPTY: directory not empty` errors in a restart loop that — if it runs long enough — can crash `dockerd` itself. Use the CLI flag FIRST:
+**If test containers still misbehave — wipe first, investigate second**: Even with anonymous `.venv` volumes, Docker can keep stale state in other named volumes (notably `life-test-<checkout>-web-node-modules`). Partial-install state in that volume (e.g., npm install interrupted mid-run) produces `ENOTEMPTY: directory not empty` errors in a restart loop that — if it runs long enough — can crash `dockerd` itself. Use the CLI flag FIRST:
 
 ```bash
 ./ops/lifeops testing rebuild --all --volumes   # down --volumes + rebuild all + up + initialize the database
@@ -146,13 +146,13 @@ The Claude Code CLI that `claude-agent-sdk` starts inherits the API's whole decr
 ./ops/lifeops dev rebuild --all --volumes
 ```
 
-Fallback when the CLI is wedged or docker itself has crashed (restart-looping vue container brought down the daemon). `./ops/lifeops testing status` prints the project name:
+Fallback when the CLI is wedged or docker itself has crashed (restart-looping web container brought down the daemon). `./ops/lifeops testing status` prints the project name:
 
 ```bash
 sudo systemctl restart docker
 project=life-test-<checkout>
-docker rm -f "$project-vue" 2>/dev/null     # kill the loop before restart policy puts docker back in the same state
-docker volume rm "$project-vue-node-modules" 2>/dev/null
+docker rm -f "$project-web" 2>/dev/null     # kill the loop before restart policy puts docker back in the same state
+docker volume rm "$project-web-node-modules" 2>/dev/null
 docker ps -a --filter "label=com.docker.compose.project=$project" -q | xargs -r docker rm -f
 docker volume ls --filter "label=com.docker.compose.project=$project" -q | xargs -r docker volume rm
 docker network ls --filter "label=com.docker.compose.project=$project" -q | xargs -r docker network rm
@@ -161,13 +161,13 @@ docker network ls --filter "label=com.docker.compose.project=$project" -q | xarg
 
 Do not edit the Dockerfile, compose files, or add entrypoint scripts to "fix" state problems. If fresh containers from a clean wipe still fail, THEN investigate.
 
-**Bind mount + named volume overlap creates root-owned empty host dirs** (expected, not a bug): The vue services mount `./frontend:/app` (bind) AND `vue_*_node_modules:/app/node_modules` (named volume). Docker needs `./frontend/node_modules/` to exist on the host as a mount point — if it doesn't, the Docker daemon auto-creates it, which means `root:root` ownership. At runtime the named volume shadows it, so container writes go to the volume, NOT the host directory. Host-side `npm install` writes are therefore invisible to the container. Don't try to "fix" the ownership in compose — either accept the empty host dir, or `mkdir frontend/node_modules` as your user BEFORE bringing up containers if you need host-side node_modules for pre-commit typecheck.
+**Bind mount + named volume overlap creates root-owned empty host dirs** (expected, not a bug): The web services mount `./web:/app` (bind) AND `web_*_node_modules:/app/node_modules` (named volume). Docker needs `./web/node_modules/` to exist on the host as a mount point — if it doesn't, the Docker daemon auto-creates it, which means `root:root` ownership. At runtime the named volume shadows it, so container writes go to the volume, NOT the host directory. Host-side `npm install` writes are therefore invisible to the container. Don't try to "fix" the ownership in compose — either accept the empty host dir, or `mkdir web/node_modules` as your user BEFORE bringing up containers if you need host-side node_modules for pre-commit typecheck.
 
 **Python fixtures** (`tests/conftest.py`): Session-scoped (the private Postgres and Redis, table lifecycle, test users), module-scoped (`test_api`, `test_api_logged_in`, `test_api_logged_in_admin`), function-scoped (`*_function` suffix for isolation).
 
 **Vue test layers**: `test:build` (TypeScript + Vite), `test:unit` (Vitest — store/composable tests *and* the `@pinia/testing` view integration tests; one script covers both layers), `test:e2e` (Playwright through Traefik, which `lifeops test e2e` runs inside the test stack). E2E tests ALWAYS run against test containers, never dev.
 
-**Component integration tests** (`frontend/src/views/__tests__/`): Mount real Vue components with `createTestingPinia({ initialState, stubActions: true, createSpy: vi.fn })`. Verify rendering, conditional CSS classes, store action wiring, and modal props. Stub child components (modals, subnavs) and mock composables (`useNotifications`, `formatDate`).
+**Component integration tests** (`web/src/views/__tests__/`): Mount real Vue components with `createTestingPinia({ initialState, stubActions: true, createSpy: vi.fn })`. Verify rendering, conditional CSS classes, store action wiring, and modal props. Stub child components (modals, subnavs) and mock composables (`useNotifications`, `formatDate`).
 `stubActions: true` stubs every function a setup store returns, pure helpers included, so a helper a view calls while rendering lives at module level and is imported.
 
 **E2E smoke-only pattern**: E2E tests are trimmed to smoke-level — each page keeps: CORS/API check, page load, sidebar nav, one CRUD roundtrip. Interaction-heavy tests (edit modals, toggles, filters, search) live in component tests. Every E2E file has a comment pointing to its component test counterpart.
@@ -178,15 +178,15 @@ Do not edit the Dockerfile, compose files, or add entrypoint scripts to "fix" st
 
 **Critical: Dev/Test vs Production Builds** — Dev and test use bind mounts (code from filesystem, not Docker image). Production uses `COPY . /app`. Docker build issues may NOT be caught in dev/test. Test prod builds with `lifeops prod build-test`.
 
-**Test output files**: each checkout keeps its own, in `.test-reports/`. `lifeops test run`, which the pre-commit hook calls, writes `pytest-output.log` (terminal output) and `pytest-report.json` (whose `tests` array holds `nodeid`, `outcome` and `call.longrepr` per test). `lifeops test e2e` writes `playwright-report.json`, with traces and screenshots in `frontend/test-results/`, and Vitest writes `vitest-report.json`. When tests fail, read these instead of re-running.
+**Test output files**: each checkout keeps its own, in `.test-reports/`. `lifeops test run`, which the pre-commit hook calls, writes `pytest-output.log` (terminal output) and `pytest-report.json` (whose `tests` array holds `nodeid`, `outcome` and `call.longrepr` per test). `lifeops test e2e` writes `playwright-report.json`, with traces and screenshots in `web/test-results/`, and Vitest writes `vitest-report.json`. When tests fail, read these instead of re-running.
 
-**Vue test container `node_modules`** — The test Vue container uses a **named Docker volume** (`vue_test_node_modules`, named `life-test-<checkout>-vue-node-modules`) for `node_modules`, not a bind mount. The container runs `npm install && npm run dev` on startup. When new npm packages are added to `package.json`, the running container won't have them — you must `testing stop` then `testing start` to trigger a fresh `npm install`. Symptoms: 500 errors on pages that import the new package, while other pages work fine. A new migration reaches pytest without a restart, because its session setup migrates the test database to head. The API container still needs step 1 of the escalation ladder to load changed models.
+**Web test container `node_modules`** — The test web container uses a **named Docker volume** (`web_test_node_modules`, named `life-test-<checkout>-web-node-modules`) for `node_modules`, not a bind mount. The container runs `npm install && npm run dev` on startup. When new npm packages are added to `package.json`, the running container won't have them — you must `testing stop` then `testing start` to trigger a fresh `npm install`. Symptoms: 500 errors on pages that import the new package, while other pages work fine. A new migration reaches pytest without a restart, because its session setup migrates the test database to head. The API container still needs step 1 of the escalation ladder to load changed models.
 
 ## Deployment
 
 The Dockerfile is multi-stage (`base` → `development` | `testing` | `production`), so always pass `--target`; the production image runs non-root.
 Production is blue/green: `docker-compose.infra.yml` always runs, `docker-compose.app.yml` deploys as alternating colors, and Traefik reads the git-tracked `routing.yml` plus a generated `services.yml` pointing at the active color. Migrations must be backward-compatible. `docs/blue-green-deployment.md` § "Unsafe Operations" lists the changes that take two deploys, and a column's type is one of them: it changes through a new column, never in place. `varchar` to `text` is the exception, because that cast converts nothing.
-Traefik dynamic config is `deploy-containers/traefik/dynamic/`, generated from `vue-paths.txt` by `lifeops routing generate`, with CORS and security headers as separate middlewares per environment. `lifeops {dev,testing,prod} docker [service]` prints the merged compose; `./ops/lifeops ssl-manager` manages certificates.
+Traefik dynamic config is `deploy-containers/traefik/dynamic/`. Production's `web` router sends every path on life's hosts to the web container, whose Caddyfile sets the response headers. Dev and test send the app host to the Vite dev server and the API host to the API, with CORS and security headers as separate middlewares. `lifeops {dev,testing,prod} docker [service]` prints the merged compose; `./ops/lifeops ssl-manager` manages certificates.
 
 ## Conventions
 
@@ -212,7 +212,7 @@ Cooking techniques are part of the Recipes domain and not a separate entity, so 
   The same ladder applies to dev via `./ops/lifeops dev stop && start` then `./ops/lifeops dev rebuild --volumes`. Doing `docker logs` / `docker exec` / `docker restart` BEFORE exhausting steps 1–2 is the single biggest time-waster in this workflow. If you catch yourself about to type `docker ` anything, STOP and check: have both steps 1 and 2 run since the code edit? If not, do them first.
 
   Ten manual docker subcommands — `exec`, `restart`, `logs`, `images`, `image inspect`, `run --rm`, `volume ls`, `inspect --format` and a `sudo ls` on a volume path — once failed to diagnose what step 2 with `--volumes` then fixed in 90 seconds. Each one feels like progress and all of it is archaeology. The tell that it has gone wrong is proposing a workaround rather than an escalation: baking the venv into the image is a workaround, and the ladder is the escalation.
-- **Pre-commit config is generated.** `.pre-commit-config.yaml` and `.github/workflows/validate.yml` carry a `# forge-toolchain:` stamp; hand edits belong in a `# > custom:` block, which regeneration preserves. Vue hooks trigger only on `frontend/**/*.{vue,ts,tsx,js,jsx}`.
+- **Pre-commit config is generated.** `.pre-commit-config.yaml` and `.github/workflows/validate.yml` carry a `# forge-toolchain:` stamp; hand edits belong in a `# > custom:` block, which regeneration preserves. Vue hooks trigger only on `web/**/*.{vue,ts,tsx,js,jsx}`.
 - **Pre-commit "files were modified" failures**: pre-commit fails whichever hook changed a tracked file, so the hook it names is the one that wrote. `devstats capture` writes only gitignored output. It runs every tool itself, because capture exists to keep each tool's structured result, and parsing pre-commit's summary instead was tried and could not. A slow capture is fixed in the slow runner, never by dropping it from the capture list. Every runner in `stats/hooks/` measures without writing: a check flag where the tool has one, and otherwise the tool runs on scratch copies of the staged files (`stats/hooks/_scratch_copies.py`). So a new capture runner whose tool rewrites files takes one of the two. The usual writers are `generate-fixture-diagrams` regenerating SVGs (triggered by `tests/conftest.py` or `mkdocs_plugins/diagrams/` changes) and `ruff-check` auto-fixing code. Stage what they wrote with `git add` and retry.
 - **A time column is one of three kinds, and the kind decides the type**: pick before writing the column, because all three are spelled `datetime` in Python and only one of them should be.
   1. **A moment that happened** — a completion, a login, a row appearing. `DateTime(timezone=True)`, written as `datetime.now(UTC)`, `server_default=func.now()`, or `pendulum.now()`. Never bare `datetime.now()`: naive is interpreted using Postgres's session `TimeZone`, so it is correct only while every container happens to run UTC. The three accepted forms all carry an offset, which is the property that matters; `pendulum.now()` carries the machine's zone rather than UTC and is correct for the same reason. Its request field is `AwareDatetime`, which refuses a reading with no offset.
@@ -238,7 +238,7 @@ existing SCSS classes, a design review sharpens the character rather than normal
 component speaks the same shadow vocabulary. Rough but interesting beats the templated look of a
 generated frontend.
 
-**Global over scoped**: visual styling comes from the shared SCSS in `frontend/src/assets/sass/`; a scoped `<style>` block handles layout only (flexbox, grid, spacing).
+**Global over scoped**: visual styling comes from the shared SCSS in `web/src/assets/sass/`; a scoped `<style>` block handles layout only (flexbox, grid, spacing).
 
 **Neumorphic shadow variables** (`layout/_grid.scss`): `--shadow-card` is raised, `--shadow-card-active` is sunken, and `--shadow-card-hover` / `--shadow-card-hover-active` are the hover states. Buttons take `--shadow-button`, `--shadow-button-hover` and `--shadow-button-active` (`components/_buttons.scss`).
 A highlight is `--clr-shadow-highlight-*` (`abstracts/_colors.scss`), derived from `--clr-primary` in
@@ -247,7 +247,7 @@ OKLCH, because a neutral gray highlight on a saturated surface reads as its comp
 
 **A theme is declared twice**: in `themes` in `composables/useTheme.ts`, and in `ThemeColor` in
 `life/models/user.py`, which refuses a saved preference it does not name. A font is a woff2 in
-`frontend/public/fonts/`, an `@font-face` in `sass/_fonts.scss` and an entry in `fonts` in `useTheme.ts`.
+`web/public/fonts/`, an `@font-face` in `sass/_fonts.scss` and an entry in `fonts` in `useTheme.ts`.
 
 **Shape variables** (`abstracts/_shape.scss`): the `--radius-*` scale, the `--border-card`, `--border-input` and `--border-subnav` roles, and the `--transition-*` durations. A corner takes a step of the scale, never a literal.
 
@@ -262,7 +262,7 @@ OKLCH, because a neutral gray highlight on a saturated surface reads as its comp
 - All visual effects must flow through CSS variables defined in the SCSS abstracts layer. Scoped styles handle **layout only** (flexbox, grid, gaps, padding).
 - When the switcher is built, it will toggle a `data-design` attribute on `<html>` and swap variable sets. Components that follow these rules will just work.
 
-**Stats pages** use the shared kit in `frontend/src/components/stats/` and `frontend/src/composables/useStatsCharts.ts`, whose chart colors derive from the active theme's CSS custom properties.
+**Stats pages** use the shared kit in `web/src/components/stats/` and `web/src/composables/useStatsCharts.ts`, whose chart colors derive from the active theme's CSS custom properties.
 
 ### Component Architecture — Consistency Over Convenience
 
@@ -304,10 +304,9 @@ Every new API endpoint group **must** include a seeder script. No exceptions.
 
 ### Adding a Vue Page
 
-A page is a Pinia store (`createLogger`, `ApiError`, `error: ref<ApiError | null>`), a `<script setup>` view that fetches in `onMounted` and reports through `useNotifications()`, a lazy-loaded route in `frontend/src/router.ts`, and an entry in `components/sidebarLinks.ts`.
+A page is a Pinia store (`createLogger`, `ApiError`, `error: ref<ApiError | null>`), a `<script setup>` view that fetches in `onMounted` and reports through `useNotifications()`, a lazy-loaded route in `web/src/router.ts`, and an entry in `components/sidebarLinks.ts`.
 A layout that differs on a phone switches at `@include breakpoints.phone` in SCSS and `usePhoneViewport()` in script, which read one width.
-Add its path to `deploy-containers/traefik/vue-paths.txt` and run `lifeops routing generate`.
-Unit tests mock the API with `vi.mock`; E2E runs through `app.test.localhost`, never `vue.test.localhost`, so CORS faults surface.
+Unit tests mock the API with `vi.mock`; E2E runs through `app.test.localhost`, whose page calls `api.test.localhost` across origins, so CORS faults surface.
 
 ### Logging
 
@@ -317,5 +316,5 @@ Docker's logging driver keeps that output. The host's log collector reads it fro
 A request's `request_id` is its trace ID, echoed as `X-Request-ID`, and every line written inside a span carries `trace_id` and `span_id`.
 The API and the scheduler start under `opentelemetry-instrument` in production and dev, which loads `life/opentelemetry_distro.py` through this package's entry points. A process with no `OTEL_EXPORTER_OTLP_ENDPOINT` instruments nothing and exports nothing. `docs/logging-configuration.md` § "Traces" has the variables.
 Dev sends to its own `otel-collector` service, which prints each span in its log, or forwards where `LIFE_OTEL_FORWARD_ENDPOINT` names. `docs/logging-configuration.md` § "The dev stack's Collector" has the rest.
-Vue logs through consola via `createLogger('ModuleName')`, in structlog's key=value shape. `frontend/src/utils/telemetry.ts` traces each navigation and API request as `life-vue`, sends a `traceparent` on every request, and posts spans and log records only where the build set `VITE_OTEL_ENDPOINT`. `docs/logging-configuration.md` § "The browser's traces" has the trace's shape.
+Vue logs through consola via `createLogger('ModuleName')`, in structlog's key=value shape. `web/src/utils/telemetry.ts` traces each navigation and API request as `life-vue`, sends a `traceparent` on every request, and posts spans and log records only where the build set `VITE_OTEL_ENDPOINT`. `docs/logging-configuration.md` § "The browser's traces" has the trace's shape.
 `./ops/lifeops {dev,testing} logs [service]` reads a running environment's logs.

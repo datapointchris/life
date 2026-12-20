@@ -27,13 +27,13 @@ generated from declared components
 ├── python      ruff check, ruff format, mypy, pytest
 │                 (custom: SOPS secrets, first)
 ├── go-cli      build, vet, test, golangci-lint, govulncheck
-├── vue-frontend  eslint, npm run build (vue-tsc + vite)
+├── vue-web     eslint, npm run build (vue-tsc + vite)
 ├── terraform   fmt, init, validate, test
 └── shell       shellcheck, shfmt, bats
 
 custom, because no generated block covers them
 ├── vue-unit          vitest run
-├── e2e               Playwright inside the test stack's vue container
+├── e2e               Playwright inside the test stack's web container
 └── production-build  build the production images and start them
 ```
 
@@ -60,12 +60,12 @@ The job first writes `.env` and a self-signed certificate for
 `*.test.localhost`, because Traefik will not start without one. GitHub sets
 `CI=true`, and `lifeops` then adds `docker-compose.ci.yml` to the compose set.
 That file removes the API's Docker socket mount. `test e2e` passes `CI` into
-the vue container, where the Playwright config retries a failed test and
+the web container, where the Playwright config retries a failed test and
 refuses `.only`.
 
 The project is `life-test-<repository name>`, after the checkout's directory. Each job
 runs on its own hosted VM, so no two jobs share a Docker daemon. The job saves
-the stack's logs to `frontend/test-results/stack.log` and uploads that
+the stack's logs to `web/test-results/stack.log` and uploads that
 directory with the JSON report, on a pass as well as a failure.
 
 ## Deploy MkDocs Workflow

@@ -49,7 +49,7 @@ Welcome to the Life application documentation.
 
 ## Frontend
 
-The frontend is a Vue 3 SPA (TypeScript) served behind `app.docker.localhost` via Traefik path-based routing.
+The frontend is a Vue 3 SPA (TypeScript) in `web/`. In production the web image's Caddy serves it and proxies the API's paths to the API, and in dev it is a Vite dev server at `app.docker.localhost`.
 
 - [Vue Frontend](vue-frontend.md) - Vue 3 architecture, testing, migration patterns, and the phone layout with the page a phone opens on
 - [CSS](css.md) - Styling guidelines and SCSS architecture (ITCSS)
