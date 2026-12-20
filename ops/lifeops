@@ -1007,14 +1007,13 @@ function prod-rollback() {
   echo "${yellow}Rolling back:${reset} ${current_color} → ${previous_color}"
   echo ""
 
-  # The previous color serves only with its API and its page container up: web,
-  # or vue on a color from a release before the web container. An unreachable
-  # daemon stops the rollback here, before routing or state changes.
+  # The previous color serves only with its API and its web container up. An
+  # unreachable daemon stops the rollback here, before routing or state changes.
   local prev_running
   prev_running=$(docker ps --format '{{.Names}}' --filter "name=life-${previous_color}-")
 
   if ! grep -qx "life-${previous_color}-api" <<<"$prev_running" \
-    || ! grep -qxE "life-${previous_color}-(web|vue)" <<<"$prev_running"; then
+    || ! grep -qx "life-${previous_color}-web" <<<"$prev_running"; then
     echo "Previous containers (${previous_color}) not running. Starting them..."
     compose_app "$previous_color" up -d
 
