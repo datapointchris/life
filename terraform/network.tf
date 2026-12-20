@@ -10,7 +10,7 @@
 # Private Route Table
 # Private Route Table Association
 # Security Group
-# # Egress Allow All Traffic Out
+# # Egress Allow Postgres Out To VPC
 # # Ingress Allow All HTTP IPv4 In
 # # Ingress Allow All TLS IPv4 In
 # # Ingress Allow All SSH IPv4 In
@@ -105,12 +105,6 @@ resource "aws_security_group" "life_webserver" {
   description = "HTTP, HTTPS, SSH"
   name        = "ichrisbirch-webserver"
   vpc_id      = aws_vpc.prod.id
-}
-
-resource "aws_vpc_security_group_egress_rule" "allow_all_traffic_out" {
-  security_group_id = aws_security_group.life_webserver.id
-  cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "-1"
 }
 
 resource "aws_vpc_security_group_ingress_rule" "allow_all_http_ipv4_in" {
