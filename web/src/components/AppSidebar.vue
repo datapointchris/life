@@ -105,7 +105,7 @@
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { orderedMainLinks, type NavLink } from '@/components/sidebarLinks'
+import { linkIsActive, orderedMainLinks, type NavLink } from '@/components/sidebarLinks'
 import { usePhoneViewport } from '@/composables/usePhoneViewport'
 
 defineProps<{
@@ -123,25 +123,12 @@ const isPhone = usePhoneViewport()
 const mainLinks = computed(() => orderedMainLinks(auth.preferences?.sidebar_order as string[] | undefined))
 
 const footerLinks: NavLink[] = [
-  {
-    to: '/profile',
-    label: 'Profile',
-    icon: 'fa-solid fa-user',
-    activeNames: ['profile'],
-  },
-  {
-    to: '/admin',
-    label: 'Admin',
-    icon: 'fa-solid fa-gear',
-    activeNames: ['admin-scheduler', 'admin-config', 'admin-design'],
-  },
+  { to: '/profile', label: 'Profile', icon: 'fa-solid fa-user' },
+  { to: '/admin', label: 'Admin', icon: 'fa-solid fa-gear' },
 ]
 
 function isActive(link: NavLink): boolean {
-  if (link.activeNames) {
-    return link.activeNames.includes(route.name as string)
-  }
-  return route.path === link.to
+  return linkIsActive(link, route.path)
 }
 </script>
 
