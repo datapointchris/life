@@ -91,18 +91,18 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@v1.6.0
           govulncheck ./...
 
-  vue-frontend:
-    name: "Vue build and tests in frontend"
+  vue-web:
+    name: "Vue build and tests in web"
     runs-on: ubuntu-26.04
     defaults:
       run:
-        working-directory: frontend
+        working-directory: web
     steps:
 
       - name: Check out the commit
         uses: actions/checkout@v7
 
-      # generated:vue-frontend
+      # generated:vue-web
       # Shared by the vue job and the hooks job, whose vue-eslint, vue-prettier
       # and vue-typecheck hooks run npm scripts in the component.
       - name: Install the Node .nvmrc names
@@ -114,7 +114,7 @@ jobs:
           # since setup-node fails before installing anything.
           node-version-file: .nvmrc
           cache: npm
-          # A glob rather than frontend/package-lock.json, because the two
+          # A glob rather than web/package-lock.json, because the two
           # layouts in use keep the lock in different places: one lock per
           # component beside its package.json, or an npm workspace with a
           # single lock at the repo root. setup-node fails outright when a
@@ -131,8 +131,8 @@ jobs:
       #
       # The directory is named on the step because the hooks job has no
       # working-directory of its own, and installs for every component.
-      - name: npm ci in frontend
-        working-directory: "frontend"
+      - name: npm ci in web
+        working-directory: "web"
         run: |
           if [ -f package-lock.json ]; then
             npm ci
@@ -213,7 +213,7 @@ jobs:
           # since setup-node fails before installing anything.
           node-version-file: .nvmrc
           cache: npm
-          # A glob rather than frontend/package-lock.json, because the two
+          # A glob rather than web/package-lock.json, because the two
           # layouts in use keep the lock in different places: one lock per
           # component beside its package.json, or an npm workspace with a
           # single lock at the repo root. setup-node fails outright when a
@@ -230,8 +230,8 @@ jobs:
       #
       # The directory is named on the step because the hooks job has no
       # working-directory of its own, and installs for every component.
-      - name: npm ci in frontend
-        working-directory: "frontend"
+      - name: npm ci in web
+        working-directory: "web"
         run: |
           if [ -f package-lock.json ]; then
             npm ci
@@ -1015,9 +1015,9 @@ jobs:
       - name: Save the stack's logs
         if: always()
         run: |
-          mkdir -p frontend/test-results
+          mkdir -p web/test-results
           docker compose -f docker-compose.yml -f docker-compose.test.yml -f docker-compose.ci.yml \
-            --project-name "life-test-$(basename "$PWD")" logs --no-color --timestamps > frontend/test-results/stack.log
+            --project-name "life-test-$(basename "$PWD")" logs --no-color --timestamps > web/test-results/stack.log
 
       # The reporters are list and JSON, so no HTML report exists. The evidence
       # is test-results/ (first-retry traces, screenshots, page snapshots, the
@@ -1029,7 +1029,7 @@ jobs:
         with:
           name: playwright-evidence
           path: |
-            frontend/test-results/
+            web/test-results/
             .test-reports/playwright-report.json
           include-hidden-files: true
           retention-days: 7

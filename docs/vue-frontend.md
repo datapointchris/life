@@ -1,6 +1,6 @@
 # Vue 3 Frontend
 
-The life frontend is a Vue 3 SPA with TypeScript, served behind `app.docker.localhost` via Traefik path-based routing.
+The life frontend is a Vue 3 SPA with TypeScript, in `web/`. In production the web image's Caddy serves it and proxies the API's paths to the API, so the page and the API share one origin. In dev it is a Vite dev server at `app.docker.localhost`, which Traefik sends every path on that host to.
 
 ## Architecture
 
@@ -11,7 +11,7 @@ The life frontend is a Vue 3 SPA with TypeScript, served behind `app.docker.loca
 | State | Pinia | Reactive store per feature |
 | Routing | Vue Router | Client-side routing with lazy-loaded views |
 | Build | Vite 7.x | Fast HMR in dev, optimized production builds |
-| Styling | SCSS (ITCSS) | Global SCSS system in `frontend/src/assets/sass/` |
+| Styling | SCSS (ITCSS) | Global SCSS system in `web/src/assets/sass/` |
 | HTTP | Axios | API calls, each traced as a client span that sends its traceparent |
 | Logging | consola | Structured logging matching structlog format |
 | Unit Tests | Vitest + Vue Test Utils | Store and component testing |
@@ -21,12 +21,12 @@ The life frontend is a Vue 3 SPA with TypeScript, served behind `app.docker.loca
 
 | File | Purpose |
 | --- | --- |
-| `frontend/src/utils/logger.ts` | consola-based structured logger (createLogger pattern) |
-| `frontend/src/api/errors.ts` | ApiError class with status, detail, validationErrors, requestId |
-| `frontend/src/api/client.ts` | Axios with a client span and `traceparent` per request, structured logging, WeakMap metadata |
-| `frontend/src/utils/telemetry.ts` | OpenTelemetry: a trace per navigation and per later burst of requests, exported where the build set `VITE_OTEL_ENDPOINT` |
-| `frontend/src/stores/countdowns.ts` | Reference implementation for Pinia store with error handling |
-| `frontend/e2e/countdowns.spec.ts` | Reference E2E tests through real Traefik routing |
+| `web/src/utils/logger.ts` | consola-based structured logger (createLogger pattern) |
+| `web/src/api/errors.ts` | ApiError class with status, detail, validationErrors, requestId |
+| `web/src/api/client.ts` | Axios with a client span and `traceparent` per request, structured logging, WeakMap metadata |
+| `web/src/utils/telemetry.ts` | OpenTelemetry: a trace per navigation and per later burst of requests, exported where the build set `VITE_OTEL_ENDPOINT` |
+| `web/src/stores/countdowns.ts` | Reference implementation for Pinia store with error handling |
+| `web/e2e/countdowns.spec.ts` | Reference E2E tests through real Traefik routing |
 
 ## Development
 
@@ -73,7 +73,7 @@ npm run test:e2e:ui     # Interactive UI, against the dev stack
 
 Catches: CORS failures, auth header issues, Traefik routing, real CRUD operations.
 
-E2E tests run through `app.test.localhost:8443` (not `vue.test.localhost`) to test the real user path including cross-origin API calls to `api.test.localhost:8443`. Both names resolve only inside the test stack, where the suite runs.
+E2E tests run through `app.test.localhost:8443`, whose page calls the API at `api.test.localhost:8443` across origins. Both names resolve only inside the test stack, where the suite runs.
 
 The `phone` Playwright project reruns the specs its `testMatch` names on a Pixel 7 profile, at phone size and with touch. A page meant to be used from a phone adds its spec there.
 
@@ -85,14 +85,13 @@ npm test             # Build check + unit tests
 
 ## Adding a New Page
 
-1. Create Pinia store in `frontend/src/stores/` using `createLogger` and `ApiError`
-2. Create Vue view in `frontend/src/views/`
-3. Add route in `frontend/src/router.ts`
-4. Add sidebar link in `frontend/src/components/sidebarLinks.ts`, to `allMainLinks` and `DEFAULT_SIDEBAR_ORDER`
-5. Add path to `deploy-containers/traefik/vue-paths.txt` and run `lifeops routing generate`
-6. Write unit tests in `frontend/src/stores/__tests__/`
-7. Write E2E tests in `frontend/e2e/`
-8. Run `npm test` and `./ops/lifeops test e2e` before considering the page done
+1. Create Pinia store in `web/src/stores/` using `createLogger` and `ApiError`
+2. Create Vue view in `web/src/views/`
+3. Add route in `web/src/router.ts`
+4. Add sidebar link in `web/src/components/sidebarLinks.ts`, to `allMainLinks` and `DEFAULT_SIDEBAR_ORDER`
+5. Write unit tests in `web/src/stores/__tests__/`
+6. Write E2E tests in `web/e2e/`
+7. Run `npm test` and `./ops/lifeops test e2e` before considering the page done
 
 ## Phone Layout
 
@@ -118,7 +117,7 @@ Three hooks gate Vue code quality on every commit:
 - **vue-prettier**: Prettier formatting (`npm run format`)
 - **vue-typecheck**: TypeScript checking (`npm run typecheck`)
 
-Only triggered by changes to `frontend/**/*.{vue,ts,tsx,js,jsx}` files.
+Only triggered by changes to `web/**/*.{vue,ts,tsx,js,jsx}` files.
 
 ## Bugs and Gotchas
 

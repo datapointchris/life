@@ -2,7 +2,7 @@
 #
 # Compose names what it builds after the service's image:. So an override that
 # swaps a built service to a public image without resetting build: builds this
-# Dockerfile and tags the result as that public image. The vue service once
+# Dockerfile and tags the result as that public image. The page service once
 # overwrote the local node:20-alpine that way four times before anyone noticed.
 # Every compose set this repo runs is resolved through compose's own loader,
 # which applies anchors, !reset, !override and the order the files stack in.
@@ -79,25 +79,25 @@ foreign_builds() {
   cd "$BATS_TEST_TMPDIR" || return 1
   cat >base.yml <<'EOF'
 services:
-  vue:
+  web:
     build: .
-    image: life-vue:production
+    image: life-web:production
 EOF
   cat >swaps-image.yml <<'EOF'
 services:
-  vue:
+  web:
     image: node:24-alpine
 EOF
   cat >resets-build.yml <<'EOF'
 services:
-  vue:
+  web:
     image: node:24-alpine
     build: !reset null
 EOF
 
   run foreign_builds base.yml swaps-image.yml
   [ "$status" -eq 0 ]
-  [ "$output" = "vue builds as node:24-alpine" ]
+  [ "$output" = "web builds as node:24-alpine" ]
 
   run foreign_builds base.yml resets-build.yml
   [ "$status" -eq 0 ]

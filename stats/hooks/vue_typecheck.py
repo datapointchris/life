@@ -11,8 +11,8 @@ from pathlib import Path
 from stats.schemas.hooks.vue import TypecheckError
 from stats.schemas.hooks.vue import VueTypecheckHookEvent
 
-FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / 'frontend'
-VUE_FILE_PATTERN = re.compile(r'^frontend/.*\.(vue|ts|tsx)$')
+WEB_DIR = Path(__file__).resolve().parent.parent.parent / 'web'
+VUE_FILE_PATTERN = re.compile(r'^web/.*\.(vue|ts|tsx)$')
 
 # tsc error format: src/file.ts(10,5): error TS2322: Type 'string' is not assignable...
 TSC_ERROR_PATTERN = re.compile(r'^(.+?)\((\d+),(\d+)\):\s+error\s+(TS\d+):\s+(.+)$')
@@ -40,7 +40,7 @@ def run(staged_files: list[str], branch: str, project: str) -> VueTypecheckHookE
         ['npm', 'run', 'typecheck'],
         capture_output=True,
         text=True,
-        cwd=FRONTEND_DIR,
+        cwd=WEB_DIR,
     )
 
     duration = time.perf_counter() - start_time

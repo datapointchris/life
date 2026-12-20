@@ -72,8 +72,8 @@ EOF
 }
 
 @test "a removed checkout whose container restarted holds only recreated mount directories, and testing start still removes its stack" {
-  mkdir -p "$BATS_TEST_TMPDIR/restarted/.venv" "$BATS_TEST_TMPDIR/restarted/frontend/node_modules"
-  echo '{}' >"$BATS_TEST_TMPDIR/restarted/frontend/package-lock.json"
+  mkdir -p "$BATS_TEST_TMPDIR/restarted/.venv" "$BATS_TEST_TMPDIR/restarted/web/node_modules"
+  echo '{}' >"$BATS_TEST_TMPDIR/restarted/web/package-lock.json"
   printf '%s %s\n' life-test-restarted "$BATS_TEST_TMPDIR/restarted" >"$PROJECTS_FILE"
   run "$REPO_ROOT/ops/lifeops" testing start
   [ "$status" -eq 0 ]
@@ -103,16 +103,16 @@ EOF
   done
 }
 
-@test "test e2e runs Playwright in this stack's vue container as the caller" {
+@test "test e2e runs Playwright in this stack's web container as the caller" {
   run "$REPO_ROOT/ops/lifeops" test e2e e2e/tasks.spec.ts --trace on
   [ "$status" -eq 0 ]
-  grep -q "^compose --project-name ${PROJECT} .* exec --user $(id -u):$(id -g) --env HOME=/tmp -T vue npx playwright test e2e/tasks.spec.ts --trace on\$" "$DOCKER_CALLS"
+  grep -q "^compose --project-name ${PROJECT} .* exec --user $(id -u):$(id -g) --env HOME=/tmp -T web npx playwright test e2e/tasks.spec.ts --trace on\$" "$DOCKER_CALLS"
 }
 
 @test "under CI the stack takes the CI compose file and Playwright sees CI" {
   CI=true run "$REPO_ROOT/ops/lifeops" test e2e
   [ "$status" -eq 0 ]
-  grep -q "^compose --project-name ${PROJECT} .* -f docker-compose.ci.yml exec .* --env CI=true vue npx playwright test\$" "$DOCKER_CALLS"
+  grep -q "^compose --project-name ${PROJECT} .* -f docker-compose.ci.yml exec .* --env CI=true web npx playwright test\$" "$DOCKER_CALLS"
 }
 
 @test "every verb that brings the stack up or writes its database refuses a same-named clone's stack" {

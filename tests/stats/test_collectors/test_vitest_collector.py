@@ -34,13 +34,13 @@ class TestVitestSchema:
         """Test that VitestTest captures all fields."""
         test = VitestTest(
             name='BookStore > should load books',
-            suite='/frontend/src/stores/__tests__/books.test.ts',
+            suite='/web/src/stores/__tests__/books.test.ts',
             outcome='passed',
             duration=0.045,
         )
 
         assert test.name == 'BookStore > should load books'
-        assert test.suite == '/frontend/src/stores/__tests__/books.test.ts'
+        assert test.suite == '/web/src/stores/__tests__/books.test.ts'
         assert test.outcome == 'passed'
         assert test.duration == 0.045
 

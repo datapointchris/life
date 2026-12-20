@@ -7,7 +7,7 @@
 # before the switch, the live containers are never touched.
 #
 # Images are built by GHA (.github/workflows/release.yml) and pushed to
-# ghcr.io/datapointchris/{life,life-vue}. docker-compose.app.yml names them, and
+# ghcr.io/datapointchris/{life,life-web}. docker-compose.app.yml names them, and
 # this script pulls them — it does not build locally.
 #
 # It deploys the directory it sits in, and reads no git. The release's deploy
@@ -292,7 +292,7 @@ wait_for_healthy() {
   local max_wait=90
   local interval=5
   local waited=0
-  local services="life-${DEPLOY_COLOR}-api life-${DEPLOY_COLOR}-vue"
+  local services="life-${DEPLOY_COLOR}-api life-${DEPLOY_COLOR}-web"
 
   log_info "waiting_for_healthy" "color" "$DEPLOY_COLOR" "max_wait" "$max_wait" | tee -a "$LOG_FILE"
 
@@ -392,14 +392,20 @@ run_smoke_tests() {
   FAILURE_STEP="smoke_tests"
   log_info "smoke_tests_started" "color" "$DEPLOY_COLOR" | tee -a "$LOG_FILE"
 
-  # Verify Vue SPA serves correctly
-  local vue_output
-  if ! vue_output=$(docker exec "life-${DEPLOY_COLOR}-vue" wget -qO- http://127.0.0.1:80/ 2>&1); then
-    FAILURE_OUTPUT="Vue not serving SPA: $vue_output"
-    log_error "vue_smoke_failed" "color" "$DEPLOY_COLOR" "output" "${vue_output:0:200}" | tee -a "$LOG_FILE"
+  # The web container serves the page, and reaches this color's API through
+  # its proxy, which every API request from the browser takes.
+  local web_output
+  if ! web_output=$(docker exec "life-${DEPLOY_COLOR}-web" wget -qO- http://127.0.0.1:8080/ 2>&1); then
+    FAILURE_OUTPUT="The web container is not serving the page: $web_output"
+    log_error "web_smoke_failed" "color" "$DEPLOY_COLOR" "output" "${web_output:0:200}" | tee -a "$LOG_FILE"
     exit 1
   fi
-  log_info "vue_smoke_passed" "color" "$DEPLOY_COLOR" | tee -a "$LOG_FILE"
+  if ! web_output=$(docker exec "life-${DEPLOY_COLOR}-web" wget -qO- http://127.0.0.1:8080/health 2>&1); then
+    FAILURE_OUTPUT="The web container does not reach the API: $web_output"
+    log_error "web_proxy_smoke_failed" "color" "$DEPLOY_COLOR" "output" "${web_output:0:200}" | tee -a "$LOG_FILE"
+    exit 1
+  fi
+  log_info "web_smoke_passed" "color" "$DEPLOY_COLOR" | tee -a "$LOG_FILE"
 
   # Run the full smoke test suite via the API's built-in endpoint
   # Use -s (silent) but NOT -f so we get the response body on errors

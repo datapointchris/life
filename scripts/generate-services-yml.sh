@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Write the Traefik services file that points every app service at one
-# blue/green color.
+# Write the Traefik services file that points the web service at one
+# blue/green color. The web container proxies the API's paths to its own
+# color's API, so Traefik names no other service.
 #
 # Routers live in routing.yml and are git-tracked. Services are deploy-time
 # state and live in the file this writes; Traefik merges both from the
@@ -32,14 +33,10 @@ cat >"$tmp_file" <<EOF
 
 http:
   services:
-    api:
+    web:
       loadBalancer:
         servers:
-          - url: "http://life-${color}-api:8000"
-    vue:
-      loadBalancer:
-        servers:
-          - url: "http://life-${color}-vue:80"
+          - url: "http://life-${color}-web:8080"
 EOF
 
 # Atomic swap — Traefik watches the directory and reloads within 1-2 seconds

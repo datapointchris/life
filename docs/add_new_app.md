@@ -79,43 +79,34 @@ to get the five behavioral cases covering what zero means.
 
 For new pages being built in Vue (the standard going forward):
 
-### 1. Pinia Store (`frontend/src/stores/widgets.ts`)
+### 1. Pinia Store (`web/src/stores/widgets.ts`)
 
 - TypeScript interfaces matching Pydantic schemas
 - Use `createLogger('WidgetsStore')` for structured logging
 - Use `ApiError` / `extractApiError` for error handling
 - Expose reactive `error` ref as `ApiError | null`
 
-### 2. Vue View (`frontend/src/views/WidgetsView.vue`)
+### 2. Vue View (`web/src/views/WidgetsView.vue`)
 
 - Use the store for data and actions
 - Display errors via `ApiError.userMessage`
-- Add route in `frontend/src/router.ts`
+- Add route in `web/src/router.ts`
 
 ### 3. Navigation Link
 
 Add the link to `allMainLinks` and its path to `DEFAULT_SIDEBAR_ORDER` in
-`frontend/src/components/sidebarLinks.ts`. `AppSidebar.vue` renders that list,
+`web/src/components/sidebarLinks.ts`. `AppSidebar.vue` renders that list,
 and appends a link missing from a user's saved order.
 
-### 4. Traefik Routing
+### 4. Tests
 
-Add the new path to `deploy-containers/traefik/vue-paths.txt` and regenerate routing:
+- **Unit tests**: `web/src/stores/__tests__/widgets.test.ts` — mock API, test CRUD + error paths
+- **E2E tests**: `web/e2e/widgets.spec.ts` — Playwright through the test stack's Traefik at `app.test.localhost:8443`
 
-```bash
-echo "/widgets" >> deploy-containers/traefik/vue-paths.txt
-./ops/lifeops routing generate
-```
-
-### 5. Tests
-
-- **Unit tests**: `frontend/src/stores/__tests__/widgets.test.ts` — mock API, test CRUD + error paths
-- **E2E tests**: `frontend/e2e/widgets.spec.ts` — Playwright through the test stack's Traefik at `app.test.localhost:8443`
-
-### 6. Verify
+### 5. Verify
 
 ```bash
-npm --prefix frontend test   # Build check + unit tests
+npm --prefix web test        # Build check + unit tests
 ./ops/lifeops test e2e        # E2E inside this checkout's test stack
 ```
 

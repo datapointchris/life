@@ -3,9 +3,6 @@
 # All routing rules live here (file provider), not in Docker Compose labels.
 # Services are discovered via Docker provider (traefik.enable=true label).
 #
-# The PathPrefix list in vue-paths is generated — edit vue-paths.txt and run
-# `lifeops routing generate` instead of modifying this file directly.
-#
 # Dashboard routing stays in Docker Compose labels (needs env var for auth).
 
 http:
@@ -33,38 +30,14 @@ http:
       middlewares:
         - dev-security@file
 
-    # Vue SPA — full app at vue.docker.localhost
-    vue:
-      rule: "Host(`vue.docker.localhost`)"
-      service: vue@docker
+    # The web container, the Vite dev server, takes every path on the app
+    # host. The page calls the API at api.docker.localhost, across origins.
+    web:
+      rule: "Host(`app.docker.localhost`)"
+      service: web@docker
       entrypoints:
         - websecure
       tls: {}
       middlewares:
         - dev-cors@file
         - dev-security@file
-
-    # Vue SPA — path-based routing at app.docker.localhost
-    # Includes Vite dev server paths needed for JS/CSS/HMR
-    vue-paths:
-      rule: "Host(`app.docker.localhost`) && (PathPrefix(`/countdowns`) || PathPrefix(`/durations`) || PathPrefix(`/events`) || PathPrefix(`/books`) || PathPrefix(`/coffee/shops`) || PathPrefix(`/coffee/beans`) || PathPrefix(`/autofun`) || PathPrefix(`/autotasks`) || PathPrefix(`/money-wasted`) || PathPrefix(`/articles`) || PathPrefix(`/habits`) || PathPrefix(`/box-packing`) || PathPrefix(`/recipes`) || PathPrefix(`/shopping`) || PathPrefix(`/strains`) || PathPrefix(`/tasks`) || PathPrefix(`/today`) || PathPrefix(`/profile`) || PathPrefix(`/admin`) || PathPrefix(`/dashboard`) || PathPrefix(`/fonts`) || PathPrefix(`/icons`) || PathPrefix(`/manifest.webmanifest`) || Path(`/`) || PathPrefix(`/@vite`) || PathPrefix(`/@fs`) || PathPrefix(`/@id`) || PathPrefix(`/node_modules`) || PathPrefix(`/src`) || PathPrefix(`/__vite`))"
-      service: vue@docker
-      priority: 100
-      entrypoints:
-        - websecure
-      tls: {}
-      middlewares:
-        - dev-cors@file
-        - dev-security@file
-
-    # The projects page moved to the projects app, so its address forwards there.
-    projects-moved:
-      rule: "Host(`app.docker.localhost`) && (Path(`/projects`) || PathPrefix(`/projects/`))"
-      service: noop@internal
-      priority: 100
-      entrypoints:
-        - websecure
-      tls: {}
-      middlewares:
-        - dev-security@file
-        - redirect-to-projects-app@file

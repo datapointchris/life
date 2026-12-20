@@ -290,17 +290,17 @@ post_start_database() {
     sleep 10
 
     # Stop app services during restore
-    docker stop life-prod-api life-prod-vue life-prod-scheduler 2>/dev/null || true
+    docker stop life-prod-api life-prod-web life-prod-scheduler 2>/dev/null || true
 
     # The services stay stopped on a failure, because a half-restored database
     # is worse to serve than none.
     if ! restore_database "$backup_path"; then
-      log_error "Restore failed. life-prod-api, life-prod-vue and life-prod-scheduler are stopped, and the database's roles may not have converged. Fix the cause, then run scripts/converge-database-roles.sh and docker start life-prod-api life-prod-vue life-prod-scheduler."
+      log_error "Restore failed. life-prod-api, life-prod-web and life-prod-scheduler are stopped, and the database's roles may not have converged. Fix the cause, then run scripts/converge-database-roles.sh and docker start life-prod-api life-prod-web life-prod-scheduler."
       exit 1
     fi
 
     # Start services back up
-    docker start life-prod-api life-prod-vue life-prod-scheduler
+    docker start life-prod-api life-prod-web life-prod-scheduler
 
     log_success "Database restored"
     rm /tmp/life_db_restore

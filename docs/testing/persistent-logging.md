@@ -109,7 +109,7 @@ The stack stays up after `test e2e`, so its logs are there to read:
 ```bash
 ./ops/lifeops test e2e e2e/tasks.spec.ts --trace on
 ./ops/lifeops testing logs api --no-follow --level WARNING
-npx --prefix frontend playwright show-trace frontend/test-results/<test>/trace.zip
+npx --prefix web playwright show-trace web/test-results/<test>/trace.zip
 ```
 
 ## Configuration

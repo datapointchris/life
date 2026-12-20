@@ -50,9 +50,10 @@ the document unless `resource` matches the URL it was given exactly, so
 
 The resource is `https://life.ichrisbirch.com`, the address the CLI's config
 names and the audience its Authelia clients list. RFC 9728 puts its document at
-`/.well-known/oauth-protected-resource`, beside `/api`. The prod router
-`api-root` carries that path to the API, and the edge needs a router of its own
-for it, since a request without a token otherwise meets ForwardAuth.
+`/.well-known/oauth-protected-resource`, beside `/api`. The web container's
+Caddyfile, `web/Caddyfile.docker`, sends that path to the API, and the edge
+needs a router of its own for it, since a request without a token otherwise
+meets ForwardAuth.
 
 ## Remote-User is read only where ForwardAuth set it
 
@@ -63,9 +64,12 @@ request, a `Remote-User` header came from the client.
 
 Two rules close it in this repo, whatever the edge does:
 
-- The prod Traefik blanks `Remote-User`, `Remote-Email`, `Remote-Name` and
-  `Remote-Groups` on every router except `api-proxy`. A router added later
-  takes that middleware unless ForwardAuth runs in front of it.
+- The web container's Caddyfile passes `Remote-User`, `Remote-Email`,
+  `Remote-Name` and `Remote-Groups` on to the API for `/api/*` alone, and
+  deletes them on the API's other paths, `/.well-known/*` and `/health`. One
+  Traefik router sends every path to the web container, so the Caddyfile is
+  where they are stripped per path. A path added to the API's routes there
+  deletes them too, unless it is under `/api`.
 - The header strategy returns None for any request carrying an `Authorization`
   header, whatever that header holds.
 

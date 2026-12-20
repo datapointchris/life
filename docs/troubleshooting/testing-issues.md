@@ -37,7 +37,7 @@ in the checkout:
 
 Each pytest entry carries `nodeid`, `outcome` and `call.longrepr`. Reading these
 beats re-running a long suite to capture different output. Playwright's traces
-and screenshots land in `frontend/test-results/`.
+and screenshots land in `web/test-results/`.
 
 ## The test stack's database
 
@@ -91,7 +91,7 @@ other page works.
 
 ## `ENOTEMPTY` in a restart loop
 
-Partial install state in the checkout's `life-test-<checkout>-vue-node-modules`
+Partial install state in the checkout's `life-test-<checkout>-web-node-modules`
 volume — an `npm install` interrupted mid-run — produces `ENOTEMPTY: directory
 not empty` in a loop. Left running long enough, that loop has taken down
 `dockerd` itself.
@@ -115,16 +115,16 @@ inherited mapping shows up.
 
 ## E2E tests
 
-`./ops/lifeops test e2e` runs them inside the vue container, through the stack's
+`./ops/lifeops test e2e` runs them inside the web container, through the stack's
 Traefik, against `https://app.test.localhost:8443`.
 [Test Environment](../testing/environment.md#playwright-runs-inside-the-checkouts-test-stack)
 explains how Chromium there reaches Traefik.
 
 `npm run test:e2e` on the host fails at once with `The test stack publishes no
-ports`. `LIFE_TEST_STACK` is set only inside the vue container. Setting
+ports`. `LIFE_TEST_STACK` is set only inside the web container. Setting
 `E2E_ENV=dev` points a host run at `https://app.docker.localhost` instead,
 which is what `npm run test:e2e:dev` and `npm run test:e2e:ui` do.
-`frontend/playwright.config.ts` and `frontend/e2e/global.setup.ts` are the two
+`web/playwright.config.ts` and `web/e2e/global.setup.ts` are the two
 files that read it, and they have to agree.
 
 `Executable doesn't exist at /ms-playwright/...` after a Playwright upgrade
@@ -137,7 +137,7 @@ browser.
 
 E2E is smoke-level by design. Each page keeps a CORS check, a page load, sidebar
 navigation and one CRUD roundtrip. Interaction-heavy cases live in the component
-tests under `frontend/src/views/__tests__/`, and every E2E file names its
+tests under `web/src/views/__tests__/`, and every E2E file names its
 counterpart in a comment.
 
 Selectors are `data-testid`, never CSS classes or DOM structure. Assertions

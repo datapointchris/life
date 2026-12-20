@@ -12,11 +12,11 @@ setup() {
 }
 
 @test "the production CSP lets the SPA post to the endpoint its release build names" {
-  endpoint=$(yq '.jobs.images.strategy.matrix.include[] | select(.image == "life-vue") | .otel_endpoint' .github/workflows/release.yml)
+  endpoint=$(yq '.jobs.images.strategy.matrix.include[] | select(.image == "life-web") | .otel_endpoint' .github/workflows/release.yml)
   [[ "$endpoint" == https://* ]]
   origin=$(printf '%s' "$endpoint" | sed -E 's#^(https://[^/]+).*#\1#')
 
-  csp=$(yq '.http.middlewares.security-headers-prod.headers.customResponseHeaders."Content-Security-Policy"' deploy-containers/traefik/dynamic/prod/middlewares.yml)
+  csp=$(sed -n 's/^[[:space:]]*Content-Security-Policy "\(.*\)"$/\1/p' web/Caddyfile.docker)
   connect_src=$(printf '%s' "$csp" | tr ';' '\n' | sed -n 's/^ *connect-src //p')
   [ -n "$connect_src" ]
 

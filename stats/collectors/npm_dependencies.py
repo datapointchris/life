@@ -12,7 +12,7 @@ from stats.schemas.collectors.npm_dependencies import NpmDependency
 
 
 def run(branch: str, project: str) -> NpmDependenciesCollectEvent | None:
-    """Read frontend/package.json and return dependency info.
+    """Read web/package.json and return dependency info.
 
     Args:
         branch: Current git branch
@@ -23,7 +23,7 @@ def run(branch: str, project: str) -> NpmDependenciesCollectEvent | None:
     """
     start_time = time.perf_counter()
 
-    package_json_path = Path(__file__).resolve().parent.parent.parent / 'frontend' / 'package.json'
+    package_json_path = Path(__file__).resolve().parent.parent.parent / 'web' / 'package.json'
     if not package_json_path.exists():
         return None
 

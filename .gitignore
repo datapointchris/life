@@ -65,11 +65,11 @@ life-backups/
 # CSS map files
 *.css.map
 
-# Vue frontend
-frontend/node_modules/
-frontend/dist/
-frontend/test-results/
-frontend/playwright-report/
+# Vue app
+web/node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
 node_modules/
 
 # Terraform

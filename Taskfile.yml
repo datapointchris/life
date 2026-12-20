@@ -2,7 +2,7 @@ version: '3'
 
 # The jobs every repo shares (test, lint, format, build, install) run each
 # component under its prefix: python: for the app, cli: for the Go CLI and web:
-# for the Vue frontend. Dev and test containers, docker, routing, ssl, db and
+# for the Vue app in web/. Dev and test containers, docker, ssl, db and
 # logs belong to ops/lifeops and are not duplicated here.
 
 vars:
@@ -26,7 +26,7 @@ tasks:
     desc: Make a fresh checkout runnable — dependencies, then the files git cannot carry
     cmds:
       - uv sync
-      - npm ci --prefix frontend
+      - npm ci --prefix web
       - task: setup-local
 
   # A worktree is a clean checkout, so everything gitignored is absent. Two
@@ -78,7 +78,7 @@ tasks:
       - task: web:format
 
   build:
-    desc: Build the CLI to bin/life and the frontend to frontend/dist
+    desc: Build the CLI to bin/life and the web app to web/dist
     cmds:
       - task: cli:build
       - task: web:build
@@ -111,13 +111,13 @@ tasks:
 
   web:test:
     desc: Run the frontend's TypeScript build check and unit tests
-    dir: frontend
+    dir: web
     cmds:
       - npm test
 
   web:lint:
     desc: Run eslint, the prettier check and vue-tsc on the frontend, writing no file
-    dir: frontend
+    dir: web
     cmds:
       - npm run lint
       - npx prettier --check .
@@ -125,14 +125,14 @@ tasks:
 
   web:format:
     desc: Format the frontend and apply eslint's autofixes
-    dir: frontend
+    dir: web
     cmds:
       - npx prettier --write .
       - npm run lint:fix
 
   web:build:
-    desc: Build the frontend to frontend/dist
-    dir: frontend
+    desc: Build the web app to web/dist
+    dir: web
     cmds:
       - npm run build
 

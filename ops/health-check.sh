@@ -140,7 +140,7 @@ check_containers() {
       containers=(
         "life-dev-traefik"
         "life-dev-api"
-        "life-dev-vue"
+        "life-dev-web"
         "life-dev-postgres"
         "life-dev-redis"
         "life-dev-scheduler"
@@ -156,7 +156,7 @@ check_containers() {
       containers=(
         "${LIFE_TEST_PROJECT}-traefik"
         "${LIFE_TEST_PROJECT}-api"
-        "${LIFE_TEST_PROJECT}-vue"
+        "${LIFE_TEST_PROJECT}-web"
         "${LIFE_TEST_PROJECT}-postgres"
         "${LIFE_TEST_PROJECT}-redis"
         "${LIFE_TEST_PROJECT}-scheduler"
@@ -176,7 +176,7 @@ check_containers() {
           "life-infra-postgres"
           "life-infra-redis"
           "life-${active_color}-api"
-          "life-${active_color}-vue"
+          "life-${active_color}-web"
           "life-${active_color}-scheduler"
         )
         print_info "Blue/green active color: $active_color"
@@ -185,7 +185,7 @@ check_containers() {
         containers=(
           "life-prod-traefik"
           "life-prod-api"
-          "life-prod-vue"
+          "life-prod-web"
           "life-prod-postgres"
           "life-prod-redis"
           "life-prod-scheduler"
@@ -267,7 +267,7 @@ main() {
   echo ""
 
   # The test stack publishes no ports, so its health checks are the whole
-  # verdict: api's probes /health and vue's the dev server.
+  # verdict: api's probes /health and web's the dev server.
   if [ "$ENVIRONMENT" = "test" ]; then
     print_info "Health check completed for $ENVIRONMENT environment"
     return 0

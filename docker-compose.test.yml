@@ -6,7 +6,7 @@
 # volumes to the project, and each container name starts with it. Nothing is
 # published to the host, so any number of these run side by side.
 #
-# The e2e browser runs inside the vue container, which is where `lifeops test
+# The e2e browser runs inside the web container, which is where `lifeops test
 # e2e` starts it. A browser on the host shares the host's network namespace,
 # and every container that starts or stops anywhere on the machine aborts its
 # in-flight requests with ERR_NETWORK_CHANGED.
@@ -199,16 +199,17 @@ services:
         max-file: "3"
         tag: "scheduler-test"
 
-  # Vue dev server — completely replaces prod Caddy build. Its image is
-  # Playwright's, which carries Node and the browsers, so the e2e suite runs
-  # here against this stack. The tag matches @playwright/test in
-  # frontend/package-lock.json, and tests/playwright-image-version.bats holds
-  # them level. A new checkout installs node_modules from nothing, so the
-  # start period allows for a full `npm install`.
-  vue:
+  # The Vite dev server, serving every path on app.test.localhost, in place of
+  # the production Caddy build. Its image is Playwright's, which carries Node
+  # and the browsers, so the e2e suite runs here against this stack. The tag
+  # matches @playwright/test in web/package-lock.json, and
+  # tests/playwright-image-version.bats holds them level. A new checkout
+  # installs node_modules from nothing, so the start period allows for a full
+  # `npm install`.
+  web:
     image: mcr.microsoft.com/playwright:v1.64.0-noble
     build: !reset null
-    container_name: ${COMPOSE_PROJECT_NAME}-vue
+    container_name: ${COMPOSE_PROJECT_NAME}-web
     working_dir: /app
     command: sh -c "npm install && npm run dev"
     environment: !override
@@ -228,8 +229,8 @@ services:
     # `/.test-reports` is `../.test-reports` from /app, where the Playwright
     # config writes its JSON report, so the report lands in the checkout.
     volumes: !override
-      - ./frontend:/app
-      - vue_test_node_modules:/app/node_modules
+      - ./web:/app
+      - web_test_node_modules:/app/node_modules
       - ./.test-reports:/.test-reports
     labels: !override []
     logging:
@@ -237,7 +238,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-        tag: "vue-test"
+        tag: "web-test"
 
 # Test volumes — override base names to isolate from prod/dev and from every
 # other checkout's stack.
@@ -252,8 +253,8 @@ volumes:
   redis_data:
     name: ${COMPOSE_PROJECT_NAME}-redis-data
     driver: local
-  vue_test_node_modules:
-    name: ${COMPOSE_PROJECT_NAME}-vue-node-modules
+  web_test_node_modules:
+    name: ${COMPOSE_PROJECT_NAME}-web-node-modules
     driver: local
 
 # No `name:`, so compose prefixes each with the project.

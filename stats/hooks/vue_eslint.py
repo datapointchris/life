@@ -12,8 +12,8 @@ from pathlib import Path
 from stats.schemas.hooks.vue import EslintMessage
 from stats.schemas.hooks.vue import VueEslintHookEvent
 
-FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / 'frontend'
-VUE_FILE_PATTERN = re.compile(r'^frontend/.*\.(vue|js|ts|jsx|tsx)$')
+WEB_DIR = Path(__file__).resolve().parent.parent.parent / 'web'
+VUE_FILE_PATTERN = re.compile(r'^web/.*\.(vue|js|ts|jsx|tsx)$')
 
 
 def run(staged_files: list[str], branch: str, project: str) -> VueEslintHookEvent:
@@ -42,7 +42,7 @@ def run(staged_files: list[str], branch: str, project: str) -> VueEslintHookEven
         ['npm', 'run', 'lint', '--', '--format', 'json'],
         capture_output=True,
         text=True,
-        cwd=FRONTEND_DIR,
+        cwd=WEB_DIR,
     )
 
     duration = time.perf_counter() - start_time

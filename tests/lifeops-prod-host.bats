@@ -57,7 +57,7 @@ EOF
   run "$CHECKOUT/ops/lifeops" prod rollback
   [ "$status" -eq 0 ]
   grep -q '^compose --project-name life-green -f docker-compose.app.yml up -d$' "$DOCKER_CALLS"
-  grep -q 'life-green-api' "$SERVICES_FILE"
+  grep -q 'life-green-web' "$SERVICES_FILE"
   [ "$(cat "$STATE_FILE")" = green ]
 }
 

@@ -38,13 +38,13 @@ It truncates every table, then re-inserts the rows the app cannot run without. T
 ```text
 checkout A                          checkout B
   lifeops test e2e                     lifeops test e2e
-    │ compose exec vue                  │
+    │ compose exec web                  │
     ▼                                   ▼
   project life-test-A                  project life-test-B
-    vue (Playwright image)              vue (Playwright image)
+    web (Playwright image)              web (Playwright image)
       Chromium ── MAP → traefik:8443      Chromium ── MAP → traefik:8443
       traefik ──→ api:8000                traefik ──→ api:8000
-              ──→ vue:5173                        ──→ vue:5173
+              ──→ web:5173                        ──→ web:5173
     postgres  redis  scheduler          postgres  redis  scheduler
   nothing published to the host
 ```
@@ -55,7 +55,7 @@ The API and the scheduler run `life:life-test-<checkout>`, which the stack build
 
 The installed `lifeops` is a symlink into the checkout that ran `lifeops install`. Run through it inside another checkout, it hands over to that checkout's `ops/lifeops`, so a bare `lifeops test e2e` tests the code it is run beside.
 
-The browser runs inside the stack for one reason. Chromium in the host's network namespace watches the host's interfaces, and every container that starts or stops anywhere on the machine adds or removes one. Chromium reads that as a network change and aborts its in-flight requests with `ERR_NETWORK_CHANGED`. Inside the vue container it sees only that container's interfaces.
+The browser runs inside the stack for one reason. Chromium in the host's network namespace watches the host's interfaces, and every container that starts or stops anywhere on the machine adds or removes one. Chromium reads that as a network change and aborts its in-flight requests with `ERR_NETWORK_CHANGED`. Inside the web container it sees only that container's interfaces.
 
 Three pieces route the in-stack browser to Traefik:
 
@@ -63,11 +63,11 @@ Three pieces route the in-stack browser to Traefik:
 - **Traefik carries the network aliases `api.test.localhost` and `app.test.localhost`.** Node's own requests in `e2e/global.setup.ts` resolve through Docker's DNS.
 - **`playwright.config.ts` launches Chromium with `--host-resolver-rules=MAP *.test.localhost traefik`.** Chromium answers every `*.localhost` name from loopback without asking DNS, so an alias alone never reaches it.
 
-Test Traefik reads its routers and services from files alone, `deploy-containers/traefik/dynamic/test/`. A Docker provider watches the whole daemon and would merge every checkout's `api` into one load balancer. `services.yml` names `http://api:8000` and `http://vue:5173`, which resolve only on the project's own network.
+Test Traefik reads its routers and services from files alone, `deploy-containers/traefik/dynamic/test/`. A Docker provider watches the whole daemon and would merge every checkout's `api` into one load balancer. `services.yml` names `http://api:8000` and `http://web:5173`, which resolve only on the project's own network.
 
-The vue service runs Playwright's image, `mcr.microsoft.com/playwright:v<version>-noble`. That image carries Node and the browsers, so the dev server and the suite share one container and one node_modules. Its tag must equal `@playwright/test` in `frontend/package-lock.json`, because the package launches only its own browser build. `tests/playwright-image-version.bats` holds them level.
+The web service runs Playwright's image, `mcr.microsoft.com/playwright:v<version>-noble`. That image carries Node and the browsers, so the dev server and the suite share one container and one node_modules. Its tag must equal `@playwright/test` in `web/package-lock.json`, because the package launches only its own browser build. `tests/playwright-image-version.bats` holds them level.
 
-`lifeops test e2e` runs `npx playwright test` there through `docker compose exec`, as your user, so traces and screenshots in `frontend/test-results/` are yours. The JSON report lands in `.test-reports/playwright-report.json`, through a bind mount of the checkout's `.test-reports/`. The container sets `LIFE_TEST_STACK=true`. Without it, `playwright.config.ts` refuses to run and names `./ops/lifeops test e2e`, so a host run fails at once, naming that command, rather than timing out against a stack the host cannot reach.
+`lifeops test e2e` runs `npx playwright test` there through `docker compose exec`, as your user, so traces and screenshots in `web/test-results/` are yours. The JSON report lands in `.test-reports/playwright-report.json`, through a bind mount of the checkout's `.test-reports/`. The container sets `LIFE_TEST_STACK=true`. Without it, `playwright.config.ts` refuses to run and names `./ops/lifeops test e2e`, so a host run fails at once, naming that command, rather than timing out against a stack the host cannot reach.
 
 ### What the host cannot do
 
@@ -83,7 +83,7 @@ The vue service runs Playwright's image, `mcr.microsoft.com/playwright:v<version
 | `testing ensure` | Starts the stack unless every service with a health check reads `healthy` |
 | `testing stop` | `down --volumes` on this checkout's project alone |
 | `testing restart` / `rebuild` | As for dev, scoped to this project, each ending in database initialization |
-| `test e2e [spec] [args]` | `testing ensure`, then Playwright in the vue container |
+| `test e2e [spec] [args]` | `testing ensure`, then Playwright in the web container |
 
 A checkout counts as gone when its directory holds no `.git`. The directory alone proves nothing, because Docker recreates a missing bind-mount source as an empty root-owned directory whenever one of the stack's containers starts. A stack stopped before its checkout was removed leaves only its image, which names no checkout. That image goes once no worktree of this repository is named for it, so a separate clone's stopped stack rebuilds its image at its next start.
 
@@ -127,7 +127,7 @@ The migrations create every schema they write into, so a database needs nothing 
 
 The Python job runs pytest on the runner, which starts its own Postgres and Redis exactly as a workstation does. It needs nothing but Docker: its configuration is the committed `tests/testing.env`.
 
-The e2e job runs `./ops/lifeops testing start` and then `./ops/lifeops test e2e`, the same commands as a workstation. Under `CI=true`, `lifeops` adds `docker-compose.ci.yml`, which drops the API's Docker socket mount, and passes `CI` into the vue container, where the Playwright config turns on retries and forbids `.only`. On a runner the checkout directory is the repository's name, so the project is `life-test-<repository name>`.
+The e2e job runs `./ops/lifeops testing start` and then `./ops/lifeops test e2e`, the same commands as a workstation. Under `CI=true`, `lifeops` adds `docker-compose.ci.yml`, which drops the API's Docker socket mount, and passes `CI` into the web container, where the Playwright config turns on retries and forbids `.only`. On a runner the checkout directory is the repository's name, so the project is `life-test-<repository name>`.
 
 ## Troubleshooting
 
@@ -169,7 +169,7 @@ gh run view <run-id> --log-failed
 | `tests/environment.py` | `PrivateServices`, pytest's Postgres and Redis |
 | `tests/conftest.py` | Pytest fixtures |
 | `tests/utils/database.py` | Test settings |
-| `frontend/playwright.config.ts` | The e2e suite's URLs and Chromium's resolver rule |
+| `web/playwright.config.ts` | The e2e suite's URLs and Chromium's resolver rule |
 
 ## Fixtures Reference
 

@@ -11,12 +11,11 @@ receivers:
     protocols:
       http:
         endpoint: 0.0.0.0:4318
-        # The dev app's origins, from the vue routers in traefik/dynamic/dev/routing.yml.
+        # The dev app's origin, from the web router in traefik/dynamic/dev/routing.yml.
         # Traefik leaves CORS to the Collector on the otel-collector router.
         cors:
           allowed_origins:
             - https://app.docker.localhost
-            - https://vue.docker.localhost
   otlp/printed:
     protocols:
       http:

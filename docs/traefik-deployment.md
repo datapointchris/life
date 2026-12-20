@@ -9,8 +9,8 @@ This guide covers the complete deployment of Traefik reverse proxy for the Life 
 - **File provider routing** in `deploy-containers/traefik/dynamic/{dev,test,prod}/routing.yml`
 - **Docker provider** for service discovery (container ports) in dev and production; the test stack reads files alone
 - **Browser-trusted HTTPS** with mkcert for local development
-- **Generated routing** from canonical `vue-paths.txt` via `lifeops routing generate`
-- **Separate CORS and security middlewares** per environment
+- **One router per host** sends every path on the app host to the web container, so a new page needs no routing edit
+- **Separate CORS and security middlewares** in dev and test; production's response headers come from the web container's Caddyfile
 
 ## 🏗️ Architecture Overview
 
@@ -23,9 +23,9 @@ Traefik uses two providers simultaneously:
 | **File provider** | Routers (rules, middleware, priorities) | `deploy-containers/traefik/dynamic/{env}/routing.yml` |
 | **Docker provider** | Services (container ports, health) | Docker labels on containers |
 
-File provider routers reference Docker-discovered services via `service: name@docker`. This separates routing logic (YAML files, diffable, generatable) from service discovery (Docker labels, minimal).
+File provider routers reference Docker-discovered services via `service: name@docker`. This separates routing logic (YAML files, diffable) from service discovery (Docker labels, minimal).
 
-The test stack is the exception. Its routers name `api@file` and `vue@file`, which `dynamic/test/services.yml` points at `http://api:8000` and `http://vue:5173`. A Docker provider watches the whole daemon, so every checkout's test stack would add its `api` to one load balancer.
+The test stack is the exception. Its routers name `api@file` and `web@file`, which `dynamic/test/services.yml` points at `http://api:8000` and `http://web:5173`. A Docker provider watches the whole daemon, so every checkout's test stack would add its `api` to one load balancer.
 
 ### Environment Separation
 
@@ -49,26 +49,23 @@ This allows all environments to run simultaneously. Dev Traefik discovers only c
 
 ```text
 deploy-containers/traefik/
-├── vue-paths.txt                    # Canonical list of Vue SPA route prefixes
-├── generate-routing.sh              # Generates routing.yml for all 3 envs from vue-paths.txt
 ├── certs/                           # SSL certificates
 │   ├── dev.crt, dev.key            # Development (mkcert generated)
 │   └── test.crt, test.key          # Testing
 └── dynamic/                         # Per-environment Traefik file provider configs
     ├── dev/
-    │   ├── routing.yml             # Dev routers (generated)
+    │   ├── routing.yml             # api, otel-collector, and web for every app-host path
     │   ├── middlewares.yml         # dev-cors, dev-security, dev-authelia-sim
     │   └── tls.yml
     ├── test/
-    │   ├── routing.yml             # Test routers (generated)
-    │   ├── services.yml            # api and vue, on the stack's own network
+    │   ├── routing.yml             # api, api-admin, and web for every app-host path
+    │   ├── services.yml            # api and web, on the stack's own network
     │   ├── middlewares.yml         # cors-test, security-headers-test, etc.
     │   └── tls.yml
     └── prod/
-        ├── routing.yml             # Prod routers (generated)
+        ├── routing.yml             # web: every path on life's hosts
         ├── services.yml            # Generated per deploy (blue/green color)
-        ├── middlewares.yml         # cors-prod, security-headers-prod, etc.
-        └── tls.yml
+        └── middlewares.yml         # rate-limit-prod
 ```
 
 ## 🔧 Configuration Details
@@ -95,51 +92,42 @@ http:
       tls: {}
 ```
 
-Routing files are generated from `vue-paths.txt` via `lifeops routing generate`.
-
 ### Middleware Stack
 
-CORS and security headers are in **separate middlewares** to prevent chaining conflicts (wildcard `*` in one middleware overriding explicit lists in another). Each environment has:
+CORS and security headers are in **separate middlewares** to prevent chaining conflicts (wildcard `*` in one middleware overriding explicit lists in another). In production the page and the API share one origin, so no CORS middleware runs, and the web container's Caddyfile (`web/Caddyfile.docker`) sets the security headers:
 
 | Middleware | Dev | Test | Prod |
 | --- | --- | --- | --- |
-| CORS | `dev-cors` | `cors-test` | `cors-prod` |
-| Security Headers | `dev-security` | `security-headers-test` | `security-headers-prod` |
+| CORS | `dev-cors` | `cors-test` | (one origin) |
+| Security Headers | `dev-security` | `security-headers-test` | (Caddyfile) |
 | Auth Simulation | `dev-authelia-sim` | `test-authelia-sim` | (Authelia ForwardAuth) |
 | Rate Limiting | (none) | `rate-limit-test` | `rate-limit-prod` |
-| Identity Header Strip | (none) | (none) | `strip-authelia-identity-headers` |
 
-In prod every router except `api-proxy` blanks `Remote-User`, `Remote-Email`, `Remote-Name` and `Remote-Groups`.
-ForwardAuth runs in front of `api-proxy` alone, so on any other router those headers came from the client.
-A new prod router takes `strip-authelia-identity-headers` unless ForwardAuth runs in front of it.
+In prod the Caddyfile deletes `Remote-User`, `Remote-Email`, `Remote-Name` and `Remote-Groups` on the API's root paths, `/.well-known/*` and `/health`, and passes them on for `/api/*` alone.
+One Traefik router sends every path to the web container, so it cannot strip them per path.
 
 ### Network Architecture
 
 ```mermaid
 graph TB
     Client[Client Browser] --> Traefik[Traefik Reverse Proxy]
-    Traefik -->|"vue-paths (priority 100)"| VUE[Vue 3 Frontend]
-    Traefik --> API[FastAPI Backend]
-    VUE -->|"cross-origin API calls"| API
+    Traefik -->|"every path on life's hosts"| WEB[web: Caddy and the built SPA]
+    WEB -->|"/api/*, /.well-known/*, /health"| API[FastAPI Backend]
     API --> DB[(PostgreSQL)]
     API --> CACHE[(Redis)]
 
     subgraph "Docker Networks"
         Traefik -.-> PROXY[proxy network]
         API -.-> DEFAULT[default network]
-        VUE -.-> DEFAULT
+        WEB -.-> DEFAULT
         DB -.-> DEFAULT
         CACHE -.-> DEFAULT
     end
 ```
 
-### Path-Based Routing
+### Every Path to the Web Container
 
-Vue serves all pages at `app.docker.localhost`. The `vue-paths` router matches specific PathPrefix rules (generated from `vue-paths.txt`). Adding a new page:
-
-1. Add the path to `deploy-containers/traefik/vue-paths.txt`
-2. Run `lifeops routing generate` to update all three `routing.yml` files
-3. Traefik's `file.watch=true` picks up the change automatically
+Production's one router sends every path on life's hosts to the web container. Its Caddyfile sends `/api/*`, `/.well-known/*` and `/health` to the API and serves the page for every other path, so a new page needs no routing edit. In dev and test the web container is the Vite dev server, which takes every path on `app.*.localhost`, and the page calls the API at `api.*.localhost` across origins.
 
 ### Dev Auth Simulation
 
@@ -178,7 +166,7 @@ Production uses **Cloudflare Tunnel** for secure external access without exposin
 - **App**: <https://life.ichrisbirch.com/>, and the same on <https://ichrisbirch.com/>
 - **API**: <https://life.ichrisbirch.com/api/v1/>, a bearer request only from outside the browser
 
-Cloudflare handles TLS termination; Traefik receives HTTP internally and provides routing, CORS, security headers, and rate limiting.
+Cloudflare handles TLS termination. Traefik receives HTTP internally, rate-limits, and sends every path to the web container, whose Caddy sets the security headers and proxies the API's paths to the API.
 
 > **Note**: See [Homelab Deployment Guide](homelab-deployment.md) for complete production setup
 
@@ -205,12 +193,9 @@ lifeops ssl-manager info dev        # Certificate information
 lifeops ssl-manager validate dev    # Validate certificates
 ```
 
-### Routing and Config Commands
+### Config Commands
 
 ```bash
-# Generate routing files from vue-paths.txt
-lifeops routing generate
-
 # See fully merged Docker Compose output (debug overrides)
 lifeops dev docker [service]
 lifeops testing docker [service]

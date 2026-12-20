@@ -143,14 +143,6 @@ All production commands are **blue/green aware** — they automatically detect t
 | `stats churn [n\|all]` | File churn analysis (default: 30 days) | `lifeops stats churn all` |
 | `stats snapshot` | Regenerate stats snapshot from events.jsonl | `lifeops stats snapshot` |
 
-### Routing Commands
-
-| Command | Description | Example |
-| --- | --- | --- |
-| `routing generate` | Regenerate Traefik routing from vue-paths.txt | `lifeops routing generate` |
-
-The canonical path list is at `deploy-containers/traefik/vue-paths.txt`. After generating, the CLI shows a diff of any changes.
-
 ## 🌐 Environment Details
 
 ### Development Environment (`dev`)
@@ -296,7 +288,7 @@ Starting DEV environment with Docker Compose + Traefik (HTTPS)
  ✔ Container life-dev-postgres   Healthy
  ✔ Container life-dev-redis      Started
  ✔ Container life-dev-api        Started
- ✔ Container life-dev-vue        Started
+ ✔ Container life-dev-web        Started
  ✔ Container life-dev-traefik    Started
 
 Development environment started with HTTPS:
@@ -327,7 +319,7 @@ Container Status:
 [✓] life-dev-postgres   (Up 2 minutes (healthy))
 [✓] life-dev-redis      (Up 2 minutes (healthy))
 [✓] life-dev-api        (Up 2 minutes (healthy))
-[✓] life-dev-vue        (Up 2 minutes (healthy))
+[✓] life-dev-web        (Up 2 minutes (healthy))
 [✓] life-dev-scheduler  (Up 2 minutes)
 
 Development environment URLs:
@@ -358,7 +350,7 @@ Health Check for dev Environment
 [INFO] Checking Docker containers for dev environment
 [✓] Container: life-dev-traefik (Up 2 minutes)
 [✓] Container: life-dev-api (Up 2 minutes (healthy))
-[✓] Container: life-dev-vue (Up 2 minutes (healthy))
+[✓] Container: life-dev-web (Up 2 minutes (healthy))
 
 [INFO] Checking DNS resolution for api.docker.localhost
 [✓] DNS: api.docker.localhost found in /etc/hosts (127.0.0.1)
@@ -588,7 +580,7 @@ lifeops ssl-manager generate dev    # Regenerate if needed
 
 6. **Test containers stuck in restart loop / `npm install` ENOTEMPTY errors**
 
-   A corrupted named volume (usually `life-test-<checkout>-vue-node-modules` from an interrupted `npm install`) causes the container to crash-loop forever. Use `--volumes` to wipe and rebuild:
+   A corrupted named volume (usually `life-test-<checkout>-web-node-modules` from an interrupted `npm install`) causes the container to crash-loop forever. Use `--volumes` to wipe and rebuild:
 
    ```bash
    ./ops/lifeops testing rebuild --all --volumes
@@ -600,8 +592,8 @@ lifeops ssl-manager generate dev    # Regenerate if needed
    sudo systemctl reset-failed docker.service docker.socket
    sudo systemctl start docker
    project=life-test-<checkout>
-   docker rm -f "$project-vue" 2>/dev/null     # kill the loop immediately
-   docker volume rm "$project-vue-node-modules" 2>/dev/null
+   docker rm -f "$project-web" 2>/dev/null     # kill the loop immediately
+   docker volume rm "$project-web-node-modules" 2>/dev/null
    ./ops/lifeops testing rebuild --all --volumes
    ```
 

@@ -1,5 +1,5 @@
 # Prettier walks everything except node_modules unless it is told otherwise, and
-# it does not read .gitignore. A stale frontend/.mypy_cache sat here from March
+# it does not read .gitignore. A stale .mypy_cache sat here from March
 # to August: 8,589 JSON files that prettier rewrote on every commit, four and a
 # half minutes of it, invisible to rg and fd because git ignores the directory.
 .mypy_cache/

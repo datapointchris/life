@@ -41,7 +41,7 @@ LEVEL_STYLE = {
 
 SERVICE_STYLE = {
     'api': 'bright_green',
-    'vue': 'bright_blue',
+    'web': 'bright_blue',
     'scheduler': 'yellow',
     'traefik': 'cyan',
     'otel-collector': 'magenta',

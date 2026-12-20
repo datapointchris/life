@@ -24,7 +24,7 @@ missing path.
 `--dry-run` printed every path and exited.
 
 !!! warning "Not the current deploy path"
-    Docker supervises these processes now. `api`, `vue` and `scheduler` are
+    Docker supervises these processes now. `api`, `web` and `scheduler` are
     services in `docker-compose.app.yml` with their own restart policies, and
     the blue/green deploy swaps `life-blue` and `life-green` rather than
     restarting a process in place. Nothing reads these supervisor configs.

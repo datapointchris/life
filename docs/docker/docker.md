@@ -1,8 +1,8 @@
 # Docker Architecture and Build Process
 
 Two Dockerfiles build the application. `Dockerfile` at the repository root
-builds the Python services, and `frontend/Dockerfile` builds the Vue bundle for
-production.
+builds the Python services, and `web/Dockerfile` builds the web image for
+production: the Vue bundle, served by Caddy beside a proxy to the API.
 
 ## The Python image is one multi-stage build
 
@@ -50,28 +50,34 @@ duplicate every layer and change nothing, so they share one.
 Production disables uvicorn's access log. Request logging is middleware's job.
 Two loggers writing the same requests is two formats to parse.
 
-## The frontend is built for production and not for dev
+## The web image is built for production and not for dev
 
-`frontend/Dockerfile` is two stages. `node:24-alpine` runs `npm ci` and
-`npm run build`, then `caddy:2-alpine` takes `/app/dist` and the repository's
-`frontend/Caddyfile` and serves the result on port 80. Caddy handles the SPA
-fallback, so a deep link renders rather than 404ing.
+`web/Dockerfile` builds from `web/` as its context. `node:24-alpine` runs
+`npm ci` and `npm run build`, a Go stage compiles Caddy, and `caddy:2.11-alpine`
+takes the bundle and `web/Caddyfile.docker` and serves on port 8080 as uid
+10028. Caddy sends `/api/*`, `/.well-known/*` and `/health` to the API that
+`LIFE_API_UPSTREAM` names, as `host:port`, and the container refuses to start
+without it. Every other path is a file from the bundle, or else `index.html`,
+so a deep link renders rather than 404ing.
 
 Every path that answers with `index.html` is sent with `Cache-Control:
 no-store`. A browser holding an old copy would keep loading the old bundle after
-a deploy. The hashed files under `/assets/` are cached for a year.
+a deploy. The hashed files under `/assets/` are cached for a year, and a name
+no release holds answers 404.
 
 `VITE_API_URL` is a build argument, not a runtime variable. Vite substitutes it
 into the bundle at build time, so changing it means rebuilding the image.
-Production passes `/api/v1`, on the same origin, which Traefik proxies to FastAPI unchanged.
+Production passes `/api/v1`, on the same origin, which Caddy proxies to FastAPI unchanged.
 
-Dev and test never build this image. Their `vue` service runs
+Dev and test never build this image. Their `web` service runs
 `npm install && npm run dev`, dev on `node:24-alpine` and test on Playwright's
 image, so Vite's dev server answers on port 5173 with hot module replacement.
 
 Caddy serves the frontend you deploy and Vite serves the one you develop
 against. So a fault in the SPA fallback, or anywhere else in
-`frontend/Caddyfile`, cannot show up in dev or in the e2e suite.
+`web/Caddyfile.docker`, cannot show up in dev or in the e2e suite.
+`tests/web-caddyfile-routes.bats` runs the Caddyfile beside a stand-in API and
+checks its routes instead.
 
 ## Dev and test build locally; production pulls
 
@@ -84,7 +90,7 @@ against. So a fault in the SPA fallback, or anywhere else in
 
 Production never builds on the server. `.github/workflows/release.yml` builds
 both images on a matrix: the root `Dockerfile` at `--target production`, and
-`frontend/Dockerfile`, whose `VITE_API_URL` defaults to `/api/v1`. It pushes
+`web/Dockerfile`, whose `VITE_API_URL` defaults to `/api/v1`. It pushes
 them to GHCR tagged `latest`, `sha-<7>` and `sha-<12>`, the commit's first seven
 and twelve characters. `docker-compose.app.yml` names those images and has no
 `build` section at all. So the deploy pulls a tested artifact rather than

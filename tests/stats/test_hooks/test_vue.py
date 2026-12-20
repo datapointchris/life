@@ -51,7 +51,7 @@ class TestVueEslintSchema:
             fixable_error_count=0,
             fixable_warning_count=0,
             messages=messages,
-            files_checked=['frontend/src/App.vue'],
+            files_checked=['web/src/App.vue'],
             duration_seconds=0.5,
         )
 
@@ -74,7 +74,7 @@ class TestVueEslintSchema:
             fixable_error_count=0,
             fixable_warning_count=0,
             messages=[],
-            files_checked=['frontend/src/App.vue'],
+            files_checked=['web/src/App.vue'],
             duration_seconds=0.5,
         )
 
@@ -97,7 +97,7 @@ class TestVueEslintRunner:
                 stderr='',
             )
 
-            event = vue_eslint.run(['frontend/src/App.vue'], 'master', 'life')
+            event = vue_eslint.run(['web/src/App.vue'], 'master', 'life')
 
             assert isinstance(event, VueEslintHookEvent)
             assert event.status == 'passed'
@@ -116,7 +116,7 @@ class TestVueEslintRunner:
                 stderr='',
             )
 
-            event = vue_eslint.run(['frontend/src/App.vue'], 'master', 'life')
+            event = vue_eslint.run(['web/src/App.vue'], 'master', 'life')
 
             assert isinstance(event, VueEslintHookEvent)
             assert event.status == 'failed'
@@ -144,7 +144,7 @@ class TestVuePrettierSchema:
             status='failed',
             exit_code=1,
             files_reformatted=['src/components/Foo.vue', 'src/views/Bar.vue'],
-            files_checked=['frontend/src/components/Foo.vue', 'frontend/src/views/Bar.vue'],
+            files_checked=['web/src/components/Foo.vue', 'web/src/views/Bar.vue'],
             duration_seconds=0.5,
         )
 
@@ -161,7 +161,7 @@ class TestVuePrettierSchema:
             status='passed',
             exit_code=0,
             files_reformatted=[],
-            files_checked=['frontend/src/App.vue'],
+            files_checked=['web/src/App.vue'],
             duration_seconds=0.5,
         )
 
@@ -182,7 +182,7 @@ class TestVuePrettierRunner:
                 stderr='',
             )
 
-            event = vue_prettier.run(['frontend/src/App.vue'], 'master', 'life')
+            event = vue_prettier.run(['web/src/App.vue'], 'master', 'life')
 
             assert isinstance(event, VuePrettierHookEvent)
             assert event.status == 'passed'
@@ -197,7 +197,7 @@ class TestVuePrettierRunner:
                 stderr='',
             )
 
-            event = vue_prettier.run(['frontend/src/components/Foo.vue'], 'master', 'life')
+            event = vue_prettier.run(['web/src/components/Foo.vue'], 'master', 'life')
 
             assert isinstance(event, VuePrettierHookEvent)
             assert event.status == 'failed'
@@ -280,7 +280,7 @@ class TestVueTypecheckRunner:
                 stderr='',
             )
 
-            event = vue_typecheck.run(['frontend/src/App.vue'], 'master', 'life')
+            event = vue_typecheck.run(['web/src/App.vue'], 'master', 'life')
 
             assert isinstance(event, VueTypecheckHookEvent)
             assert event.status == 'passed'
@@ -298,7 +298,7 @@ class TestVueTypecheckRunner:
                 stderr='',
             )
 
-            event = vue_typecheck.run(['frontend/src/stores/books.ts'], 'master', 'life')
+            event = vue_typecheck.run(['web/src/stores/books.ts'], 'master', 'life')
 
             assert isinstance(event, VueTypecheckHookEvent)
             assert event.status == 'failed'

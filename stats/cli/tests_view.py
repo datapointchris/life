@@ -217,7 +217,7 @@ def render_slowest_from_snapshot(con: Console, snap: dict, section: str, title: 
         if path_transform == 'python':
             name = name.replace('tests/life/', '').replace('::test_', ': ')
         elif path_transform == 'frontend':
-            name = name.split('frontend/src/')[-1].replace('/__tests__', '').replace('.test.ts::', ': ')
+            name = name.split('/src/')[-1].replace('/__tests__', '').replace('.test.ts::', ': ')
         con.print(f'  {dur}s  {name}')
     con.print()
 

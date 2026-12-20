@@ -10,7 +10,8 @@
 # Required env vars: DEPLOY_COLOR (blue|green), plus all vars from .env
 
 # Shared image reference for api, scheduler — same image, different
-# commands. Built by GHA and pushed to ghcr.io (see .github/workflows/release.yml).
+# commands, while the web service has an image of its own. Built by GHA and
+# pushed to ghcr.io (see .github/workflows/release.yml).
 # Blue/green is the docker compose project name; the image tag is color-agnostic.
 x-app-image: &app-image
   image: ghcr.io/datapointchris/life:latest
@@ -69,14 +70,20 @@ services:
       - proxy
       - life-infra
 
-  # Vue Frontend Service (Caddy serves built SPA assets)
-  vue:
-    image: ghcr.io/datapointchris/life-vue:latest
-    container_name: life-${DEPLOY_COLOR}-vue
+  # Web app (Caddy serves the built SPA and proxies the API's paths to the API)
+  web:
+    image: ghcr.io/datapointchris/life-web:latest
+    container_name: life-${DEPLOY_COLOR}-web
+    depends_on:
+      - api
+    environment:
+      # This color's own API, by container name. Both colors share the proxy
+      # network, where the service name `api` resolves to either one.
+      - LIFE_API_UPSTREAM=life-${DEPLOY_COLOR}-api:8000
     ports: []
     restart: always
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
       interval: 30s
       timeout: 10s
       start_period: 10s
@@ -87,7 +94,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-        tag: "${DEPLOY_COLOR}-vue"
+        tag: "${DEPLOY_COLOR}-web"
     labels:
       - "traefik.enable=false"
     networks:

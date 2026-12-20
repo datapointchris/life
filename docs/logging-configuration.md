@@ -110,9 +110,9 @@ Each span's resource also names the process that made it: `process.pid`, its com
 
 #### The browser's traces
 
-The SPA traces itself as `life-vue`, from `frontend/src/utils/telemetry.ts`. Its tracer always runs, so every API request carries a `traceparent`. Spans and log records leave the browser only where the build set `VITE_OTEL_ENDPOINT`, the base URL a Collector serves OTLP/HTTP at. `VITE_OTEL_INGEST_TOKEN`, where set, goes with each post as `Authorization: Bearer <token>`. `.github/workflows/release.yml` sets them for the production image.
+The SPA traces itself as `life-vue`, from `web/src/utils/telemetry.ts`. Its tracer always runs, so every API request carries a `traceparent`. Spans and log records leave the browser only where the build set `VITE_OTEL_ENDPOINT`, the base URL a Collector serves OTLP/HTTP at. `VITE_OTEL_INGEST_TOKEN`, where set, goes with each post as `Authorization: Bearer <token>`. `.github/workflows/release.yml` sets them for the production image.
 
-Each navigation is a root span named for the route it reached, and the first one starts when the browser began loading the page. The axios client in `frontend/src/api/client.ts` opens a client span for each API request under the root span still open, and the API continues that trace:
+Each navigation is a root span named for the route it reached, and the first one starts when the browser began loading the page. The axios client in `web/src/api/client.ts` opens a client span for each API request under the root span still open, and the API continues that trace:
 
 ```text
 navigation /countdowns                  (navigation.type=page_load)
@@ -125,7 +125,7 @@ navigation /countdowns                  (navigation.type=page_load)
     └── life-api server span → SQL
 ```
 
-A root span ends once its requests have answered and gone quiet, or at a hard limit. `ROOT_IDLE_MS` and `ROOT_LIMIT_MS` in `frontend/src/utils/telemetry.ts` set both. A navigation also waits for its route to resolve. Hiding or closing the tab ends the open root and posts it.
+A root span ends once its requests have answered and gone quiet, or at a hard limit. `ROOT_IDLE_MS` and `ROOT_LIMIT_MS` in `web/src/utils/telemetry.ts` set both. A navigation also waits for its route to resolve. Hiding or closing the tab ends the open root and posts it.
 
 A request made with no root open, such as a click's, opens a root of its own named `activity <route>`. Requests that start before that root goes quiet join it, so a create and the refetch after it share one trace:
 
@@ -140,7 +140,7 @@ A log record carries the trace of the span active when it was written, else of t
 
 #### The dev stack's Collector
 
-The dev stack runs an OpenTelemetry Collector of its own, the `otel-collector` service, configured by `deploy-containers/otel-collector/dev.yaml`. The dev api and scheduler send to it at `http://otel-collector:4318`, as `life-api` and `life-scheduler`. The browser reaches it through Traefik at `https://otel.docker.localhost`, which the dev `vue` service passes as `VITE_OTEL_ENDPOINT`. Its receiver answers CORS for the dev app's origins, so the browser needs no token.
+The dev stack runs an OpenTelemetry Collector of its own, the `otel-collector` service, configured by `deploy-containers/otel-collector/dev.yaml`. The dev api and scheduler send to it at `http://otel-collector:4318`, as `life-api` and `life-scheduler`. The browser reaches it through Traefik at `https://otel.docker.localhost`, which the dev `web` service passes as `VITE_OTEL_ENDPOINT`. Its receiver answers CORS for the dev app's origins, so the browser needs no token.
 
 The Collector stamps every record `deployment.environment.name=development`, so dev records sit beside production's in one store and one filter separates them.
 
@@ -176,7 +176,7 @@ Use the CLI to view colored logs that persist across container restarts:
 # Specific service
 ./ops/lifeops dev logs api
 ./ops/lifeops dev logs scheduler
-./ops/lifeops dev logs vue
+./ops/lifeops dev logs web
 ```
 
 The logs command uses a watch loop that automatically reconnects when containers restart, and supports filter flags described in [CLI Usage](cli-traefik-usage.md).
@@ -318,7 +318,7 @@ The project migrated from Python's standard logging module to structlog. Key dif
 
 The Vue 3 frontend uses **consola** with two reporters: one prints structlog's key=value line to the browser console, and one sends each line as an OpenTelemetry log record.
 
-**Configuration**: `frontend/src/utils/logger.ts`
+**Configuration**: `web/src/utils/logger.ts`
 
 ### Vue Logger Usage
 
@@ -344,11 +344,11 @@ Where the build set `VITE_OTEL_ENDPOINT`, every line posts to it as a log record
 
 ### Vue Request Tracing
 
-The Vue API client (`frontend/src/api/client.ts`) opens a client span for every request and sends its `traceparent`. Each line it writes about a request carries that trace ID as `request_id`, the same value the server logs as `request_id` and answers in `X-Request-ID`. So one trace ID finds the browser's span and log records and the server's spans and lines.
+The Vue API client (`web/src/api/client.ts`) opens a client span for every request and sends its `traceparent`. Each line it writes about a request carries that trace ID as `request_id`, the same value the server logs as `request_id` and answers in `X-Request-ID`. So one trace ID finds the browser's span and log records and the server's spans and lines.
 
 ### Log Level Control
 
-The console prints `info` and above in a production build and `debug` in dev, from `consoleLevel` in `frontend/src/utils/logger.ts`. The level gates the console alone, so every level still posts. In development, change it at runtime from the browser console:
+The console prints `info` and above in a production build and `debug` in dev, from `consoleLevel` in `web/src/utils/logger.ts`. The level gates the console alone, so every level still posts. In development, change it at runtime from the browser console:
 
 ```javascript
 window.__setLogLevel('debug')  // Show all logs

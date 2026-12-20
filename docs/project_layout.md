@@ -17,7 +17,7 @@ life/
 │   ├── database/             # Database session management
 │   ├── alembic/              # Database migrations
 │   └── config.py             # Centralized settings
-├── frontend/                 # Vue 3 frontend (TypeScript, Vite)
+├── web/                 # Vue 3 frontend (TypeScript, Vite)
 │   ├── src/
 │   │   ├── api/              # Axios client, ApiError, type interfaces
 │   │   ├── assets/sass/      # SCSS (ITCSS architecture)
