@@ -135,7 +135,7 @@ func newEventsCreateCommand() *cobra.Command {
 		asJSON    bool
 	)
 	cmd := &cobra.Command{
-		Use:     "create --name <name> --date <when> --venue <venue> --cost <n> [flags]",
+		Use:     "create --name <name> --date <when> --venue <venue> [flags]",
 		Short:   "Create a new event",
 		Example: "  life events create --name \"Show\" --date \"2026-09-01 20:00\" --venue \"The Hall\" --cost 45 --attending",
 		Args:    cobra.NoArgs,
@@ -174,7 +174,7 @@ func newEventsCreateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "Event name (required)")
 	cmd.Flags().StringVar(&date, "date", "", "Event date/time, e.g. \"2026-09-01 20:00\" (required)")
 	cmd.Flags().StringVar(&venue, "venue", "", "Venue (required)")
-	cmd.Flags().Float64Var(&cost, "cost", 0, "Cost")
+	cmd.Flags().Float64Var(&cost, "cost", 0, "Cost, saved as 0 when omitted")
 	cmd.Flags().BoolVar(&attending, "attending", false, "Whether you are attending")
 	cmd.Flags().StringVar(&url, "url", "", "Event URL")
 	cmd.Flags().StringVar(&notes, "notes", "", "Markdown notes")
