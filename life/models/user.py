@@ -192,11 +192,14 @@ class User(Base):
     name: Mapped[str] = mapped_column(Text, unique=False, nullable=False)
     email: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     created_on: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.UTC))
-    # Unread columns the table holds, kept so `alembic check` matches it. A migration that drops one drops it here too.
-    alternative_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, nullable=True)
-    password: Mapped[str | None] = mapped_column(Text, nullable=True, info={'record_changes': False})
-    is_admin: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    last_login: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Unread columns the table holds, kept so `alembic check` matches it. Deferred, so no `select(User)` names
+    # them and a release serving while a migration drops them keeps working. Raiseload makes a read fail.
+    alternative_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, nullable=True, deferred=True, deferred_raiseload=True)
+    password: Mapped[str | None] = mapped_column(
+        Text, nullable=True, info={'record_changes': False}, deferred=True, deferred_raiseload=True
+    )
+    is_admin: Mapped[bool | None] = mapped_column(Boolean, nullable=True, deferred=True, deferred_raiseload=True)
+    last_login: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, deferred=True, deferred_raiseload=True)
     preferences: Mapped[Any] = mapped_column(MutableJSONB, index=False, unique=False, default=default_preferences)
 
     def _validate_preferences(self, updated_preferences: dict, preferences=DEFAULT_USER_PREFERENCES):
