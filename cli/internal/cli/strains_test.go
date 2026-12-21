@@ -54,6 +54,7 @@ func TestStrains_AUsageRefusalDoesNotWaitOnTheNetwork(t *testing.T) {
 		{"emptying a required field on edit", []string{"strains", "edit", "12", "--name", ""}},
 		{"emptying a required field on create", []string{"strains", "create", "--name", ""}},
 		{"clear beside a value", []string{"strains", "edit", "12", "--rating", "5", "--clear", "rating"}},
+		{"clear on create, which has nothing to empty", []string{"strains", "create", "--name", "X", "--clear", "rating"}},
 		{"a value mixed with an empty one", []string{"strains", "edit", "12", "--effect", "sleepy", "--effect", ""}},
 		{"rating floor out of range on list", []string{"strains", "list", "--rating-min", "0"}},
 		{"empty filter value on list", []string{"strains", "list", "--effect", ""}},

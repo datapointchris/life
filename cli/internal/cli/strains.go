@@ -28,7 +28,6 @@ type strainFlagVars struct {
 	name, breeder, lineage, strainType, status string
 	source, notes, review, lastTried           string
 	effects, flavors, terpenes, tags           []string
-	clear                                      []string
 	rating                                     int
 	thc, cbd                                   float64
 }
@@ -397,6 +396,7 @@ func newStrainsCreateCommand() *cobra.Command {
 func newStrainsEditCommand() *cobra.Command {
 	var (
 		v      strainFlagVars
+		clear  []string
 		asJSON bool
 	)
 	cmd := &cobra.Command{
@@ -433,7 +433,7 @@ func newStrainsEditCommand() *cobra.Command {
 					return goclikit.UsageError(fmt.Errorf("--rating: %w", err))
 				}
 			}
-			clear, err := strainClears(f, v.clear)
+			clearing, err := strainClears(f, clear)
 			if err != nil {
 				return goclikit.UsageError(err)
 			}
@@ -456,7 +456,7 @@ func newStrainsEditCommand() *cobra.Command {
 			in.Terpenes = listFlag(f, "terpene", v.terpenes)
 			in.Tags = listFlag(f, "tag", v.tags)
 
-			if isEmptyStrainUpdate(in) && len(clear) == 0 {
+			if isEmptyStrainUpdate(in) && len(clearing) == 0 {
 				return goclikit.UsageError(fmt.Errorf("nothing to change — pass at least one field flag or --clear"))
 			}
 
@@ -464,7 +464,7 @@ func newStrainsEditCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			strain, err := client.UpdateStrain(cmd.Context(), id, in, clear)
+			strain, err := client.UpdateStrain(cmd.Context(), id, in, clearing)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
@@ -476,6 +476,7 @@ func newStrainsEditCommand() *cobra.Command {
 		},
 	}
 	addStrainFlags(cmd, &v)
+	cmd.Flags().StringArrayVar(&clear, "clear", nil, clearFlagUsage)
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the updated strain as JSON to stdout")
 	return cmd
 }
@@ -540,7 +541,6 @@ func addStrainFlags(cmd *cobra.Command, v *strainFlagVars) {
 	f.StringVar(&v.notes, "notes", "", "Notes")
 	f.StringVar(&v.review, "review", "", "Review text")
 	f.StringVar(&v.lastTried, "last-tried", "", "Date last tried, as YYYY-MM-DD")
-	f.StringArrayVar(&v.clear, "clear", nil, clearFlagUsage)
 }
 
 // rawFlagValues reads every value a flag holds, empties included — which is the
