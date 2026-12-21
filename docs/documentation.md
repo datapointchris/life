@@ -30,7 +30,7 @@ Branch: gh-pages / (root)
 
 Custom domain: docs.ichrisbirch.com
 
-The domain's DNS is on Cloudflare, which the [production deployment](homelab-deployment.md) page covers.
+The domain's DNS is on Cloudflare.
 
 !!! note "Note"
     CNAME record needs to be set up **before** adding the custom domain, or the lookup will fail.

@@ -52,9 +52,9 @@ def as_owner(settings: Settings) -> Settings:
     return owner
 
 
-def production_image(service: str) -> str:
-    """The image production runs a service on, so the tests meet the same major version."""
-    compose = yaml.safe_load((REPO_ROOT / 'docker-compose.yml').read_text())
+def image_in_the_test_stack(service: str) -> str:
+    """The image the test stack runs a service on, which matches the major version production's cluster runs."""
+    compose = yaml.safe_load((REPO_ROOT / 'docker-compose.test.yml').read_text())
     return compose['services'][service]['image']
 
 
@@ -105,7 +105,7 @@ class PrivateServices:
         # Durability is off and the data lives in memory: nothing outlives the session.
         container = (
             PostgresContainer(
-                production_image('postgres'), username=POSTGRES_USER, password=POSTGRES_PASSWORD, dbname=POSTGRES_DB, driver=None
+                image_in_the_test_stack('postgres'), username=POSTGRES_USER, password=POSTGRES_PASSWORD, dbname=POSTGRES_DB, driver=None
             )
             .with_tmpfs_mount(POSTGRES_DATA)
             .with_command(['postgres', '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off'])

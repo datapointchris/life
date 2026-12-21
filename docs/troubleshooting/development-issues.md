@@ -145,7 +145,7 @@ vim .env
 1. **Verify Docker Compose loads environment:**
 
 ```yaml
-# docker-compose.yml
+# docker-compose.dev.yml
 services:
   api:
     env_file:
@@ -514,7 +514,7 @@ def main():
         # Configuration files
         (lambda: check_file(".env", ".env file"), "Environment file"),
         (lambda: check_file("pyproject.toml", "pyproject.toml"), "Project config"),
-        (lambda: check_file("docker-compose.yml", "docker-compose.yml"), "Docker Compose config"),
+        (lambda: check_file("docker-compose.dev.yml", "docker-compose.dev.yml"), "Docker Compose config"),
 
         # Docker validation
         (check_docker_compose, "Docker Compose validation"),
@@ -575,7 +575,6 @@ uv sync
 
 # 6. Check it came up
 ./ops/lifeops dev health
-./ops/lifeops dev smoke
 
 # 7. Run the suite
 ./ops/lifeops test run

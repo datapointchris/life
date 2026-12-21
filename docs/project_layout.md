@@ -34,13 +34,12 @@ life/
 │   ├── factories/            # factory_boy factories for per-test objects
 │   ├── life/          # Tests mirror source structure
 │   └── test_data/            # Fixed BASE_DATA model instances per dataset
-├── deploy-containers/        # Docker deployment configs
-│   └── traefik/dynamic/prod/ # Production Traefik's routers and middlewares
+├── deploy/                   # Kubernetes manifests: the migration Job, then the app
+├── otel-collector/           # The dev stack's Collector config
 ├── docs/                     # MkDocs documentation
 ├── scripts/                  # Utility scripts (backup, restore)
-├── ops/                      # `lifeops` bash ops/deploy tool (dev/test/prod/stats)
+├── ops/                      # `lifeops` bash ops tool (dev/testing/stats)
 ├── cli/                      # `life` Go resource CLI — REST client over the API
-├── docker-compose.yml        # Single-color production on life-lxc
 ├── docker-compose.dev.yml    # Development stack, on one origin
 ├── docker-compose.test.yml   # Each checkout's test stack
 ├── Dockerfile                # Multi-stage build (Python services)
@@ -52,8 +51,7 @@ life/
 
 | File | Purpose |
 | --- | --- |
-| `.env` | Environment variables (from `.env.example` for dev, SOPS-decrypted for prod) |
-| `secrets/secrets.prod.enc.env` | Production secrets (SOPS + age encrypted) |
+| `.env` | Dev's environment variables, from `.env.example` |
 | `tests/testing.env` | Every test run's configuration, committed in plain text because none of it is secret |
 
 ## Configuration

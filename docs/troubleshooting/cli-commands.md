@@ -67,7 +67,6 @@ life <environment> <action>
 # Examples:
 lifeops dev start         # Development environment
 lifeops testing start    # Testing environment
-lifeops prod start       # Production environment
 ```
 
 **Benefits of Simplified Interface**:
@@ -123,7 +122,6 @@ lifeops dev help
 Available commands:
   dev start/stop/restart/status/logs/health    # Development environment
   testing start/stop/restart/status/logs/health # Testing environment
-  prod start/stop/restart/status/logs/health    # Production environment
 ```
 
 ### 5. Script or Automation Using Old Commands
@@ -267,7 +265,6 @@ lifeops dev start            # Clear, simple, consistent
 lifeops dev start|stop|restart|rebuild  # Manage dev environment
 lifeops dev status|health               # Check environment
 lifeops dev logs [service]              # View logs
-lifeops dev smoke                       # Run smoke tests
 lifeops dev is-ready                    # Quick health check (exit 0/1)
 lifeops dev ensure                      # Start if not running
 lifeops dev docker [service]            # Show merged compose config
@@ -279,16 +276,6 @@ lifeops testing status|health               # Check environment
 lifeops testing logs [service]              # View logs
 lifeops testing db backup|restore|list|seed|reset  # Database commands
 lifeops test run [path] [args]              # Run pytest
-
-# Production (blue/green aware)
-lifeops prod start|stop|restart         # Manage production
-lifeops prod status|health|apihealth    # Check environment
-lifeops prod logs [service|deploy|build]  # View logs
-lifeops prod smoke                      # Run smoke tests (requires life auth login)
-lifeops prod deploy-status              # Show blue/green state
-lifeops prod rollback                   # Switch traffic to previous color
-lifeops prod build-test                 # Test production Docker build locally
-lifeops prod db backup|restore|list|init  # Database commands
 
 # Tools
 lifeops install                         # Symlink CLI to ~/.local/bin/life

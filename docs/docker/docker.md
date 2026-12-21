@@ -28,8 +28,8 @@ the dependency layer.
 
 `production` starts from a plain Python image rather than the `uv` one and
 copies `/app` out of `production-builder`. That leaves `uv` itself, the build
-caches and the dev dependencies behind. It creates an `app` user and runs as
-it.
+caches and the dev dependencies behind. It creates the `ichrisbirch` user at
+uid 10300 and runs as it.
 
 `development` and `testing` run as root. Both bind-mount the source tree from
 the host and run `uv` against it at runtime. Only a root process can write into
@@ -37,10 +37,11 @@ a host-owned mount.
 
 ## One image runs the one Python service
 
-`docker-compose.yml` declares an `x-app-build` anchor, which `api` merges. Its
-`command` is `uvicorn life.wsgi_api:api`, with four workers in production and
-`--reload` in dev. The daily tasks run in each API process's job queue worker,
-so no second Python service runs.
+The image sets no command. Each environment names its own
+`uvicorn life.wsgi_api:api`: `deploy/app/api.yaml` runs four workers in
+production, and `docker-compose.dev.yml` runs one with `--reload`. The daily
+tasks run in each API process's job queue worker, so no second Python service
+runs.
 
 Production disables uvicorn's access log. Request logging is middleware's job.
 Two loggers writing the same requests is two formats to parse.
@@ -83,22 +84,13 @@ checks its routes instead.
 | CI          | `testing`     | `life:life-test-<repository>` | Built  |
 | Production  | `production`  | `ghcr.io/datapointchris/life` | Pulled |
 
-Production never builds on the server. `.github/workflows/release.yml` builds
+Production never builds where it runs. `.github/workflows/release.yml` builds
 both images on a matrix: the root `Dockerfile` at `--target production`, and
-`web/Dockerfile`, with production's `VITE_OTEL_ENDPOINT`. It pushes
-them to GHCR tagged `latest`, `sha-<7>` and `sha-<12>`, the commit's first seven
-and twelve characters. `docker-compose.app.yml` names those images and has no
-`build` section at all. So the deploy pulls a tested artifact rather than
-compiling one next to a live database.
-
-A release's version is `sha-<12>`. Under it the release also pushes its deploy
-directory with ORAS, as `ghcr.io/datapointchris/life/deploy`. That directory
-holds every file `scripts/deploy-homelab.sh` reads, at its path in the repo,
-and its `docker-compose.app.yml` names each image by digest rather than
-`latest`. `release/push-deploy-directory` renders and pushes it. A version
-already published is never replaced, and a re-run of a release builds and
-pushes nothing new. The package is public, so
-`oras pull ghcr.io/datapointchris/life/deploy:sha-<12>` needs no login.
+`web/Dockerfile`, with production's `VITE_OTEL_ENDPOINT`. It pushes them to
+GHCR tagged `sha-<7>` and `sha-<12>`, the commit's first seven and twelve
+characters. A release that cuts a version publishes the Kubernetes manifests
+under `deploy/` with each image pinned by digest, and the cluster pulls those.
+[Production on k3s](../production-on-k3s.md) covers the rollout.
 
 Dev and test mount `.:/app` over the image's own copy, so the code that runs is
 the code on disk. Both also mount `/app/.venv` as an anonymous volume, which
@@ -120,18 +112,17 @@ the overrides:
 ```bash
 ./ops/lifeops dev rebuild
 ./ops/lifeops testing rebuild
-./ops/lifeops prod build-test
 ```
 
 `lifeops --help` lists the flags each one takes.
 
 Production is the only target that copies source into the image, so a
 `.dockerignore` mistake or an uncommitted file passes dev and test and then
-fails in CI. `prod build-test` builds that target locally, which is the build
-`release.yml` runs.
+fails in CI. CI's `production-build` job builds that target as `release.yml`
+does, initializes a database from it, and starts the API on the pod's command.
 
 ## Related
 
 - [Docker Compose Architecture](docker-compose.md)
 - [Quick Reference](docker-quick-reference.md)
-- [Blue/green deployment](../blue-green-deployment.md)
+- [Production on k3s](../production-on-k3s.md)

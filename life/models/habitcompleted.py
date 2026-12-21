@@ -33,7 +33,7 @@ class HabitCompleted(Base):
     category_id: Mapped[int] = mapped_column(Integer, ForeignKey('habits.categories.id'), nullable=False)
     category: Mapped[HabitCategory] = relationship('HabitCategory', back_populates='completed_habits')
     # `complete_date` is the API's field name. Giving the column the same name is a
-    # rename, which takes two deploys (docs/blue-green-deployment.md).
+    # rename, which takes two deploys (docs/database-migrations.md).
     complete_date: Mapped[dt.date] = mapped_column('completion_date', Date, nullable=False)
 
     def __repr__(self):

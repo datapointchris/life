@@ -167,17 +167,17 @@ def test_check_and_run_autotasks_completing_frees_a_slot(test_api_logged_in):
 def person_preferences():
     """Merge preferences into the person's row for one test, then put back what the row held."""
     with create_session(test_settings) as session:
-        held = dict(the_person(session, test_settings).preferences or {})
+        held = dict(the_person(session).preferences or {})
 
     def merge(**preferences) -> None:
         with create_session(test_settings) as session:
-            person = the_person(session, test_settings)
+            person = the_person(session)
             person.preferences = {**(person.preferences or {}), **preferences}
             session.commit()
 
     yield merge
     with create_session(test_settings) as session:
-        the_person(session, test_settings).preferences = held
+        the_person(session).preferences = held
         session.commit()
 
 
@@ -202,7 +202,7 @@ def test_the_daily_tasks_read_the_persons_zone_and_autofun_settings(test_api_log
     person_preferences(timezone='America/New_York', autofun={'max_concurrent': 2, 'task_window_days': 9})
 
     with create_session(test_settings) as session:
-        assert person_calendar_zone(session, test_settings) == ZoneInfo('America/New_York')
+        assert person_calendar_zone(session) == ZoneInfo('America/New_York')
     run_task(daily_tasks.run_autofun)
 
     fun_tasks = [task for task in all_tasks(test_api_logged_in) if task['name'].startswith('Fun item')]
@@ -253,7 +253,7 @@ def test_two_runs_of_a_daily_kind_never_overlap(test_api_logged_in, person_prefe
 
 def test_the_calendar_is_utc_before_the_person_has_a_zone():
     with create_session(test_settings) as session:
-        assert person_calendar_zone(session, test_settings) == ZoneInfo('UTC')
+        assert person_calendar_zone(session) == ZoneInfo('UTC')
 
 
 DAILY_NAME = 'Daily template last run at 10:00 in New York'

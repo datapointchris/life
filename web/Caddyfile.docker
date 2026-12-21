@@ -26,9 +26,9 @@
 	@projects path /projects /projects/*
 	redir @projects https://projects.ichrisbirch.com{uri} permanent
 
-	# The API's routes. Each deployment names its own API, so a blue/green
-	# color's pages never reach the other color's API. Every header passes on,
-	# and the API reads no Remote-* identity header among them.
+	# The API's routes. Each deployment names its own API in LIFE_API_UPSTREAM.
+	# Every header passes on, and the API reads no Remote-* identity header
+	# among them.
 	@api path /api/*
 	handle @api {
 		reverse_proxy {$LIFE_API_UPSTREAM}

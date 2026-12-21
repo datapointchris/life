@@ -28,15 +28,8 @@ When migration history gets too long or messy, squash into a single baseline.
 ### Procedure
 
 ```bash
-# 1. Check what revision production is on
-ssh "$LIFE_PROD_HOST" "docker exec life-prod-api python -c \"
-from sqlalchemy import text
-from life.config import get_settings
-from life.database.session import get_db_engine
-engine = get_db_engine(get_settings())
-with engine.connect() as c:
-    print(c.execute(text('SELECT version_num FROM alembic_version')).scalar())
-\""
+# 1. Check what revision production is on, over a read-only login to its database
+psql "$PRODUCTION_DATABASE_URL" -c 'SELECT version_num FROM alembic_version'
 # Example output: e010f859f025
 
 # 2. Delete all migration files

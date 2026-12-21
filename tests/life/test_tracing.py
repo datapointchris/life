@@ -142,7 +142,7 @@ def test_a_queued_import_runs_under_the_request_that_queued_it_and_polling_makes
 
             span_exporter.clear()
             assert not job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test')
-            job_queue.tick(session, dt.datetime.now(dt.UTC), test_settings)
+            job_queue.tick(session, dt.datetime.now(dt.UTC))
             job_queue.idle_pass(session, dt.datetime.now(dt.UTC))
             assert finished_spans() == (), 'the tick, the sweep or the cleanup made a span'
         finally:

@@ -25,7 +25,6 @@ commit being released rather than whatever finished CI last.
 ```text
 generated from declared components
 ├── python      ruff check, ruff format, mypy, pytest
-│                 (custom: SOPS secrets, first)
 ├── go-cli      build, vet, test, golangci-lint, govulncheck
 ├── vue-web     eslint, npm run build (vue-tsc + vite)
 ├── terraform   fmt, init, validate, test
@@ -75,8 +74,7 @@ two deployments of the app and the CLI, and each carries a version of its own.
 ```text
 release.yml
 ├── validate                validate.yml, called
-├── images                  life and life-web, tagged sha-<12> and latest
-│   └── deploy-directory    life/deploy:sha-<12>, which life-lxc's webhook deploys
+├── images                  life and life-web, tagged sha-<7> and sha-<12>
 ├── release                 vX.Y.Z on the repository's root, through go-semantic-release
 │   └── app-version         the version release cut, or the v* tag already on the commit
 │       └── publish-manifests   needs app-version and images, and runs only where one names a version:
@@ -87,10 +85,6 @@ release.yml
     └── publish             its GitHub release with the archives and checksums
 ```
 
-- **life-lxc's deploy waits on each `images` job and on `deploy-directory` by
-  name.** They are `Build & Push Image — life`, `Build & Push Image — life-web`
-  and `Push the deploy directory`. Renaming one stops its deploys. homelab's
-  `containers/app-ops-lxc/webhooks/scripts/deploy-life.sh` names them.
 - **The app's stream holds the major at 0.** go-semantic-release reads only
   tags that parse as semver, so `cli/v*` neither feeds it nor is cut by it. A
   push whose commits call for no version publishes no manifests.

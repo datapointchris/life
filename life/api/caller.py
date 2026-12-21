@@ -1,8 +1,8 @@
 """Who is asking: the one person, or a service client bounded by its scopes.
 
 The edge's Authelia ForwardAuth is life's only browser login, so every request
-that came through it is the person, whose users row is the one `PERSON_EMAIL`
-names. The edge marks such a request with `Life-Edge-Secret`, and a request
+that came through it is the person, whose users row is the table's one row.
+The edge marks such a request with `Life-Edge-Secret`, and a request
 with neither that header nor a bearer token is refused. Without the secret, any
 host that reaches the API with life's Host header would be the person.
 
@@ -89,10 +89,10 @@ def token_caller(issuer: str):
 
 
 def refuse_to_start_without_the_person(settings: Settings) -> None:
-    """Raise `PersonMissing` where no users row carries `PERSON_EMAIL`, and let any database error stop the start.
+    """Raise `PersonMissing` where the users table holds no row, and let any database error stop the start.
 
-    It reads only `id` and `email`. A deploy starts the new color before it
-    migrates, so a release that adds a users column still passes.
+    It reads only `id`. The migration runs before a release rolls out, so a pod
+    of the release still serving can start on a schema newer than its models.
 
     Every dev and test stack starts the API first, then migrates and seeds
     through it. Outside production, a failed connection and a missing users
@@ -103,7 +103,7 @@ def refuse_to_start_without_the_person(settings: Settings) -> None:
     """
     try:
         with create_session(settings) as session:
-            found = session.scalar(select(models.User.id).where(models.User.email == settings.auth.person_email))
+            found = session.scalar(select(models.User.id).limit(1))
     except (OperationalError, ProgrammingError) as error:
         fresh = isinstance(error, OperationalError) or isinstance(error.orig, psycopg.errors.UndefinedTable)
         if settings.ENVIRONMENT == 'production' or not fresh:
@@ -111,7 +111,7 @@ def refuse_to_start_without_the_person(settings: Settings) -> None:
         logger.warning('person_unchecked_database_not_ready', error=type(error.orig).__name__)
         return
     if found is None:
-        raise PersonMissing(f'no users row carries PERSON_EMAIL {settings.auth.person_email!r}')
+        raise PersonMissing('the users table holds no row')
 
 
 def refuse_without_edge_secret(request: Request, settings: Settings) -> None:
@@ -150,7 +150,7 @@ def caller(
         logger.debug('caller_person_by_token', client_id=who.client_id)
     else:
         refuse_without_edge_secret(request, settings)
-    person = the_person(session, settings)
+    person = the_person(session)
     bind_actor(session, person.email)
     return person
 

@@ -17,7 +17,7 @@
 
 !!! success "Solution"
     The `.env` file is missing. For development, copy `.env.example` to `.env` and fill in values.
-    For production, decrypt secrets: `sops decrypt secrets/secrets.prod.enc.env > .env`
+    Production reads no `.env`: its pods take every key from the cluster.
 
 ## Pytest
 

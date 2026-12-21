@@ -34,7 +34,6 @@ Spans and log records print in `./ops/lifeops dev logs otel-collector`, unless `
 ./ops/lifeops dev status        # containers and addresses
 ./ops/lifeops dev health        # containers, then /health and the page
 ./ops/lifeops dev logs api      # one service's logs
-./ops/lifeops dev smoke         # the API's smoke tests, through the page's origin
 ./ops/lifeops dev restart
 ./ops/lifeops dev stop
 ```
@@ -65,7 +64,6 @@ From a shell, the page's origin reaches the API as the person: `curl -s http://1
 - **[Developer Setup](developer_setup.md)** - Complete development environment setup
 - **[Testing Guide](testing/overview.md)** - Running tests and test environments
 - **[Docker Quick Reference](docker/docker-quick-reference.md)** - the `lifeops` verb for each common task
-- **[Traefik in Production](traefik-deployment.md)** - How production routes to the web container
 - **[CLI Command Troubleshooting](troubleshooting/cli-commands.md)** - CLI usage and migration guide
 
-Production runs on the homelab, not locally. See the [Homelab Deployment Guide](homelab-deployment.md).
+Production runs on Kubernetes, not locally. See [Production on k3s](production-on-k3s.md).

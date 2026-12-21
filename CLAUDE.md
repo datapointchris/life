@@ -2,29 +2,25 @@
 
 ## Project Overview
 
-Life is a personal productivity web application: a FastAPI backend, whose job queue runs the daily tasks, and a Vue 3 SPA, sharing PostgreSQL and orchestrated with Docker Compose.
+Life is a personal productivity web application: a FastAPI backend, whose job queue runs the daily tasks, and a Vue 3 SPA, sharing PostgreSQL. Dev and test run under Docker Compose, and production on Kubernetes.
 
-`./ops/lifeops --help` is the command surface for dev, testing, database, routing and production. Dev serves the page and the API on one origin, `http://127.0.0.1:5173/`, with the API under `/api/v1`. pytest runs against its own throwaway Postgres, and the e2e suite inside the checkout's own test stack.
+`./ops/lifeops --help` is the command surface for dev, testing and their databases. Dev serves the page and the API on one origin, `http://127.0.0.1:5173/`, with the API under `/api/v1`. pytest runs against its own throwaway Postgres, and the e2e suite inside the checkout's own test stack.
 
 ## Production Environment
 
-**Production runs on a self-hosted server, NOT locally.**
+**Production runs on a k3s cluster, in the namespace `life`, NOT locally.** It serves `life.ichrisbirch.com` and `ichrisbirch.com`.
 
-- **Application host**: installed at `/srv/life/`, logs at `/srv/life/logs/`
-- **Webhook host**: receives the push notification and runs the deploy; logs at `/opt/webhooks/logs/`
-- **Deployment**: Push to main triggers the webhook → blue/green deploy with zero downtime
-- **Blue/green**: Infrastructure (`life-infra`) always running; app services alternate between `life-blue`/`life-green`. See `docs/blue-green-deployment.md`.
+- **Deployment**: a release that cuts a version publishes `deploy/` as signed manifests, and Flux on the cluster follows them by semver. It runs the `life-migrate` Job first, then rolls `life-api` and `life-web` one pod at a time.
+- **Settings**: the `life-settings` ConfigMap, the `life-secrets` Secret and the Postgres logins, all declared outside this repo. `docs/production-on-k3s.md` names each key.
+- **Database**: the cluster's Postgres holds database `life`, owned by role `life`, with `life_app` the API's login.
 
-The two hosts are named by `$LIFE_PROD_HOST` and `$LIFE_WEBHOOK_HOST`, which each
-operator sets for their own deployment. Reading logs and container status over
-SSH is fine; anything that changes production goes through the deploy pipeline.
-The active color is in `/var/lib/life/bluegreen-state` on the application host.
+Nothing changes production but a release. `kubectl` reads the namespace where the cluster grants it.
 
 ## Architecture
 
 ### CLIs — `lifeops` (ops) and `life` (data)
 
-- **`ops/lifeops`** — the bash ops/deploy tool: `./ops/lifeops <dev|testing|prod> <verb>`, plus the tools `test run [path]` (pytest), `test e2e [spec]` (Playwright) and `stats`. `prod deploy-status` shows the live color. `lifeops install` symlinks it to `~/.local/bin/lifeops`, and run through that link inside a checkout it hands over to that checkout's own `ops/lifeops`.
+- **`ops/lifeops`** — the bash ops tool: `./ops/lifeops <dev|testing> <verb>`, plus the tools `test run [path]` (pytest), `test e2e [spec]` (Playwright) and `stats`. It drives nothing in production. `lifeops install` symlinks it to `~/.local/bin/lifeops`, and run through that link inside a checkout it hands over to that checkout's own `ops/lifeops`.
 - **`cli/`** — the `life` Go/cobra resource CLI: a thin REST client over the FastAPI and the programmatic data surface (`life <resource> <verb>`, `--json` on reads). It is its own Go module (`github.com/datapointchris/life/cli`). `cli/README.md` covers build, install and auth, along with the guided-create form (`internal/prompt`) and the `[]prompt.Field` pattern any resource with a closed vocabulary should follow. The Authelia client ids (`life-cli-<host>`) and the keyring service name (`life-cli`) are deployed identifiers: a token is found only under the names it was issued and stored with, so renaming either means every machine logs in again.
 
 ### Vue Frontend
@@ -37,9 +33,9 @@ The active color is in `/var/lib/life/bluegreen-state` on the application host.
 
 ### Authentication
 
-**One person, behind the edge.** `caller` in `life/api/caller.py` is every router's dependency, and decides who each request is. A request with no `Authorization` header is the person, the users row `PERSON_EMAIL` names, only when it carries the `Life-Edge-Secret` that matches `EDGE_SECRET`. Otherwise it answers 401. A `life-cli-` token is the same person, and a `life-svc-` token a `ScopedClient`. No code reads `Remote-User`, `Remote-Email` or any other header naming a user. The API refuses to start when no users row carries `PERSON_EMAIL`, and in production without `EDGE_SECRET` or on any database error. Outside production, a database not yet migrated starts the API, and the initialization after it seeds the row. `docs/authentication-architecture.md` has the rest.
+**One person, behind the edge.** `caller` in `life/api/caller.py` is every router's dependency, and decides who each request is. A request with no `Authorization` header is the person, the users table's one row, only when it carries the `Life-Edge-Secret` that matches `EDGE_SECRET`. Otherwise it answers 401. A `life-cli-` token is the same person, and a `life-svc-` token a `ScopedClient`. No code reads `Remote-User`, `Remote-Email` or any other header naming a user. `PERSON_EMAIL` names the row only when initialization seeds an empty table. The API refuses to start on an empty users table, and in production without `EDGE_SECRET` or on any database error. Outside production, a database not yet migrated starts the API, and the initialization after it seeds the row. `docs/authentication-architecture.md` has the rest.
 
-**Authelia (Production):** ForwardAuth on the `ichrisbirch.com` and `life.ichrisbirch.com` routes passes each browser session, and the edge then adds `Life-Edge-Secret`. Each host's bearer router carries a request holding an `Authorization` header past ForwardAuth, so the `life` CLI targets `https://life.ichrisbirch.com` and only bearer requests skip the edge. That address is the `api` key of the CLI's config file, and `lifeops prod apihealth` and `prod smoke` send `life auth token` the same way.
+**Authelia (Production):** ForwardAuth on the `ichrisbirch.com` and `life.ichrisbirch.com` routes passes each browser session, and the edge then adds `Life-Edge-Secret`. Each host's bearer router carries a request holding an `Authorization` header past ForwardAuth, so the `life` CLI targets `https://life.ichrisbirch.com` and only bearer requests skip the edge. That address is the `api` key of the CLI's config file.
 
 **OIDC bearer (the `life` CLI):** the CLI logs in with the device authorization grant, so its access token is an RFC 9068 JWT rather than an edge-authorized opaque token. pyapiauth's `caller_dependency` verifies it in-process, and its `verifier.py` docstring lists the checks. The `at+jwt` header keeps an id_token out. Authelia leaves `aud` empty through the device grant, so the `life-cli-` prefix is what keeps another product's token out. Every rejection returns one opaque 401, and a request carrying `Authorization` never falls through to the edge secret.
 
@@ -63,9 +59,9 @@ The mapping passes `StateDir` explicitly rather than taking goclilogin's default
 
 ### Configuration & Secrets
 
-- Development and production load a `.env` file via `python-dotenv` and set `ENVIRONMENT=development|production`. `testing` never reads a `.env`: importing the `tests` package loads the committed `tests/testing.env`, and the test stack's compose file passes it to each container. Every value in it was made for the tests. The process environment overrides any file.
-- Secrets are SOPS + age, encrypted at `secrets/secrets.prod.enc.env`; edit with `sops secrets/secrets.prod.enc.env`
-- **The API logs in to Postgres as `life_app`, and only the migrations as `life`, the owner.** `life_app` holds DML on every table and no DDL, and reads the audit trail without writing it. `life/database/roles.sql` converges both roles as the superuser: the deploy runs it through `scripts/converge-database-roles.sh` before each new color starts, and pytest runs it through `life/database/roles.py`. The owner's and the superuser's passwords live in `secrets/secrets.postgres-roles.prod.enc.env`, which reaches only the convergence and the migration command, through `sops exec-env`. No container holds them.
+- Development loads a `.env` file via `python-dotenv` and sets `ENVIRONMENT=development`. Production reads no `.env`: its pods set every key, `ENVIRONMENT=production` among them. `testing` never reads a `.env`: importing the `tests` package loads the committed `tests/testing.env`, and the test stack's compose file passes it to each container. Every value in it was made for the tests. The process environment overrides any file.
+- Production's secrets live in the cluster, and no file in this repo holds them.
+- **The API logs in to Postgres as `life_app`, and only the migrations as `life`, the owner.** `life_app` holds DML on every table and no DDL, and reads the audit trail without writing it. `life/database/roles.sql` converges both roles as the superuser for pytest and the test stack, through `life/database/roles.py`. On the cluster the database's own reconciler converges the same two roles. The owner's login reaches only the migration Job, and no API pod holds it.
 
 ### Outbound HTTP Goes Through One Function
 
@@ -88,14 +84,13 @@ video's details and transcript from ypl, which paces every read of YouTube.
 YouTube URL there. A transcript that ypl refuses, such as a 503 while its door
 is busy, leaves the video read without one, and the log names the `Retry-After`.
 `YPL_API_URL` and `YPL_CLIENT_SECRET` configure it, and production's sit in
-`secrets/secrets.prod.enc.env`. Unset, a YouTube URL answers 424.
+its pods' settings. Unset, a YouTube URL answers 424.
 
 Two callers are deliberately outside `get_page`, because neither fetches a
 third-party page. pyapiauth, outside `life/`, reads the identity provider's
 discovery document and keys with its own client. The ypl client
-talks to the deployment's own service as a client of its own. `api/smoke_tests.py` also
-imports `httpx2`, but drives the app in-process through `ASGITransport`, so
-nothing leaves it. `tests/life/services/test_outbound_http_is_the_only_http_client.py`
+talks to the deployment's own service as a client of its own.
+`tests/life/services/test_outbound_http_is_the_only_http_client.py`
 fails on an HTTP client imported anywhere else in `life/`, naming the file and
 line; a new exception goes in its `ALLOWED` with the reason.
 
@@ -109,7 +104,7 @@ starts for each call from `ai/assistants/anthropic.py`.
 ### What a Dependency Can Reach
 
 `docs/dependency-reach.md` records what each wide-reaching dependency sees; a new one that receives user content, makes outbound requests or touches the host gets an entry there.
-The Claude Code CLI that `claude-agent-sdk` starts inherits the API's whole decrypted `.env`, and that is accepted.
+The Claude Code CLI that `claude-agent-sdk` starts inherits the API's whole environment, its secrets included, and that is accepted.
 `options()` blanks `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` on every call, because either outranks the subscription token inside Claude Code and usage must draw on the plan, never API credits.
 
 **One driver, not two.** `psycopg` (3) is what the connection URL names (`postgresql+psycopg://`); anything in the docs spelling an error `psycopg2.*` predates it.
@@ -179,7 +174,7 @@ Do not edit the Dockerfile, compose files, or add entrypoint scripts to "fix" st
 
 **E2E selectors — use `data-testid`**: Never couple tests to CSS class names or DOM structure. Use `data-testid` attributes on interactive elements and `page.getByTestId()` in tests. This decouples tests from styling changes. Naming convention: `{entity}-{element}` — e.g., `countdown-add-button`, `countdown-name-input`, `countdown-item`, `add-edit-modal`. The `data-testid` attributes ship to production (negligible cost, enables prod E2E if needed).
 
-**Critical: Dev/Test vs Production Builds** — Dev and test use bind mounts (code from filesystem, not Docker image). Production uses `COPY . /app`. Docker build issues may NOT be caught in dev/test. Test prod builds with `lifeops prod build-test`.
+**Critical: Dev/Test vs Production Builds** — Dev and test use bind mounts (code from filesystem, not Docker image). Production uses `COPY . /app`. Docker build issues may NOT be caught in dev/test. CI's `production-build` job builds both production images, initializes a database from the API image, starts it on `deploy/app/api.yaml`'s command, and fails unless `/ready` answers 200.
 
 **Test output files**: each checkout keeps its own, in `.test-reports/`. `lifeops test run`, which the pre-commit hook calls, writes `pytest-output.log` (terminal output) and `pytest-report.json` (whose `tests` array holds `nodeid`, `outcome` and `call.longrepr` per test). `lifeops test e2e` writes `playwright-report.json`, with traces and screenshots in `web/test-results/`, and Vitest writes `vitest-report.json`. When tests fail, read these instead of re-running.
 
@@ -188,10 +183,10 @@ Do not edit the Dockerfile, compose files, or add entrypoint scripts to "fix" st
 ## Deployment
 
 The Dockerfile is multi-stage (`base` → `development` | `testing` | `production`), so always pass `--target`; the production image runs non-root.
-Production is blue/green: `docker-compose.infra.yml` always runs, `docker-compose.app.yml` deploys as alternating colors, and Traefik reads the git-tracked `routing.yml` plus a generated `services.yml` pointing at the active color. Migrations must be backward-compatible. `docs/blue-green-deployment.md` § "Unsafe Operations" lists the changes that take two deploys, and a column's type is one of them: it changes through a new column, never in place. `varchar` to `text` is the exception, because that cast converts nothing.
-Production's Traefik dynamic config is `deploy-containers/traefik/dynamic/prod/`. Its `web` router sends every path on life's hosts to the web container, whose Caddyfile sets the response headers. The dev and test stacks run no Traefik: `docker-compose.dev.yml` and `docker-compose.test.yml` each stand alone, and `docker-compose.yml` is life-lxc's production. `lifeops {dev,testing,prod} docker [service]` prints the compose that each runs.
+Production rolls out one pod at a time, after the migration Job, so the release still serving runs on the new schema until the rollout ends. Migrations must therefore be backward-compatible. `docs/database-migrations.md` lists the changes that take two releases, and a column's type is one of them: it changes through a new column, never in place. `varchar` to `text` is the exception, because that cast converts nothing.
+Every path on life's hosts reaches the web container, whose Caddyfile sets the response headers. The dev and test stacks run no Traefik: `docker-compose.dev.yml` and `docker-compose.test.yml` each stand alone. `lifeops {dev,testing} docker [service]` prints the compose that each runs.
 
-**`release.yml` publishes two deployments from one push.** The `images` job tags `life` and `life-web` `sha-<12>`, and `deploy-directory` pushes the compose directory that life-lxc's webhook deploys. life-lxc's gate waits on each `images` matrix job and on `deploy-directory` by name, so renaming one stops its deploys. Beside them, `release` cuts the app's `vX.Y.Z` through go-semantic-release, with the major held at 0. When it cuts one, `publish-manifests` pushes `ghcr.io/datapointchris/life/manifests:<X.Y.Z>` for k3s's Flux to follow by semver. It signs both images and the manifests with cosign. A push that cuts no version publishes no manifests. A re-run on a released commit publishes that version again, because `app-version` reads the `v*` tag on the commit. The CLI keeps its own `cli/vX.Y.Z` stream through svu.
+**`release.yml` publishes the app and the CLI from one push.** The `images` job tags `life` and `life-web` `sha-<7>` and `sha-<12>`. Beside it, `release` cuts the app's `vX.Y.Z` through go-semantic-release, with the major held at 0. When it cuts one, `publish-manifests` pushes `ghcr.io/datapointchris/life/manifests:<X.Y.Z>` for k3s's Flux to follow by semver. It signs both images and the manifests with cosign. A push that cuts no version publishes no manifests. A re-run on a released commit publishes that version again, because `app-version` reads the `v*` tag on the commit. The CLI keeps its own `cli/vX.Y.Z` stream through svu.
 `deploy/` holds the kustomize paths that k3s applies: `migrate/` runs `alembic upgrade head` as a Job as the schema's owner, then `app/` rolls out `life-api` and `life-web`. `release/pin-manifests` pins each image by digest and labels the version, and validate's `kubernetes-manifests` hook builds each path and checks it with kubeconform and kube-linter. `life-api` keeps a read-only root, so whatever writes files writes under its home or `/tmp`, each an `emptyDir`. The Claude Code CLI writes under its home. life-api's memory request equals its limit: the workers' measured use, plus headroom for the Claude Code process each AI call starts. `deploy/app/api.yaml` gives the readings. A change to `--workers` or to what each worker loads moves that number.
 
 ## Conventions
@@ -317,7 +312,7 @@ Unit tests mock the API with `vi.mock`; E2E drives the test stack's one origin, 
 ### Logging
 
 Python logs through structlog into the stdlib root logger, which writes to stderr alone.
-Docker's logging driver keeps that output. The host's log collector reads it from there.
+The container runtime keeps that output. In production the cluster's log collector reads it from there.
 `LOG_FORMAT` (`console`/`json`), `LOG_LEVEL` and `LOG_COLORS` configure the logger.
 A request's `request_id` is its trace ID, echoed as `X-Request-ID`, and every line written inside a span carries `trace_id` and `span_id`.
 The API starts under `opentelemetry-instrument` in production and dev, which loads `life/opentelemetry_distro.py` through this package's entry points. A process with no `OTEL_EXPORTER_OTLP_ENDPOINT` instruments nothing and exports nothing. `docs/logging-configuration.md` § "Traces" has the variables.

@@ -30,13 +30,7 @@ pre-commit install
 The page and the API share one origin, <http://127.0.0.1:5173/>, with the API under `/api/v1`.
 `./ops/lifeops dev status` prints every address the stack publishes, each on 127.0.0.1.
 
-## Secrets management
+## Production's secrets
 
-Production secrets are managed with SOPS + age. See `secrets/README.md` for details.
-
-To edit production secrets:
-
-```bash
-# Requires age private key at ~/.config/sops/age/keys.txt
-sops secrets/secrets.prod.enc.env
-```
+Production's secrets live in the cluster, and no file in this repo holds them.
+[Production on k3s](production-on-k3s.md) names each one.

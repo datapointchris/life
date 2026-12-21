@@ -19,9 +19,9 @@ A pytest session makes its environment ready in two fixtures, both session-scope
 
 It enters `PrivateServices(test_settings)`:
 
-1. It starts a Postgres container from the image production runs, which it reads from `docker-compose.yml`. Postgres keeps its data on tmpfs with `fsync`, `synchronous_commit` and `full_page_writes` off.
+1. It starts a Postgres container from the image the test stack runs, which it reads from `docker-compose.test.yml`. Postgres keeps its data on tmpfs with `fsync`, `synchronous_commit` and `full_page_writes` off.
 2. It points `test_settings` at the port Docker published for it. Nothing builds an engine at import time, so every later connection reaches it.
-3. It runs `full_initialization()` from `life/database/initialization.py`. That migrates the database to head and inserts the admin settings row and the person's users row.
+3. It runs `full_initialization()` from `life/database/initialization.py`. That migrates the database to head and inserts the person's users row.
 
 testcontainers' reaper container (Ryuk) removes it when the session ends, however it ends, including a killed process. A container that fails to start ends the session through `pytest.exit`.
 
@@ -159,7 +159,6 @@ gh run view <run-id> --log-failed
 
 | File | Purpose |
 | --- | --- |
-| `docker-compose.yml` | life-lxc's production, and the images pytest's services use |
 | `docker-compose.test.yml` | The per-checkout test stack, standing alone: project-scoped names, 127.0.0.1 ports Docker picks, Playwright's image for web |
 | `web/vite.config.ts` | The dev server's proxy of the API's paths, with the edge secret |
 | `tests/environment.py` | `PrivateServices`, pytest's Postgres |

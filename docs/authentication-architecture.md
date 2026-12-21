@@ -40,9 +40,6 @@ passes a browser request, the edge's `life-edge-secret` middleware adds
   request is judged by its token alone, and `/.well-known/oauth-protected-resource`
   takes no caller.
 - **`/health` and `/ready` take no caller**, so the container's probes need no secret.
-- **The deploy's smoke call reaches the API inside its container**, not through
-  the edge. `scripts/deploy-homelab.sh` has the container send its own
-  `EDGE_SECRET`, and `life/api/smoke_tests.py` sends it to each in-process probe.
 - **The dev and test stacks' Vite dev server sends a test value** on each
   request it proxies to the API (`web/vite.config.ts`). It reads the web
   container's `EDGE_SECRET`, which compose fills from the dev `.env` or

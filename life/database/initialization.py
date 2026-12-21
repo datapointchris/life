@@ -201,10 +201,10 @@ def create_tables(settings, use_alembic: bool = True) -> None:
 
 
 def insert_person(session: Session, settings) -> None:
-    """Insert the users row `PERSON_EMAIL` names, where no row carries it."""
+    """Seed the person's users row from `PERSON_EMAIL`, where the table holds no row."""
     email = settings.auth.person_email
-    if session.scalars(select(User.id).where(User.email == email)).first() is not None:
-        logger.info('person_exists', email=email)
+    if session.scalars(select(User.id).limit(1)).first() is not None:
+        logger.info('person_exists')
         return
     session.add(User(name=email.partition('@')[0], email=email))
     session.commit()

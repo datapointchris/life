@@ -90,22 +90,14 @@ jobs:
           echo "::notice::${tag} is already on ${GITHUB_SHA}, so publish-manifests pushes that version"
           echo "version=${tag#v}" >>"$GITHUB_OUTPUT"
 
-  # The images the deploy host pulls, the API and the web app. They need
-  # validate for a sharper reason than the CLI release does: a pushed `:latest`
-  # is what the deploy pulls, so a red commit that built an image would be
-  # running before anyone read the run.
-  #
-  # Deploy is automatic and lives outside this file. When this workflow
-  # finishes, GitHub fires a repo `workflow_run` webhook, and its receiver runs
-  # the deploy script, which pulls the new images.
-  #
-  # The receiver deploys only when the finished workflow's path is this file's,
-  # so renaming this file stops every deploy until the receiver names the new one.
+  # The images k3s runs, the API and the web app. They need validate because
+  # publish-manifests pins them, so a red commit that built an image would be
+  # what Flux rolls out.
   #
   # Each image carries the build's version, sha-<first 12 characters of the
-  # commit>, which the deploy directory shares. A version already published is
-  # never built again, so one version names one image. publish-manifests reads
-  # each image back by that tag, and tags it with the app's version as well.
+  # commit>. A version already published is never built again, so one version
+  # names one image. publish-manifests reads each image back by that tag, and
+  # tags it with the app's version as well.
   images:
     name: Build & Push Image — ${{ matrix.image }}
     runs-on: ubuntu-26.04
@@ -144,9 +136,9 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # A published version keeps its image, so a re-run renders the deploy
-      # directory the first run did. Only "not found" builds, so a registry
-      # error never pushes a published version anew.
+      # A published version keeps its image, so a re-run pins the digest the
+      # first run did. Only "not found" builds, so a registry error never pushes
+      # a published version anew.
       - name: Find this version's image if it is already published
         id: published
         env:
@@ -162,10 +154,9 @@ jobs:
             cat "$RUNNER_TEMP/inspect.err" >&2
             exit 1
           fi
-      # Three tags a build. `:latest` is what the compose file in the repo
-      # names. `:sha-<7>` and `:sha-<12>` never move, so a manifest can name a
-      # version rather than a moment. `:sha-<12>` is the release's version,
-      # which the deploy directory names by digest.
+      # Two tags a build. `:sha-<7>` and `:sha-<12>` never move, so a manifest
+      # can name a version rather than a moment. `:sha-<12>` is the release's
+      # version, which publish-manifests pins by digest.
       - name: Extract metadata
         id: meta
         if: steps.published.outputs.digest == ''
@@ -175,7 +166,6 @@ jobs:
           tags: |
             type=sha,prefix=sha-,format=short
             type=raw,value=${{ steps.version.outputs.version }}
-            type=raw,value=latest
       # Without the token the gateway refuses every post, and the exporters drop the refusal in the browser.
       - name: Refuse an SPA build with no ingest token
         if: matrix.otel_endpoint && steps.published.outputs.digest == ''
@@ -203,8 +193,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
-      # The deploy directory reads the digest from the tag, so the tag has to
-      # name what this job built.
+      # publish-manifests reads the digest from the tag, so the tag has to name
+      # what this job built.
       - name: Check that the version names this build
         if: steps.published.outputs.digest == ''
         env:
@@ -218,54 +208,6 @@ jobs:
             exit 1
           fi
           echo "Pushed \`$IMAGE:$VERSION\` as \`$IMAGE@$BUILT\`" >> "$GITHUB_STEP_SUMMARY"
-
-  # The files scripts/deploy-homelab.sh runs from, docker-compose.app.yml in
-  # them naming each image above by digest, pushed beside the images as
-  # ghcr.io/<owner>/life/deploy under the same version. Its push is read back,
-  # and the job fails unless ghcr.io serves the directory rendered.
-  #
-  # A deploy that waits on this job names it, so renaming it moves that gate.
-  # ghcr.io links the package to this repo through the push's
-  # org.opencontainers.image.source annotation, and a linked package takes the
-  # repo's visibility, so an anonymous pull reads it.
-  deploy-directory:
-    name: Push the deploy directory
-    needs: images
-    runs-on: ubuntu-26.04
-    # A stalled registry fails the job here rather than at Actions' six-hour default.
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v7
-
-      # Pinned by version and by the SHA-256 its release publishes for the
-      # linux asset. A bump edits both.
-      - name: Install ORAS
-        env:
-          ORAS_VERSION: 1.4.0
-          ORAS_SHA256: d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1
-        run: |
-          curl -fsSL --retry 5 --retry-delay 20 -o "$RUNNER_TEMP/oras.tar.gz" \
-            "https://github.com/oras-project/oras/releases/download/v$ORAS_VERSION/oras_${ORAS_VERSION}_linux_amd64.tar.gz"
-          echo "$ORAS_SHA256  $RUNNER_TEMP/oras.tar.gz" | sha256sum -c --quiet -
-          mkdir -p "$RUNNER_TEMP/bin"
-          tar -xzf "$RUNNER_TEMP/oras.tar.gz" -C "$RUNNER_TEMP/bin" oras
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
-      # The token reaches ORAS on stdin, never an argv.
-      - name: Log in to GitHub Container Registry
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: oras login "$REGISTRY" --username "$GITHUB_ACTOR" --password-stdin <<< "$GITHUB_TOKEN"
-
-      - name: Push the deploy directory and read it back
-        env:
-          VERSION: ${{ needs.images.outputs.version }}
-        run: |
-          release/push-deploy-directory --registry "$REGISTRY/$OWNER" --version "$VERSION" \
-            --revision "$GITHUB_SHA" --source "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
 
   # What k3s deploys: deploy/ with both images pinned by digest, pushed as
   # ghcr.io/<owner>/life/manifests:<app version> for a Flux OCIRepository to

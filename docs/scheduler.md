@@ -70,7 +70,8 @@ Migration `0acf63312520` copied every `admin.scheduler_job_runs` row into
 `jobs` as a finished row. Each copied daily run carries the occurrence the tick
 names for it, so the first tick after the move queued nothing for that day. A
 retired job's rows, such as `docker_prune`, keep their job id as the kind,
-which no worker claims or deletes.
+which no worker claims or deletes. Migration `da20c22ae1b5` then dropped
+`admin.scheduler_job_runs`.
 
 ## The daily tasks keep the person's calendar
 
