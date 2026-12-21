@@ -1,8 +1,6 @@
 """Render code churn analysis with Rich tables.
 
-Replaces both ``stats-churn`` and ``stats-churn-all`` bash functions.
-All data comes from git log subprocess calls parsed in Python,
-replacing the awk/grep/sort pipelines.
+All data comes from git log subprocess calls parsed in Python.
 
 Usage from bash dispatch:
     python -m stats.cli.churn_view [days|all]

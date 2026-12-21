@@ -1,8 +1,5 @@
 """Render test statistics with Rich tables and charts.
 
-Replaces the 300-line bash ``stats-tests`` function which used
-multiple jq pipelines for aggregation and hand-built ASCII charts.
-
 Usage from bash dispatch:
     python -m stats.cli.tests_view "$STATS_EVENTS_FILE" "$STATS_DATA_DIR" [snapshot_file]
 """

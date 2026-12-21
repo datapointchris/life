@@ -1,7 +1,6 @@
 """Render code quality metrics as Rich tables.
 
-Replaces the bash ``stats-quality`` function which grep'd the events
-file 124+ times (31 tools × 4 time windows) to build the issue matrix.
+The issue matrix comes from one pass over the events file.
 
 Usage from bash dispatch:
     python -m stats.cli.quality_view "$STATS_EVENTS_FILE"

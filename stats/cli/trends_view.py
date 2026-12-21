@@ -1,8 +1,7 @@
 """Render project trend metrics with Rich tables and charts.
 
-Replaces the bash ``stats-trends`` function: commit velocity,
-code churn, test suite snapshot, Python LOC, daily commits
-heatmap, and commit time-of-day histogram.
+Covers commit velocity, code churn, test suite snapshot, Python LOC,
+daily commits heatmap, and commit time-of-day histogram.
 
 Usage from bash dispatch:
     python -m stats.cli.trends_view "$STATS_DATA_DIR"

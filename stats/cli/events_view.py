@@ -1,8 +1,5 @@
 """Render recent devstats events as a Rich table.
 
-Replaces the jq ``def info`` pipeline in the bash ``stats-events``
-function with a typed extractor map and Rich Table output.
-
 Usage from bash dispatch:
     python -m stats.cli.events_view "$STATS_EVENTS_FILE" [count]
 """
@@ -21,7 +18,6 @@ from stats.config import load_config
 
 # Event type → (value_extractor, label) mapping.
 # Each extractor takes an event dict and returns a display string.
-# This replaces the 10-branch jq ``def info`` conditional.
 TYPE_EXTRACTORS: dict[str, tuple[Callable[[dict], str], str]] = {
     'commit': (lambda e: e.get('short_hash', '-'), ''),
     'collect.tokei': (lambda e: str(e.get('total_files', '-')), 'files'),

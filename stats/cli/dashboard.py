@@ -1,6 +1,5 @@
 """Render project dashboard and code statistics with Rich.
 
-Replaces both ``stats-summary`` and ``stats-code`` bash functions.
 The summary composes data from tokei, snapshot JSON, and events.jsonl
 into a single dashboard view.
 

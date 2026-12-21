@@ -1,8 +1,5 @@
 """Render commit activity as a Rich table with inline bars.
 
-Replaces the bash ``stats-activity`` function which grep-counted
-commits per day and rendered ``#`` character bars.
-
 Usage from bash dispatch:
     python -m stats.cli.activity_view "$STATS_EVENTS_FILE" [days]
 """

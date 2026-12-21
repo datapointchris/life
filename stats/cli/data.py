@@ -1,6 +1,5 @@
 """Data loading layer for stats CLI visualizations.
 
-Replaces all jq pipelines in ops/stats with Python equivalents.
 Functions read events.jsonl line-by-line with early filtering,
 and load the newest snapshot for the dashboard views.
 """
@@ -285,10 +284,8 @@ def aggregate_hook_issues(events_path: str | Path) -> dict[str, dict[str, int]]:
     """Aggregate issue counts per tool per date from all hook events.
 
     Scans the events file once and builds a nested dict:
-    ``{tool_name: {date_str: total_issues}}``.
-
-    This replaces the bash loop that grep'd the file 124 times
-    (31 tools × 4 time windows).
+    ``{tool_name: {date_str: total_issues}}``. Every time window then sums
+    from that dict, so no window reads the file again.
     """
     all_hooks = load_events(events_path, event_type=None)
 
@@ -367,9 +364,6 @@ def hook_run_summary(events_path: str | Path) -> list[dict]:
 def aggregate_test_type_by_day(events: list[dict]) -> dict[str, dict]:
     """Aggregate test events by date, computing per-day averages.
 
-    Replaces the jq pattern:
-        group_by(.timestamp[0:10]) | map({date, avg_tests, avg_duration, ...})
-
     Returns:
         Dict mapping date strings to aggregated stats dicts with keys:
         tests, duration, failed, passed.
@@ -406,8 +400,7 @@ def aggregate_test_type_by_day(events: list[dict]) -> dict[str, dict]:
 def merge_test_trends(events_path: str | Path, days: int = 7) -> list[dict]:
     """Merge pytest + vitest daily trends into combined rows.
 
-    Replaces the jq timestamp-proximity LEFT JOIN that merges
-    pytest and vitest daily aggregates by date.
+    Every pytest day is kept, and a vitest day on the same date adds to it.
 
     Returns:
         List of dicts with keys: date, tests, duration, failed, passed,
@@ -448,8 +441,7 @@ def merge_test_history(events_path: str | Path, limit: int = 25) -> list[dict]:
     """Merge pytest + vitest events by timestamp proximity for the history chart.
 
     For each pytest run, finds a vitest event on the same date and adds
-    the counts together.  This replaces the jq timestamp-proximity join
-    that matched events within the same day.
+    the counts together.
 
     Returns:
         List of dicts with keys: duration, tests — oldest first,
@@ -498,8 +490,7 @@ def merge_test_history(events_path: str | Path, limit: int = 25) -> list[dict]:
 def aggregate_slowest_tests(events_path: str | Path, top_n: int = 12) -> list[dict]:
     """Aggregate test durations by file path from the latest pytest run.
 
-    Replaces the jq pipeline that splits nodeids, groups by path,
-    sums durations, and filters by threshold.
+    Files under 0.8% of the run's total duration are left out.
 
     Returns:
         List of dicts with keys: path, total, count — sorted by
@@ -534,7 +525,6 @@ def aggregate_slowest_tests(events_path: str | Path, top_n: int = 12) -> list[di
 
     sorted_files = sorted(by_file.values(), key=lambda x: -x['total'])
 
-    # Filter out files below 0.8% of grand total (same threshold as bash)
     grand_total = sum(f['total'] for f in sorted_files)
     if grand_total > 0:
         sorted_files = [f for f in sorted_files if f['total'] > grand_total * 0.008]
@@ -572,9 +562,6 @@ def tests_per_directory(events_path: str | Path, top_n: int = 10) -> list[dict]:
 
 def detect_flaky_tests(events_path: str | Path, top_n: int = 5) -> list[dict]:
     """Find tests that have failed in some runs across all recorded events.
-
-    Replaces the jq pipeline that groups all test outcomes by nodeid
-    and counts failures.
 
     Returns:
         List of dicts with keys: test, failures — sorted by failure
