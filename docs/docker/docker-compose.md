@@ -1,42 +1,32 @@
 # Docker Compose Architecture
 
-Each environment's compose file stands alone. `docker-compose.yml` is life-lxc's
-single-color production, and the dev and test stacks take nothing from it.
+Each environment's compose file stands alone. Production runs on k3s and reads
+no compose file, so these two are the dev and test stacks alone.
 
 ## What each environment composes
 
-| Environment             | Files                | Project name                             |
-| ----------------------- | -------------------- | ---------------------------------------- |
-| Development             | `dev`                | `life-dev`                               |
-| Testing                 | `test`               | `life-test-<checkout directory>`         |
-| CI                      | `test` + `ci`        | `life-test-<repository name>`            |
-| Production              | `infra`, then `app`  | `life-infra`, `life-blue` / `life-green` |
-| Single-color production | `docker-compose.yml` | `life-prod`                              |
+| Environment | File                      | Project name                     |
+| ----------- | ------------------------- | -------------------------------- |
+| Development | `docker-compose.dev.yml`  | `life-dev`                       |
+| Testing     | `docker-compose.test.yml` | `life-test-<checkout directory>` |
+| CI          | `docker-compose.test.yml` | `life-test-<repository name>`    |
 
-`ops/lifeops` holds these combinations as `COMPOSE_DEV`, `COMPOSE_TEST`,
-`COMPOSE_PROD`, `COMPOSE_INFRA` and a `compose_app` function. Read them there
+`ops/lifeops` holds these as `COMPOSE_DEV` and `COMPOSE_TEST`. Read them there
 rather than assembling `-f` flags by hand. The test set interpolates from
 `tests/testing.env`, and dev from the checkout's `.env`.
 
-`docker-compose.yml` runs as project `life-prod`. That is the single-color path
-blue/green replaced. `lifeops prod start` falls back to it only when
-`/var/lib/life/bluegreen-state` names no active color. `prod rebuild` refuses to
-run it at all, because rebuilding in place means downtime.
-
 ## Each compose set is one file
 
-Every set `lifeops` and the deploy run is a single file.
-`lifeops {dev,testing,prod} docker [service]` prints the resolved result.
+Every set `lifeops` runs is a single file.
+`lifeops {dev,testing} docker [service]` prints the resolved result.
 
 ## Services
 
-| Service     | Internal port         | Notes                                 |
-| ----------- | --------------------- | ------------------------------------- |
-| `traefik`   | 80                    | Production only, behind Cloudflare    |
-| `postgres`  | 5432                  | PostgreSQL 16                         |
-| `redis`     | 6379                  | Production files only, read by no app |
-| `api`       | 8000                  | FastAPI                               |
-| `web`       | 5173, or 8080 in prod | Vite dev server, or Caddy             |
+| Service    | Internal port | Notes           |
+| ---------- | ------------- | --------------- |
+| `postgres` | 5432          | PostgreSQL      |
+| `api`      | 8000          | FastAPI         |
+| `web`      | 5173          | Vite dev server |
 
 `api` waits on a health check rather than start order:
 
@@ -48,12 +38,11 @@ depends_on:
 
 ### The web container sends the API's paths to the API
 
-Production's Traefik routers are files, at
-`deploy-containers/traefik/dynamic/prod/routing.yml`, and its `web` router sends
-every path on life's hosts to the web container. There Caddy sends the API's
-paths to the API. Dev and test run no Traefik: the web container's Vite dev
-server takes every path and proxies the same ones (`web/vite.config.ts`). So a
-new Vue route needs no routing edit in any environment.
+In production every path on life's hosts reaches the web container, where Caddy
+sends the API's paths to the API (`web/Caddyfile.docker`). In dev and test the
+web container's Vite dev server takes every path and proxies the same ones
+(`web/vite.config.ts`). So a new Vue route needs no routing edit in any
+environment.
 
 Every port dev and test publish binds 127.0.0.1. Dev's are fixed, and a test
 stack's web and api ports are picked by Docker.
@@ -140,20 +129,6 @@ Do not add a named volume for `.venv` or the uv cache to any of these files.
 Named volumes survive rebuilds, so a stale virtualenv outlives the image meant
 to replace it, and the API hangs in `health: starting` while `uv` resyncs. The
 anonymous `/app/.venv` volume is what keeps dev, test and CI behaving alike.
-
-## Production
-
-`docker-compose.infra.yml` runs Traefik, Postgres and Redis as project
-`life-infra`, and stays up across deploys. `docker-compose.app.yml` runs the API
-and Vue as `life-blue` or `life-green`.
-
-Neither builds anything. Both name images from
-`ghcr.io/datapointchris/`, which `.github/workflows/release.yml` pushes. The
-deploy pulls the tag and starts containers.
-
-`DEPLOY_COLOR` is the only variable distinguishing the two app projects, and
-`scripts/deploy-homelab.sh` sets it per invocation. [Blue/green
-deployment](../blue-green-deployment.md) covers the sequence.
 
 ## When a change is not taking effect
 

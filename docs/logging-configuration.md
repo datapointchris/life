@@ -140,7 +140,7 @@ A log record carries the trace of the span active when it was written, else of t
 
 #### The dev stack's Collector
 
-The dev stack runs an OpenTelemetry Collector of its own, the `otel-collector` service, configured by `deploy-containers/otel-collector/dev.yaml`. The dev api sends to it at `http://otel-collector:4318`, as `life-api`. The browser posts to its published port, `http://127.0.0.1:14318`, which the dev `web` service passes as `VITE_OTEL_ENDPOINT`. The host port is not 4318, so a Collector the host runs keeps that one. Its receiver answers CORS for the dev page's origin, so the browser needs no token.
+The dev stack runs an OpenTelemetry Collector of its own, the `otel-collector` service, configured by `otel-collector/dev.yaml`. The dev api sends to it at `http://otel-collector:4318`, as `life-api`. The browser posts to its published port, `http://127.0.0.1:14318`, which the dev `web` service passes as `VITE_OTEL_ENDPOINT`. The host port is not 4318, so a Collector the host runs keeps that one. Its receiver answers CORS for the dev page's origin, so the browser needs no token.
 
 The Collector stamps every record `deployment.environment.name=development`, so dev records sit beside production's in one store and one filter separates them.
 
@@ -192,13 +192,9 @@ The logs command uses a watch loop that automatically reconnects when containers
 
 ### Production
 
-```bash
-# View production logs
-./ops/lifeops prod logs
-
-# Specific service
-./ops/lifeops prod logs api
-```
+Production's pods write to stderr, and the cluster's log collector ships it.
+`kubectl --namespace life logs deployment/life-api` reads one pod's lines
+where the cluster grants it.
 
 ### Direct Docker Commands
 

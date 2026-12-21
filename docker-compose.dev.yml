@@ -72,7 +72,7 @@ services:
     ports:
       - "127.0.0.1:14318:4318"
     volumes:
-      - ./deploy-containers/otel-collector/dev.yaml:/etc/otelcol-contrib/dev.yaml:ro
+      - ./otel-collector/dev.yaml:/etc/otelcol-contrib/dev.yaml:ro
     restart: on-failure:3
     logging:
       driver: "json-file"

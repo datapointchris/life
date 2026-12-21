@@ -1,8 +1,7 @@
 """The database's owner and app roles, converged from `roles.sql` as the server's superuser.
 
-Production runs the same file through psql on the Postgres container's own socket, from
-`scripts/converge-database-roles.sh`. This is the caller for a stack that reaches its server over
-TCP, as the test suite's does.
+The test suite and the test stack converge them here, over TCP. On the cluster, homelab's role
+reconciler converges the same two roles for life's database.
 """
 
 import os

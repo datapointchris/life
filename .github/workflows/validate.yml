@@ -1137,30 +1137,115 @@ jobs:
     name: Production image build
     runs-on: ubuntu-26.04
     # Dev and test bind-mount the source, so neither exercises the COPY in the
-    # production stage. A build that only breaks there breaks at deploy, which
-    # is the one place there is nothing to fall back to.
+    # production stage. This job builds both images as release.yml's images job
+    # does, then starts the API on deploy/app/api.yaml's command, read-only root
+    # and writable directories. So a build that only breaks there fails here
+    # rather than in Flux's rollout.
+    timeout-minutes: 30
+    env:
+      API_IMAGE: life:production-build
     steps:
       - uses: actions/checkout@v7
 
-      - uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the API image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          version: "latest"
+          context: .
+          file: Dockerfile
+          target: production
+          load: true
+          push: false
+          tags: ${{ env.API_IMAGE }}
+          cache-from: type=gha,scope=life
 
-      - name: Build production images
-        run: docker compose -f docker-compose.yml build
+      # Telemetry build args change what the bundle posts to, never whether it builds.
+      - name: Build the web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: web
+          file: web/Dockerfile
+          push: false
+          cache-from: type=gha,scope=life-web
 
-      - name: Create Docker network
-        run: docker network create proxy || true
-
-      - name: Start the production images
+      # release.yml's images job owns the image list. An image added to its
+      # matrix, or a Buildx or build-push pin moved there alone, fails here
+      # until this job's builds match it.
+      - name: Check that this job builds what release.yml builds
         run: |
-          # The production API refuses to start without each of these keys. Production reads them from the decrypted SOPS file.
-          cat > .env <<'EOF'
-          POSTGRES_PASSWORD=testpass
+          docker run --rm -v "$PWD/.github/workflows:/workflows:ro" "$API_IMAGE" python -c '
+          import yaml
+          release = yaml.safe_load(open("/workflows/release.yml"))["jobs"]["images"]
+          here = yaml.safe_load(open("/workflows/validate.yml"))["jobs"]["production-build"]["steps"]
+          wanted = {(e["context"], e["dockerfile"], e.get("target", "")) for e in release["strategy"]["matrix"]["include"]}
+          built = {(s["with"]["context"], s["with"]["file"], s["with"].get("target", "")) for s in here if s.get("uses", "").startswith("docker/build-push-action@")}
+          actions = ("docker/setup-buildx-action@", "docker/build-push-action@")
+          release_pins = {s["uses"] for s in release["steps"] if s.get("uses", "").startswith(actions)}
+          pins = {s["uses"] for s in here if s.get("uses", "").startswith(actions)}
+          if wanted != built or release_pins != pins:
+              print("release.yml builds", sorted(wanted), "with", sorted(release_pins))
+              print("this job builds", sorted(built), "with", sorted(pins))
+              raise SystemExit(1)
+          print("this job builds every image release.yml builds, at the same pins")
+          '
+
+      # The command, the read-only root and the writable directories are
+      # deploy/app/api.yaml's, so both containers below start as the pod does.
+      - name: Read the API container from deploy/app/api.yaml
+        run: |
+          read_api_container() {
+            docker run --rm -v "$PWD/deploy/app/api.yaml:/api.yaml:ro" "$API_IMAGE" python -c '
+          import sys, yaml
+          for document in yaml.safe_load_all(open("/api.yaml")):
+              if document["kind"] != "Deployment":
+                  continue
+              pod = document["spec"]["template"]["spec"]
+              container = next(c for c in pod["containers"] if c["name"] == "api")
+              if sys.argv[1] == "command":
+                  print("\n".join(container["command"]))
+                  continue
+              scratch = {v["name"] for v in pod.get("volumes", []) if "emptyDir" in v}
+              arguments = ["--read-only"] if container.get("securityContext", {}).get("readOnlyRootFilesystem") else []
+              for mount in container.get("volumeMounts", []):
+                  if mount["name"] not in scratch:
+                      raise SystemExit("volume " + mount["name"] + " is not an emptyDir, so this job cannot stand in for it")
+                  arguments += ["--tmpfs", mount["mountPath"]]
+              if arguments:
+                  print("\n".join(arguments))
+          ' "$1"
+          }
+          read_api_container command > "$RUNNER_TEMP/api-command"
+          read_api_container filesystem > "$RUNNER_TEMP/api-filesystem"
+          echo "command: $(paste -sd' ' "$RUNNER_TEMP/api-command")"
+          echo "filesystem: $(paste -sd' ' "$RUNNER_TEMP/api-filesystem")"
+
+      - name: Start Postgres
+        run: |
+          docker network create life-production-build
+          docker run -d --name postgres --network life-production-build \
+            -e POSTGRES_PASSWORD=ci-postgres -e POSTGRES_DB=life \
+            --health-cmd 'pg_isready -U postgres -d life' --health-interval 2s --health-retries 30 \
+            postgres:16-alpine
+          for _ in $(seq 1 60); do
+            [ "$(docker inspect postgres | jq -r '.[0].State.Health.Status')" = healthy ] && exit 0
+            sleep 2
+          done
+          docker logs postgres
+          exit 1
+
+      # Each key the production API refuses to start without. The pod reads
+      # them from its ConfigMap and its Secrets.
+      - name: Write the API's environment
+        run: |
+          cat > "$RUNNER_TEMP/api.env" <<'EOF'
+          ENVIRONMENT=production
           POSTGRES_HOST=postgres
           POSTGRES_PORT=5432
           POSTGRES_DB=life
           POSTGRES_USERNAME=postgres
+          POSTGRES_PASSWORD=ci-postgres
           FASTAPI_HOST=0.0.0.0
           FASTAPI_PORT=8000
           PROTOCOL=http
@@ -1169,21 +1254,34 @@ jobs:
           DOMAIN=localhost
           EOF
 
-          docker compose -f docker-compose.yml up -d --wait --wait-timeout 120 postgres
+      # The production API refuses to start on a database with no users row.
+      - name: Initialize the database from the API image
+        run: |
+          mapfile -t filesystem < "$RUNNER_TEMP/api-filesystem"
+          docker run --rm --network life-production-build --env-file "$RUNNER_TEMP/api.env" \
+            "${filesystem[@]}" "$API_IMAGE" python -m life.database.initialization
 
-          # The production API refuses to start on a database without the person's users row.
-          docker compose -f docker-compose.yml run --rm --no-deps api python -m life.database.initialization
-
-          # uvicorn's supervisor respawns a worker that fails to import, so the container stays up
-          # while the API never serves. Only its health check shows that.
-          if ! docker compose -f docker-compose.yml up -d --wait --wait-timeout 120 api; then
-            echo "the API did not report healthy from the production image"
-            docker compose -f docker-compose.yml ps
-            docker compose -f docker-compose.yml logs api
-            exit 1
-          fi
-          docker compose -f docker-compose.yml ps
+      # uvicorn's supervisor respawns a worker that fails to import, so the
+      # container stays up while the API never serves. Only /ready shows that.
+      - name: Start the API on its pod's command, and wait for /ready
+        run: |
+          mapfile -t command < "$RUNNER_TEMP/api-command"
+          mapfile -t filesystem < "$RUNNER_TEMP/api-filesystem"
+          docker run -d --name api --network life-production-build --env-file "$RUNNER_TEMP/api.env" \
+            "${filesystem[@]}" -p 127.0.0.1:8000:8000 "$API_IMAGE" "${command[@]}"
+          for _ in $(seq 1 60); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/ready)" = 200 ]; then
+              echo "/ready answered 200"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "the API never answered /ready with 200 from the production image"
+          docker logs api
+          exit 1
 
       - name: Stop
         if: always()
-        run: docker compose -f docker-compose.yml down -v 2>/dev/null || true
+        run: |
+          docker rm -f api postgres 2>/dev/null || true
+          docker network rm life-production-build 2>/dev/null || true

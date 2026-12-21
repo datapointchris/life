@@ -8,9 +8,7 @@ from ops import log_viewer
 
 def test_parse_prefix_strips_the_environment_prefix():
     assert log_viewer.parse_prefix('life-dev-api       | {"event":"test"}') == ('api', '{"event":"test"}')
-    assert log_viewer.parse_prefix('life-blue-api | {"event":"x"}') == ('api', '{"event":"x"}')
     assert log_viewer.parse_prefix('life-test-web  | blah') == ('web', 'blah')
-    assert log_viewer.parse_prefix('life-infra-traefik | startup') == ('traefik', 'startup')
     assert log_viewer.parse_prefix('life-dev-otel-collector | span') == ('otel-collector', 'span')
 
 

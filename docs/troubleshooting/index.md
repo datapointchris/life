@@ -44,14 +44,12 @@ After a failed test run, read `.test-reports/pytest-output.log` and
 
 For urgent production issues:
 
-1. **Service down**: [deployment issues](deployment-issues.md#service-recovery)
+1. **Service down or a deploy failed**: [Production on k3s](../production-on-k3s.md)
 2. **Database connection**: [database troubleshooting](database-issues.md#connection-issues)
-3. **A deploy failed**: [what the pipeline logs](deployment-issues.md#a-deploy-failed)
 
 ## Also in This Guide
 
 - [CLI Commands](cli-commands.md) — errors from the removed `traefik-*` commands and what replaced them
-- [Deployment Issues](deployment-issues.md) — prod service recovery, failed builds, cert expiry, migration failures
 
 ## How to Use This Guide
 

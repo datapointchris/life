@@ -56,4 +56,4 @@ other or the dev stack.
 `mkdocs serve` builds the full documentation at `http://127.0.0.1:8000`. Start
 with [Quick Start](docs/quick-start.md), then
 [Testing](docs/testing/overview.md) and
-[Blue/Green Deployment](docs/blue-green-deployment.md).
+[Production on k3s](docs/production-on-k3s.md).

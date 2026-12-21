@@ -6,7 +6,6 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Query
-from fastapi import Request
 from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,8 +13,6 @@ from sqlalchemy.orm import Session
 from life import models
 from life import schemas
 from life.api import jobs
-from life.api import smoke_tests
-from life.api.endpoints.auth import CurrentUser
 from life.api.endpoints.auth import DbSession
 from life.api.time_window import TimeWindowQuery
 from life.config import Settings
@@ -32,13 +29,13 @@ router = APIRouter()
 # --- Scheduler endpoints: the queue's recurring kinds ---
 
 
-def recurring_job(session: Session, kind: str, settings: Settings) -> schemas.RecurringJob:
+def recurring_job(session: Session, kind: str) -> schemas.RecurringJob:
     """One recurring kind as the scheduler page shows it, read now."""
     schedule = jobs.recurring_kinds().get(kind)
     if schedule is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f'No recurring task is named {kind!r}')
     now = dt.datetime.now(dt.UTC)
-    zone = person_calendar_zone(session, settings)
+    zone = person_calendar_zone(session)
     paused = jobs.paused_kinds(session, now)
     latest = select(models.Job).where(models.Job.kind == kind).order_by(models.Job.due_at.desc(), models.Job.id.desc()).limit(1)
     return schemas.RecurringJob(
@@ -53,35 +50,33 @@ def recurring_job(session: Session, kind: str, settings: Settings) -> schemas.Re
 
 
 @router.get('/scheduler/jobs', response_model=list[schemas.RecurringJob])
-def list_recurring_jobs(session: DbSession, settings: Settings = Depends(get_settings)):
+def list_recurring_jobs(session: DbSession):
     """Every recurring task the queue runs, with its next due time, its pause and its latest run."""
-    return [recurring_job(session, kind, settings) for kind in jobs.recurring_kinds()]
+    return [recurring_job(session, kind) for kind in jobs.recurring_kinds()]
 
 
 @router.post('/scheduler/jobs/{kind}/pause', response_model=schemas.RecurringJob)
-def pause_recurring_job(
-    kind: str, session: DbSession, pause: schemas.JobKindPauseRequest | None = None, settings: Settings = Depends(get_settings)
-):
+def pause_recurring_job(kind: str, session: DbSession, pause: schemas.JobKindPauseRequest | None = None):
     """Stop the tick queueing a recurring task, until `until` or until it is resumed."""
-    recurring_job(session, kind, settings)
+    recurring_job(session, kind)
     jobs.pause_kind(session, kind, pause.until if pause else None)
-    return recurring_job(session, kind, settings)
+    return recurring_job(session, kind)
 
 
 @router.post('/scheduler/jobs/{kind}/resume', response_model=schemas.RecurringJob)
-def resume_recurring_job(kind: str, session: DbSession, settings: Settings = Depends(get_settings)):
+def resume_recurring_job(kind: str, session: DbSession):
     """End a pause. An occurrence the pause held back runs at once, once."""
-    recurring_job(session, kind, settings)
+    recurring_job(session, kind)
     jobs.resume_kind(session, kind)
-    return recurring_job(session, kind, settings)
+    return recurring_job(session, kind)
 
 
 @router.post('/scheduler/jobs/{kind}/run', response_model=schemas.RecurringJob, status_code=status.HTTP_202_ACCEPTED)
-def run_recurring_job_now(kind: str, session: DbSession, settings: Settings = Depends(get_settings)):
+def run_recurring_job_now(kind: str, session: DbSession):
     """Queue one run of a recurring task now, apart from its schedule and any pause."""
-    recurring_job(session, kind, settings)
+    recurring_job(session, kind)
     jobs.queue_run_now(session, kind)
-    return recurring_job(session, kind, settings)
+    return recurring_job(session, kind)
 
 
 @router.get('/scheduler/history', response_model=list[schemas.JobRun])
@@ -120,16 +115,6 @@ def read_record_changes(
             query = query.where(column == value)
     query = apply_time_window(query, models.RecordChange.changed_at, window, zone=None)
     return list(session.scalars(apply_row_limit(query, limit)).all())
-
-
-# --- Smoke tests ---
-
-
-@router.post('/smoke-tests', response_model=schemas.admin.SmokeTestReport)
-async def run_smoke_tests_endpoint(request: Request, user: CurrentUser, settings: Settings = Depends(get_settings)):
-    """Run smoke tests against all GET endpoints."""
-    logger.info('smoke_tests_requested', user_id=user.id)
-    return await smoke_tests.run_smoke_tests(request.app, settings)
 
 
 # --- Config ---

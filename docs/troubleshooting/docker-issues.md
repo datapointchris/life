@@ -55,7 +55,7 @@ either one without the other is what breaks this.
 **Resolution:**
 
 ```yaml
-# docker-compose.yml
+# docker-compose.dev.yml
 services:
   api:
     environment:
@@ -227,7 +227,7 @@ RUN uv sync --frozen --group dev
 1. **Use environment files:**
 
 ```yaml
-# docker-compose.yml
+# docker-compose.dev.yml
 services:
   api:
     env_file:

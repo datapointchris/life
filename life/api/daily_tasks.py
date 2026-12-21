@@ -17,7 +17,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from life import models
-from life.config import get_settings
 from life.person import PersonMissing
 from life.person import person_calendar_zone
 from life.person import the_person
@@ -45,7 +44,7 @@ def open_copy_limit(autotask: models.AutoTask) -> int:
 def run_autotasks(session: Session, job: models.Job) -> None:
     """Add a copy of every autotask that is due today and under its open-copy limit."""
     # Read on every run, so a zone changed in settings applies from the next one.
-    zone = person_calendar_zone(session, get_settings())
+    zone = person_calendar_zone(session)
     today = dt.datetime.now(zone).date()
     open_copies: dict[int, int] = defaultdict(int)
     last_closed_at: dict[int, dt.datetime] = {}
@@ -93,11 +92,10 @@ def run_autofun(session: Session, job: models.Job) -> None:
 
     Its pause is the queue's, in `job_kinds_paused`, so a paused autofun is never queued.
     """
-    settings = get_settings()
     try:
-        person = the_person(session, settings)
+        person = the_person(session)
     except PersonMissing:
-        logger.warning('autofun_no_person', person_email=settings.auth.person_email)
+        logger.warning('autofun_no_person')
         return
 
     max_concurrent: int = person.get_preference('autofun.max_concurrent')

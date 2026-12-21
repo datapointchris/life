@@ -24,9 +24,8 @@ if alembic_config.config_file_name is not None and alembic_config.attributes.get
 # for 'autogenerate' support
 target_metadata = Base.metadata
 
-# Tables no model maps that autogenerate should ignore. APScheduler's jobstore stays in
-# production's database, and no code creates it, until a migration drops it.
-EXCLUDED_TABLES = {'apscheduler_jobs'}
+# Tables no model maps that autogenerate should ignore.
+EXCLUDED_TABLES: set[str] = set()
 
 
 def include_name(name, type_, parent_names):

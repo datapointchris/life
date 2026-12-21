@@ -352,16 +352,13 @@ REINDEX DATABASE life;
 
 #### 1. Environment Variable Differences
 
-Development and production each load a `.env`, and `.env.example` lists every
-required key. Tests load the committed `tests/testing.env`. A key present in one file and
-absent from another is the usual cause.
-
-Production's `.env` comes from the SOPS-encrypted source, so compare against
-that rather than reading it off the host:
+Development loads a `.env`, and `.env.example` lists every required key. Tests
+load the committed `tests/testing.env`. A key present in one file and absent
+from another is the usual cause. Production's pods take every key from the
+cluster, as [Production on k3s](../production-on-k3s.md) says.
 
 ```bash
-sops --decrypt secrets/secrets.prod.enc.env | rg -i postgres
-rg -i postgres .env.example
+rg -i postgres .env .env.example tests/testing.env
 ```
 
 #### 2. PostgreSQL Version Drift

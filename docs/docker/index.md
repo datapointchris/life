@@ -1,39 +1,33 @@
 # Docker
 
-Life runs as a set of containers in every environment, orchestrated with
-Docker Compose. Production is fronted by Traefik, and dev and test by the web
-container's Vite dev server.
+Life's dev and test stacks run as containers, orchestrated with Docker
+Compose. Production runs the same images on Kubernetes, described in
+[Production on k3s](../production-on-k3s.md).
 
-`./ops/lifeops --help` is the command surface, covering dev, testing and
-production. These pages point at it rather than reproduce it. A `docker compose`
-line copied into prose goes stale the first time a flag or a file name changes,
-and nothing fails when it does.
+`./ops/lifeops --help` is the command surface for dev and testing. These pages
+point at it rather than reproduce it. A `docker compose` line copied into prose
+goes stale the first time a flag or a file name changes, and nothing fails when
+it does.
 
 ## Services
 
-| Service     | What it is                        |
-| ----------- | --------------------------------- |
-| `traefik`   | Production's reverse proxy        |
-| `api`       | FastAPI backend                   |
-| `web`       | Vue 3 SPA, and the proxy to `api` |
-| `postgres`  | Application database              |
-| `redis`     | Production files only, unread     |
+| Service    | What it is                        |
+| ---------- | --------------------------------- |
+| `api`      | FastAPI backend                   |
+| `web`      | Vue 3 SPA, and the proxy to `api` |
+| `postgres` | Application database              |
 
 ## Compose files
 
-Each file stands alone. `docker-compose.yml` is life-lxc's single-color production, down to the
-`life-prod-` container names.
+Each file stands alone.
 
-| File                       | Environment                                                 |
-| -------------------------- | ----------------------------------------------------------- |
-| `docker-compose.yml`       | Single-color production on life-lxc                         |
-| `docker-compose.dev.yml`   | Local development, on fixed 127.0.0.1 ports                 |
-| `docker-compose.test.yml`  | Each checkout's test stack, on 127.0.0.1 ports Docker picks |
-| `docker-compose.infra.yml` | Production Traefik, Postgres and Redis                      |
-| `docker-compose.app.yml`   | Production api and vue, one color                           |
+| File                      | Environment                                                 |
+| ------------------------- | ----------------------------------------------------------- |
+| `docker-compose.dev.yml`  | Local development, on fixed 127.0.0.1 ports                 |
+| `docker-compose.test.yml` | Each checkout's test stack, on 127.0.0.1 ports Docker picks |
 
-`lifeops {dev,testing,prod} docker [service]` prints the resolved result for
-an environment.
+`lifeops {dev,testing} docker [service]` prints the resolved result for an
+environment.
 
 ## Environments
 
@@ -46,24 +40,15 @@ sends them. pytest runs against its own Postgres.
 The e2e suite runs inside the checkout's test stack, whose origin is
 `http://127.0.0.1:<port>` on a port Docker picks.
 
-Production runs on a self-hosted server, not locally. A push to `main` triggers
-a webhook that runs `scripts/deploy-homelab.sh`, which deploys the color that
-is not live and cuts Traefik over once it is healthy.
-`docker-compose.infra.yml` stays up as project `life-infra`, and
-`docker-compose.app.yml` deploys as `life-blue` or `life-green`.
-[Blue/green deployment](../blue-green-deployment.md) covers the mechanism, and
-`lifeops prod deploy-status` reports which color is live.
-
-Nothing deploys by hand. `lifeops prod start` and `prod restart` bring the live
-color back up after a reboot, and they read the color rather than choosing one.
+Production pulls the images a release publishes and rolls them out on k3s.
+Nothing deploys by hand.
 
 ## Configuration
 
-Every environment loads a single `.env` and sets `ENVIRONMENT` to
-`development`, `testing` or `production`. `.env.example` lists the keys.
-Production secrets are encrypted with SOPS and age at
-`secrets/secrets.prod.enc.env`; `sops secrets/secrets.prod.enc.env` edits them
-in place. See [Configuration](../configuration.md).
+Dev loads the checkout's `.env` and sets `ENVIRONMENT=development`.
+`.env.example` lists the keys. The test stack reads the committed
+`tests/testing.env`. Production's pods take every key from the cluster. See
+[Configuration](../configuration.md).
 
 ## The images
 
@@ -82,8 +67,9 @@ the API. In dev and test there is no build: the `web` service runs
 `npm install && npm run dev`, so the Vite dev server is what answers.
 
 Dev and test read Python code from a bind mount rather than from the image, so
-a Dockerfile fault can pass both and fail the production build.
-`lifeops prod build-test` builds the production target locally.
+a Dockerfile fault can pass both and fail the production build. CI's
+`production-build` job builds both production images, starts the API from its
+image with the pod's command, and fails unless it reports ready.
 
 ## These pages
 

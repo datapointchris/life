@@ -11,8 +11,8 @@ Every API request is the one person, a scoped client, or a refusal. `caller` in
 | A service, running `life` or calling the API itself | Authelia access token from the client-credentials grant | The same bearer route, with no person present |
 | The Vue app in a browser | Authelia session | ForwardAuth passes the request, and the edge adds `Life-Edge-Secret`. Vue calls `/api/v1/...` on the same origin |
 
-The browser and a `life-cli-` token are the same person: the users row whose
-email is `PERSON_EMAIL`. A `life-svc-` token is a `ScopedClient`, which acts as
+The browser and a `life-cli-` token are the same person: the users row
+`the_person` in `life/person.py` reads. A `life-svc-` token is a `ScopedClient`, which acts as
 no user. Every write records who made it, through `bind_actor`: the person's
 email, or the service's client id.
 
@@ -40,9 +40,6 @@ passes a browser request, the edge's `life-edge-secret` middleware adds
   request is judged by its token alone, and `/.well-known/oauth-protected-resource`
   takes no caller.
 - **`/health` and `/ready` take no caller**, so the container's probes need no secret.
-- **The deploy's smoke call reaches the API inside its container**, not through
-  the edge. `scripts/deploy-homelab.sh` has the container send its own
-  `EDGE_SECRET`, and `life/api/smoke_tests.py` sends it to each in-process probe.
 - **The dev and test stacks' Vite dev server sends a test value** on each
   request it proxies to the API (`web/vite.config.ts`). It reads the web
   container's `EDGE_SECRET`, which compose fills from the dev `.env` or
@@ -87,15 +84,15 @@ meets ForwardAuth.
 
 ## The person's row must exist before the API starts
 
-`PERSON_EMAIL` names the person's users row. The database's initialization,
-`insert_person` in `life/database/initialization.py`, creates it on a fresh
-database, writing only its `name` and `email`. `the_person` in
-`life/person.py` reads the row, for `caller` and for the job queue's daily
-tasks alike. The API's lifespan raises `PersonMissing` when no users row carries
-the email, so the process stops rather than answering every request 500. In
-production that fails the new color's health check, and the live color keeps
-serving. The lifespan reads only the row's `id` and `email`, because a deploy
-starts the new color before it migrates.
+The database's initialization, `insert_person` in
+`life/database/initialization.py`, seeds the users row from `PERSON_EMAIL` when
+the table is empty, writing only its `name` and `email`. `the_person` in
+`life/person.py` reads the table's lowest-id row, for `caller` and for the job
+queue's daily tasks alike. The API's lifespan raises `PersonMissing` on an empty
+users table, so the process stops rather than answering every request 500. A pod
+that stops there never turns ready, and the release already serving keeps
+serving. The lifespan reads only the row's `id`, so a pod of the release still
+serving starts on a schema newer than its models.
 
 In production, any database error at that read also stops the start, because
 production's database holds the person at every deploy. Every dev and test
@@ -109,7 +106,7 @@ read alike.
 ## The client_id prefix decides whether a token is a person or a scoped client
 
 `life-cli-<machine>` is the person. The token must carry a non-empty `sub`, and
-it is the users row `PERSON_EMAIL` names, as a browser request is.
+it is the person, as a browser request is.
 
 `life-svc-<name>` is a service, running the CLI or calling the API itself. The
 token must carry a non-empty `scp` list, and it becomes a `ScopedClient` that

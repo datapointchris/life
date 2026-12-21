@@ -14,7 +14,7 @@ The CLI inherits the API process's whole environment, which is the decrypted `.e
 
 ## testcontainers
 
-`testcontainers` is a *test* dependency, used only by `PrivateServices` in `tests/environment.py`. It reaches the Docker daemon through the same socket the `docker` client uses, so a pytest process holds the root-equivalent handle a developer's own shell already has. Each session starts two containers: the Postgres image production runs, read from `docker-compose.yml`, and the `testcontainers/ryuk` reaper. Ryuk mounts the daemon socket read-write, so it can remove the session's containers when the session dies. It is unprivileged unless `TESTCONTAINERS_RYUK_PRIVILEGED` says otherwise. Nothing from the app's `.env` reaches either: the database runs with fixed test credentials.
+`testcontainers` is a *test* dependency, used only by `PrivateServices` in `tests/environment.py`. It reaches the Docker daemon through the same socket the `docker` client uses, so a pytest process holds the root-equivalent handle a developer's own shell already has. Each session starts two containers: the Postgres image the test stack runs, read from `docker-compose.test.yml`, and the `testcontainers/ryuk` reaper. Ryuk mounts the daemon socket read-write, so it can remove the session's containers when the session dies. It is unprivileged unless `TESTCONTAINERS_RYUK_PRIVILEGED` says otherwise. Nothing from the app's `.env` reaches either: the database runs with fixed test credentials.
 
 ## OpenTelemetry
 

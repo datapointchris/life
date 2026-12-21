@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Health check for one life environment: its containers, then its page and API
-# Usage: ./health-check.sh [dev|test|prod]
+# Usage: ./health-check.sh [dev|test]
 
 set -e
 
@@ -56,17 +56,9 @@ get_urls() {
       API_HOST=""
       APP_HOST=""
       ;;
-    prod)
-      # Production: hit Traefik locally with Host headers
-      # Cloudflare Tunnel routes external traffic, but we can test via localhost
-      API_URL="http://localhost:80"
-      APP_URL="http://localhost:80"
-      API_HOST="$(life_service_host prod api)"
-      APP_HOST="$(life_service_host prod app)"
-      ;;
     *)
       print_error "Invalid environment: $ENVIRONMENT"
-      print_info "Valid environments: dev, test, prod"
+      print_info "Valid environments: dev, test"
       exit 1
       ;;
   esac
@@ -138,34 +130,6 @@ check_containers() {
         "${LIFE_TEST_PROJECT}-web"
         "${LIFE_TEST_PROJECT}-postgres"
       )
-      ;;
-    prod)
-      # Blue/green: check infra + active color containers
-      local bluegreen_state="/var/lib/life/bluegreen-state"
-      local active_color=""
-      if [[ -f "$bluegreen_state" ]]; then
-        active_color=$(cat "$bluegreen_state")
-      fi
-
-      if [[ -n "$active_color" ]]; then
-        containers=(
-          "life-infra-traefik"
-          "life-infra-postgres"
-          "life-infra-redis"
-          "life-${active_color}-api"
-          "life-${active_color}-web"
-        )
-        print_info "Blue/green active color: $active_color"
-      else
-        # Legacy single-compose
-        containers=(
-          "life-prod-traefik"
-          "life-prod-api"
-          "life-prod-web"
-          "life-prod-postgres"
-          "life-prod-redis"
-        )
-      fi
       ;;
   esac
 
@@ -243,9 +207,8 @@ main() {
 
   get_urls || return 1
 
-  # In dev and test the page's own origin answers /health through the dev
-  # server's proxy, so one origin carries both checks. Production passes a
-  # Host header to its Traefik.
+  # The page's own origin answers /health through the dev server's proxy, so
+  # one origin carries both checks.
   check_url "API Health" "$API_URL/health" "" "200" "$API_HOST"
   check_url "App Frontend" "$APP_URL/" "" "200" "$APP_HOST"
 
@@ -262,7 +225,6 @@ show_help() {
   echo "ENVIRONMENT:"
   echo "  dev     - Development environment (default)"
   echo "  test    - Testing environment"
-  echo "  prod    - Production environment"
   echo ""
   echo "This script checks:"
   echo "  • Docker container status"

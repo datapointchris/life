@@ -12,7 +12,7 @@ Welcome to the Life application documentation.
 - [Configuration](configuration.md) - Environment and settings management
 - [Logging Configuration](logging-configuration.md) - Structlog setup, request tracing, and log viewing
 - [Dependency Reach](dependency-reach.md) - What each wide-reaching dependency sees and which callers feed it
-- [Admin Dashboard](admin.md) - The admin pages, and the smoke-test route the deploy calls
+- [Admin Dashboard](admin.md) - The admin pages
 - [The life Audit Trail](life-audit-trail.md) - Why every write lands in one table, why a trigger writes it, and how its writer is named
 
 ## Development
@@ -29,17 +29,13 @@ Welcome to the Life application documentation.
 - [Docker Compose](docker/docker-compose.md) - Service orchestration across environments
 - [Docker Quick Reference](docker/docker-quick-reference.md) - Common commands and troubleshooting
 
-### Traefik Reverse Proxy
-
-- **[Traefik in Production](traefik-deployment.md)** - Production's routing to the web container, and why dev and test run no Traefik
-
 ## DevOps
 
 - [CI/CD](cicd.md) - Continuous integration and deployment
-- [Homelab Deployment](homelab-deployment.md) - Production deployment with Cloudflare Tunnel
+- [Production on k3s](production-on-k3s.md) - How a release reaches the cluster, and what the edge sends to it
+- [Database Migrations](database-migrations.md) - Which schema changes take one release and which take two, because the serving release meets each migration
 - [Terraform](terraform.md) - Infrastructure as code
-- [DevOps](devops/index.md) - Server, database, nginx, supervisor and pg_cron setup notes
-- [Blue/Green Deployment](blue-green-deployment.md) - Zero-downtime deploys across alternating app container colors
+- [DevOps](devops/index.md) - Database and pg_cron setup notes
 
 ## API
 

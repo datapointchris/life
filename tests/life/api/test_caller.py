@@ -4,10 +4,13 @@ Bearer tokens are signed by the identity provider stand-in in `tests/conftest.py
 discovery, key read and checks all run.
 """
 
+from contextlib import nullcontext
+
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import status
 from fastapi.testclient import TestClient
+from sqlalchemy import delete
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 
@@ -157,10 +160,11 @@ def test_production_refuses_to_start_without_an_edge_secret():
         create_api(settings)
 
 
-def test_the_api_refuses_to_start_when_no_users_row_carries_the_person():
-    settings = get_test_runner_settings()
-    settings.auth.person_email = 'nobody-holds-this@example.com'
-    with pytest.raises(PersonMissing), TestClient(create_api(settings)):
+def test_the_api_refuses_to_start_on_an_empty_users_table(txn_api, monkeypatch):
+    _, session = txn_api
+    session.execute(delete(models.User))
+    monkeypatch.setattr('life.api.caller.create_session', lambda settings: nullcontext(session))
+    with pytest.raises(PersonMissing), TestClient(create_api(get_test_runner_settings())):
         pass
 
 

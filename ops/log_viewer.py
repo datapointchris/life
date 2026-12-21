@@ -1,4 +1,4 @@
-"""Structured log viewer for life dev/testing/prod docker logs.
+"""Structured log viewer for life's dev and testing docker logs.
 
 Streams `docker compose logs --follow`, parses structlog JSON output, and
 renders with filtering and color. Non-JSON lines (postgres, redis, traefik,
@@ -53,9 +53,9 @@ ANSI_RE = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 PREFIX_RE = re.compile(r'^([A-Za-z0-9_.-]+)\s*\|\s?(.*)$')
 # A test stack's project carries its checkout's name, `life-test-<checkout>`, and
 # no service it runs has a hyphen, so the service is what follows the last one.
-# Every other prefix is fixed, so a service there may hold one, as dev's
-# otel-collector does.
-CONTAINER_STRIP_RE = re.compile(r'^life-(?:(?:dev|prod|blue|green|infra)-(?=[a-z-]+$)|test(?:-.+?)?-(?=[a-z]+$))')
+# Dev's prefix is fixed, so a service there may hold one, as its otel-collector
+# does.
+CONTAINER_STRIP_RE = re.compile(r'^life-(?:dev-(?=[a-z-]+$)|test(?:-.+?)?-(?=[a-z]+$))')
 
 META_KEYS = {'timestamp', 'level', 'event', 'filename', 'func_name', 'lineno'}
 
@@ -176,35 +176,20 @@ def build_compose_cmd(env: str, tail: int, follow: bool, services: list[str]) ->
     base = ['docker', 'compose']
 
     if env == 'dev':
-        base += ['--project-name', 'life-dev', '-f', 'docker-compose.yml', '-f', 'docker-compose.dev.yml']
+        base += ['--project-name', 'life-dev', '-f', 'docker-compose.dev.yml']
     elif env == 'testing':
         project = os.environ.get('LIFE_TEST_PROJECT')
         if not project:
             raise SystemExit('LIFE_TEST_PROJECT is unset; run this as: lifeops testing logs')
-        base += ['--project-name', project, '-f', 'docker-compose.yml', '-f', 'docker-compose.test.yml']
-    elif env == 'prod':
-        color = read_bluegreen_color()
-        if color:
-            base += ['--project-name', f'life-{color}', '-f', 'docker-compose.app.yml']
-            os.environ['DEPLOY_COLOR'] = color
-        else:
-            base += ['--project-name', 'life-prod', '-f', 'docker-compose.yml']
+        base += ['--project-name', project, '--env-file', 'tests/testing.env', '-f', 'docker-compose.test.yml']
     else:
-        raise SystemExit(f'Unknown environment: {env!r} (expected dev|testing|prod)')
+        raise SystemExit(f'Unknown environment: {env!r} (expected dev|testing)')
 
     base += ['logs', f'--tail={tail}']
     if follow:
         base.append('--follow')
     base += services
     return [str(project_root)] + base  # cwd + command
-
-
-def read_bluegreen_color() -> str:
-    state_file = Path('/var/lib/life/bluegreen-state')
-    try:
-        return state_file.read_text().strip()
-    except FileNotFoundError, PermissionError:
-        return ''
 
 
 def stream_logs(cmd_with_cwd: list[str]) -> subprocess.Popen:
@@ -266,7 +251,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         prog='log-viewer',
         description='Structured log viewer for life docker containers.',
     )
-    p.add_argument('env', choices=['dev', 'testing', 'prod'], help='Target environment')
+    p.add_argument('env', choices=['dev', 'testing'], help='Target environment')
     p.add_argument('services', nargs='*', help='Service names to tail (e.g. api web)')
     p.add_argument('--tail', type=int, default=50, help='Initial lines to show (default: 50)')
     p.add_argument('--no-follow', dest='follow', action='store_false', help='Print and exit instead of following')

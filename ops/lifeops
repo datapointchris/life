@@ -28,7 +28,7 @@ DEV_API_PORT="http://127.0.0.1:8000"
 # Each checkout keeps its own test reports, because several run tests at once
 TEST_REPORTS_DIR="$LIFE_HOME/.test-reports"
 
-PROD_API_URL="$(life_service_url prod api)"
+# Production runs on k3s, and this tool drives none of it. Its URL is printed for reference.
 PROD_APP_URL="$(life_service_url prod app)"
 
 # Each checkout runs its own test stack, named after the checkout's directory.
@@ -42,7 +42,7 @@ LIFE_TEST_PROJECT="$(test-project-name "$LIFE_HOME")"
 export LIFE_TEST_PROJECT
 
 # Docker compose commands. The dev and test stacks each stand alone in their
-# own file, and docker-compose.yml is life-lxc's production alone.
+# own file.
 # Every dev and test `up` passes --renew-anon-volumes,
 # because compose otherwise hands a recreated container the anonymous
 # /app/.venv of the one it replaces, and a rebuilt image's venv never runs.
@@ -53,55 +53,6 @@ export LIFE_TEST_PROJECT
 # port from the service that replaced it.
 COMPOSE_DEV="env COMPOSE_REMOVE_ORPHANS=true docker compose --project-name life-dev -f docker-compose.dev.yml"
 COMPOSE_TEST="env COMPOSE_REMOVE_ORPHANS=true docker compose --project-name $LIFE_TEST_PROJECT --env-file tests/testing.env -f docker-compose.test.yml"
-COMPOSE_PROD="docker compose --project-name life-prod -f docker-compose.yml"
-
-# Blue/green deployment compose commands
-COMPOSE_INFRA="docker compose --project-name life-infra -f docker-compose.infra.yml"
-
-# The infra compose takes the Postgres superuser's password from the roles secrets
-# file, which no app container reads.
-compose_infra_up() {
-  sops exec-env secrets/secrets.postgres-roles.prod.enc.env "$COMPOSE_INFRA up -d"
-}
-
-BLUEGREEN_STATE_FILE="/var/lib/life/bluegreen-state"
-
-compose_app() {
-  local color="$1"
-  shift
-  DEPLOY_COLOR="$color" docker compose --project-name "life-${color}" -f docker-compose.app.yml "$@"
-}
-
-get_active_color() {
-  if [[ -f "$BLUEGREEN_STATE_FILE" ]]; then
-    cat "$BLUEGREEN_STATE_FILE"
-  else
-    echo ""
-  fi
-}
-
-# Production install directory, which only exists on the production host.
-PROD_INSTALL_DIR="/srv/life"
-
-# Every prod verb that reads the local Docker daemon or the blue/green state
-# file is meaningless anywhere else, and silently wrong rather than merely
-# useless: off-host there is no state file, so get_active_color returns empty,
-# the caller takes the legacy single-compose path, and a healthy production is
-# reported as seven missing containers. That is the worst available failure for
-# the command you reach for when you think something is down.
-require_prod_host() {
-  if [[ -d "$PROD_INSTALL_DIR" ]]; then
-    return 0
-  fi
-  echo "${red}lifeops prod $1 inspects the production host's Docker daemon and must run there.${reset}" >&2
-  echo "" >&2
-  echo "  ssh \"\$LIFE_PROD_HOST\" 'cd ${PROD_INSTALL_DIR} && ./ops/lifeops prod $1'" >&2
-  echo "" >&2
-  echo "From a workstation, these reach production over HTTPS and work anywhere:" >&2
-  echo "  lifeops prod apihealth    # the API's own health endpoint" >&2
-  echo "  lifeops prod smoke        # smoke tests against the public URLs" >&2
-  exit 2
-}
 
 # Script paths
 HEALTH_CHECK_SCRIPT="$LIFE_HOME/ops/health-check.sh"
@@ -154,9 +105,6 @@ function colored-status() {
     -v healthy="$GREEN_HEALTHY" '
     {
         gsub(/life-/, "");
-        gsub(/blue-/, "");
-        gsub(/green-/, "");
-        gsub(/infra-/, "");
         gsub(/running/, running);
         gsub(/exited/, exited);
         gsub(/restarting/, restarting);
@@ -233,7 +181,6 @@ function env-docker-config() {
   case "$env" in
     development) compose_cmd="$COMPOSE_DEV" ;;
     testing) compose_cmd="$COMPOSE_TEST" ;;
-    production) compose_cmd="$COMPOSE_PROD" ;;
     *)
       echo "${red}Unknown environment: $env${reset}"
       return 1
@@ -245,7 +192,7 @@ function env-docker-config() {
   if [[ -z "$service" ]]; then
     $compose_cmd config
   else
-    if ! $compose_cmd config --services 2>/dev/null | grep -q "^${service}$"; then
+    if ! grep -qx "$service" < <($compose_cmd config --services 2>/dev/null); then
       echo "${red}Unknown service: $service${reset}"
       echo "Available: $($compose_cmd config --services 2>/dev/null | tr '\n' ' ')"
       return 1
@@ -414,25 +361,9 @@ function dev-usage() {
   echo "  ${blue}dev health${reset}             Full diagnostic health check"
   echo "  ${blue}dev is-ready${reset}           Quick check if API is responding (exit 0/1)"
   echo "  ${blue}dev ensure${reset}             Start containers if not already running"
-  echo "  ${blue}dev smoke${reset}              Run smoke tests against all endpoints"
   echo "  ${blue}dev logs [service]${reset}     View logs"
   echo "  ${blue}dev docker [service]${reset}   Show merged Docker Compose config"
   echo "  ${blue}dev db ...${reset}             Database commands (seed, init)"
-}
-
-function dev-smoke() {
-  echo "Running smoke tests on ${blue}DEV${reset} environment"
-  local response
-  # The dev server's proxy adds the edge secret, so the request runs as the person.
-  if ! response=$(curl --silent -X POST "$DEV_URL/api/v1/admin/smoke-tests" 2>/dev/null) || [[ -z "$response" ]]; then
-    echo "${red}Error: Could not connect to $DEV_URL${reset}"
-    return 1
-  fi
-  printf "  %-6s %5s  %-40s %-30s %8s  %s\n" "RESULT" "CODE" "PATH" "NAME" "TIME" "ERROR"
-  printf "  %s\n" "$(printf '%0.s─' {1..100})"
-  echo "$response" | jq -r '.results[] | (if .passed then "  \u001b[32m  PASS\u001b[0m" else "  \u001b[31m  FAIL\u001b[0m" end) + " " + ((.status_code // 0 | tostring) | " " * (5 - length) + .) + "  " + (.path + " " * 40)[:40] + " " + (.name + " " * 30)[:30] + " " + ((.response_time_ms | tostring) + "ms" | " " * (8 - length) + .) + "  " + (.error // "")'
-  echo ""
-  echo "$response" | jq '{total: .total, passed: .passed, failed: .failed, duration_ms: .duration_ms, all_passed: .all_passed}'
 }
 
 # Test environment
@@ -753,386 +684,6 @@ function testing-usage() {
   echo "  ${blue}testing db ...${reset}         Database commands (seed, reset)"
 }
 
-# Production environment
-function load-prod-env() {
-  cd "$LIFE_HOME" || exit
-  if ! command -v sops &>/dev/null; then
-    echo "${red}sops not found. Install from https://github.com/getsops/sops/releases${reset}"
-    return 1
-  fi
-  if [[ ! -f "secrets/secrets.prod.enc.env" ]]; then
-    echo "${red}secrets/secrets.prod.enc.env not found${reset}"
-    return 1
-  fi
-  echo "${yellow}Loading production secrets via SOPS...${reset}"
-  # The decrypted file is dotenv data rather than script, so a `$` in one of
-  # its values is no reason to abort a production verb.
-  set -a +u
-  # shellcheck disable=SC1090
-  source <(sops decrypt secrets/secrets.prod.enc.env)
-  set +a -u
-  export DOMAIN="${DOMAIN:-ichrisbirch.com}"
-}
-
-function prod-start() {
-  cd "$LIFE_HOME" || exit
-  load-prod-env || return 1
-
-  local color
-  color=$(get_active_color)
-
-  if [[ -n "$color" ]]; then
-    echo "Starting ${magenta}PRODUCTION${reset} (blue/green: ${cyan}${color}${reset})"
-    compose_infra_up
-    compose_app "$color" up -d
-  else
-    echo "Starting ${magenta}PRODUCTION${reset} (legacy single-compose)"
-    $COMPOSE_PROD up -d
-  fi
-
-  echo ""
-  echo "  ${green}APP${reset}:  ${cyan}${PROD_APP_URL}${reset}"
-  echo "  ${green}API${reset}:  ${cyan}${PROD_API_URL}${reset}"
-}
-
-function prod-stop() {
-  cd "$LIFE_HOME" || exit
-  load-prod-env || return 1
-
-  local color
-  color=$(get_active_color)
-
-  if [[ -n "$color" ]]; then
-    echo "Stopping ${magenta}PRODUCTION${reset} app (${cyan}${color}${reset})"
-    compose_app "$color" down
-    echo "Stopping ${magenta}PRODUCTION${reset} infrastructure"
-    $COMPOSE_INFRA down
-  else
-    echo "Stopping ${magenta}PRODUCTION${reset} environment"
-    $COMPOSE_PROD down
-  fi
-}
-
-function prod-restart() {
-  cd "$LIFE_HOME" || exit
-  load-prod-env || return 1
-
-  local color
-  color=$(get_active_color)
-
-  if [[ -n "$color" ]]; then
-    echo "Restarting ${magenta}PRODUCTION${reset} (${cyan}${color}${reset})"
-    compose_infra_up
-    compose_app "$color" up -d
-  else
-    echo "Restarting ${magenta}PRODUCTION${reset} environment"
-    $COMPOSE_PROD up -d
-  fi
-}
-
-function prod-rebuild() {
-  cd "$LIFE_HOME" || exit
-  load-prod-env || return 1
-
-  local color
-  color=$(get_active_color)
-
-  if [[ -n "$color" ]]; then
-    echo "${yellow}Blue/green is active. Use the deploy script instead:${reset}"
-    echo "  ${cyan}./scripts/deploy-homelab.sh${reset}"
-    echo ""
-    echo "Or to force a legacy rebuild (${red}causes downtime${reset}):"
-    echo "  ${cyan}lifeops prod legacy-rebuild${reset}"
-    return 1
-  fi
-
-  echo "Rebuilding ${magenta}PRODUCTION${reset} environment"
-  $COMPOSE_PROD down
-  echo "Building images..."
-  $COMPOSE_PROD build
-  echo "Starting services..."
-  $COMPOSE_PROD up -d
-}
-
-function prod-legacy-rebuild() {
-  cd "$LIFE_HOME" || exit
-  load-prod-env || return 1
-  echo "${red}WARNING: Legacy rebuild causes downtime!${reset}"
-  echo "Rebuilding ${magenta}PRODUCTION${reset} environment (single-compose)"
-  $COMPOSE_PROD down
-  echo "Building images..."
-  $COMPOSE_PROD build
-  echo "Starting services..."
-  $COMPOSE_PROD up -d
-}
-
-function prod-deploy-status() {
-  cd "$LIFE_HOME" || exit
-
-  local color
-  color=$(get_active_color)
-
-  echo "${magenta}PRODUCTION${reset} deployment status:"
-  echo ""
-
-  if [[ -z "$color" ]]; then
-    echo "  ${yellow}Blue/green not initialized${reset} (using legacy single-compose)"
-    echo ""
-    return 0
-  fi
-
-  echo "  ${green}Active color${reset}: ${cyan}${color}${reset}"
-  echo ""
-
-  echo "  ${green}Infrastructure:${reset}"
-  docker ps --format '    {{.Names}}: {{.Status}}' --filter "name=life-infra" 2>/dev/null || echo "    not running"
-  echo ""
-
-  echo "  ${green}App (${color}):${reset}"
-  docker ps --format '    {{.Names}}: {{.Status}}' --filter "name=life-${color}" 2>/dev/null || echo "    not running"
-  echo ""
-
-  # Check if the other color has any containers (shouldn't normally)
-  local other_color
-  if [[ "$color" == "blue" ]]; then other_color="green"; else other_color="blue"; fi
-  # A report runs to its end, so an unreachable daemon reads as nothing running
-  local other_containers
-  other_containers=$(docker ps --format '{{.Names}}' --filter "name=life-${other_color}" 2>/dev/null) || other_containers=""
-  if [[ -n "$other_containers" ]]; then
-    echo "  ${yellow}Standby (${other_color}) — still running:${reset}"
-    docker ps --format '    {{.Names}}: {{.Status}}' --filter "name=life-${other_color}" 2>/dev/null
-    echo ""
-  fi
-
-  echo "  ${green}Routing:${reset}"
-  local services_file="$LIFE_HOME/deploy-containers/traefik/dynamic/prod/services.yml"
-  if [[ -f "$services_file" ]]; then
-    # The generator heads the file with the color, whichever services it names.
-    local routing_color
-    routing_color=$(sed -n 's/^# Active color: //p' "$services_file" | head -1) || routing_color=""
-    echo "    Traefik routing → ${cyan}${routing_color}${reset}"
-    if [[ "$routing_color" != "$color" ]]; then
-      echo "    ${red}WARNING: services.yml points to ${routing_color} but state says ${color}!${reset}"
-    fi
-  else
-    echo "    ${red}services.yml not found${reset}"
-  fi
-}
-
-function prod-rollback() {
-  cd "$LIFE_HOME" || exit
-  load-prod-env || return 1
-
-  local current_color
-  current_color=$(get_active_color)
-
-  if [[ -z "$current_color" ]]; then
-    echo "${red}Blue/green not initialized — nothing to roll back${reset}"
-    return 1
-  fi
-
-  local previous_color
-  if [[ "$current_color" == "blue" ]]; then previous_color="green"; else previous_color="blue"; fi
-
-  echo "${yellow}Rolling back:${reset} ${current_color} → ${previous_color}"
-  echo ""
-
-  # The previous color serves only with its API and its web container up. An
-  # unreachable daemon stops the rollback here, before routing or state changes.
-  local prev_running
-  prev_running=$(docker ps --format '{{.Names}}' --filter "name=life-${previous_color}-")
-
-  if ! grep -qx "life-${previous_color}-api" <<<"$prev_running" \
-    || ! grep -qx "life-${previous_color}-web" <<<"$prev_running"; then
-    echo "Previous containers (${previous_color}) not running. Starting them..."
-    compose_app "$previous_color" up -d
-
-    if ! wait-for-healthy "life-${previous_color}-api" 90 \
-      || ! wait-for-healthy "life-${previous_color}-web" 90; then
-      echo "${red}Previous containers did not become healthy. Rollback aborted.${reset}"
-      return 1
-    fi
-  else
-    echo "Previous containers (${previous_color}) still running"
-  fi
-
-  # Switch routing by regenerating services.yml
-  local services_file="$LIFE_HOME/deploy-containers/traefik/dynamic/prod/services.yml"
-
-  "$LIFE_HOME/scripts/generate-services-yml.sh" "$previous_color" "$services_file" 'CLI rollback'
-
-  echo "$previous_color" >"$BLUEGREEN_STATE_FILE"
-
-  echo ""
-  echo "${green}Rolled back to ${previous_color}${reset}"
-  echo "Traefik will pick up the change within 1-2 seconds."
-  echo ""
-  echo "The ${current_color} containers are still running. Stop them with:"
-  echo "  ${cyan}DEPLOY_COLOR=${current_color} docker compose --project-name life-${current_color} -f docker-compose.app.yml down${reset}"
-}
-
-function prod-logs() {
-  cd "$LIFE_HOME" || exit
-  local log_dir="$PROD_INSTALL_DIR/logs"
-
-  case "${1:-}" in
-    deploy)
-      echo "${magenta}PRODUCTION${reset} deployment logs:"
-      echo ""
-      echo "${cyan}Log directory:${reset} $log_dir"
-      echo ""
-      if [ -f "$log_dir/deploy.log" ]; then
-        echo "${yellow}=== Recent deployment events (deploy.log) ===${reset}"
-        tail -50 "$log_dir/deploy.log"
-      else
-        echo "${red}deploy.log not found${reset}"
-      fi
-      ;;
-    build)
-      echo "${magenta}PRODUCTION${reset} build logs:"
-      echo ""
-      echo "${cyan}Available build logs:${reset}"
-      # shellcheck disable=SC2012
-      ls -lt "$log_dir"/build-*.log 2>/dev/null | head -5 || echo "  No build logs found"
-      echo ""
-      local latest_log
-      # shellcheck disable=SC2012
-      latest_log=$(ls -t "$log_dir"/build-*.log 2>/dev/null | head -1) || latest_log=""
-      if [ -n "$latest_log" ]; then
-        echo "${yellow}=== Most recent build log: $(basename "$latest_log") ===${reset}"
-        tail -100 "$latest_log"
-      fi
-      ;;
-    *)
-      load-prod-env || return 1
-      local color
-      color=$(get_active_color)
-      if [[ -n "$color" ]]; then
-        echo "Viewing ${magenta}PRODUCTION${reset} logs (${cyan}${color}${reset}) (Ctrl+C to exit)"
-      else
-        echo "Viewing ${magenta}PRODUCTION${reset} logs (Ctrl+C to exit)"
-      fi
-      echo ""
-      uv run ops/log_viewer.py prod "$@"
-      ;;
-  esac
-}
-
-function prod-status() {
-  cd "$LIFE_HOME" || exit
-  load-prod-env || return 1
-
-  local color
-  color=$(get_active_color)
-
-  if [[ -n "$color" ]]; then
-    echo "${magenta}PRODUCTION${reset} status (active: ${cyan}${color}${reset}):"
-    echo ""
-    echo "${green}Infrastructure:${reset}"
-    $COMPOSE_INFRA ps --format "table {{.Service}}\t{{.State}}\t{{.Ports}}" | colored-status
-    echo ""
-    echo "${green}App (${color}):${reset}"
-    compose_app "$color" ps --format "table {{.Service}}\t{{.State}}\t{{.Ports}}" | colored-status
-  else
-    echo "${magenta}PRODUCTION${reset} environment status:"
-    echo ""
-    $COMPOSE_PROD ps --format "table {{.Service}}\t{{.State}}\t{{.Ports}}" | colored-status
-  fi
-
-  echo ""
-  echo "${magenta}URLs${reset}: $PROD_APP_URL | $PROD_API_URL"
-}
-
-function prod-health() {
-  echo "Running health check for ${magenta}PRODUCTION${reset} environment"
-  cd "$LIFE_HOME" || exit
-  "$HEALTH_CHECK_SCRIPT" prod
-}
-
-# The edge carries a request holding a bearer past ForwardAuth, and the API
-# verifies the token on every route that resolves a user. The header goes
-# through stdin, which keeps the token out of the process list.
-function prod-api-curl() {
-  local token
-  if ! command -v life >/dev/null; then
-    echo "${red}Error: the life CLI is not installed; it holds the access token${reset}" >&2
-    return 1
-  fi
-  token=$(life auth token) || return 1
-  printf 'Authorization: Bearer %s\n' "$token" | curl --header @- "$@"
-}
-
-function prod-apihealth() {
-  # /health, not /health/: the trailing slash answers 307. The body is captured
-  # rather than piped into jq, whose exit status would replace curl's.
-  local body
-  if ! body=$(prod-api-curl --silent --show-error --location --fail-with-body "$PROD_API_URL/health"); then
-    [[ -n "$body" ]] && echo "$body"
-    return 1
-  fi
-  jq <<<"$body"
-}
-
-function prod-smoke() {
-  echo "Running smoke tests on ${magenta}PRODUCTION${reset} environment"
-  local response
-  if ! response=$(prod-api-curl --silent --show-error --fail-with-body -X POST "$PROD_API_URL/api/v1/admin/smoke-tests"); then
-    echo "${red}Error: the smoke-test request to $PROD_API_URL failed${reset}"
-    [[ -n "$response" ]] && echo "$response"
-    return 1
-  fi
-  printf "  %-6s %5s  %-40s %-30s %8s  %s\n" "RESULT" "CODE" "PATH" "NAME" "TIME" "ERROR"
-  printf "  %s\n" "$(printf '%0.s─' {1..100})"
-  echo "$response" | jq -r '.results[] | (if .passed then "  \u001b[32m  PASS\u001b[0m" else "  \u001b[31m  FAIL\u001b[0m" end) + " " + ((.status_code // 0 | tostring) | " " * (5 - length) + .) + "  " + (.path + " " * 40)[:40] + " " + (.name + " " * 30)[:30] + " " + ((.response_time_ms | tostring) + "ms" | " " * (8 - length) + .) + "  " + (.error // "")'
-  echo ""
-  echo "$response" | jq '{total: .total, passed: .passed, failed: .failed, duration_ms: .duration_ms, all_passed: .all_passed}'
-}
-
-function prod-build-test() {
-  # Test that production Docker build works correctly.
-  # This catches issues that only manifest in production builds
-  # (not dev/test which use bind mounts).
-  cd "$LIFE_HOME" || exit
-
-  echo "${magenta}Testing PRODUCTION build${reset}"
-  echo "This tests the actual production Docker build (no bind mounts)"
-  echo ""
-
-  echo "${cyan}Step 1: Building production images...${reset}"
-  if ! $COMPOSE_PROD build; then
-    echo "${red}Production build FAILED${reset}"
-    return 1
-  fi
-  echo "${green}Build completed${reset}"
-  echo ""
-
-  echo "${cyan}Step 2: Verifying images...${reset}"
-  docker images | grep -E "life|REPOSITORY"
-  echo ""
-
-  echo "${green}Production build test PASSED${reset}"
-  echo ""
-  echo "${yellow}Note:${reset} This only tests the build, not container startup."
-  echo "To test startup, run: ${cyan}lifeops prod start${reset} (requires SOPS + age key)"
-}
-
-function prod-usage() {
-  echo "${green}Prod commands:${reset}"
-  echo "  ${blue}prod start${reset}             Start production (blue/green aware)"
-  echo "  ${blue}prod stop${reset}              Stop production services"
-  echo "  ${blue}prod restart${reset}           Restart production services"
-  echo "  ${blue}prod status${reset}            Show container status"
-  echo "  ${blue}prod health${reset}            Full diagnostic health check"
-  echo "  ${blue}prod apihealth${reset}         Check API health endpoint (requires life auth login)"
-  echo "  ${blue}prod smoke${reset}             Run smoke tests (requires life auth login)"
-  echo "  ${blue}prod deploy-status${reset}     Show blue/green deployment state"
-  echo "  ${blue}prod rollback${reset}          Switch traffic to previous color"
-  echo "  ${blue}prod build-test${reset}        Test production Docker build locally"
-  echo "  ${blue}prod logs [service]${reset}    View logs"
-  echo "  ${blue}prod docker [service]${reset}  Show merged Docker Compose config"
-  echo "  ${blue}prod db ...${reset}            Database commands (init)"
-}
-
 function usage() {
   echo "${yellow}           _                  _                  _       ${reset}"
   echo "${yellow}  (*)     |=|         (*)    |=|   (*)          |=|      ${reset}"
@@ -1145,7 +696,6 @@ function usage() {
   echo "  ${blue}dev start|stop|restart|rebuild${reset} - Manage dev environment"
   echo "  ${blue}dev logs [service]${reset} - View logs (persists across restarts)"
   echo "  ${blue}dev status|health${reset} - Check environment"
-  echo "  ${blue}dev smoke${reset} - Run smoke tests against all endpoints"
   echo "  ${green}DB:${reset}"
   echo "    ${blue}dev db seed [--scale N] [--dry-run]${reset} - Seed with test data"
   echo "    ${blue}dev db init${reset} - Initialize schema"
@@ -1159,17 +709,6 @@ function usage() {
   echo "  ${green}DB:${reset}"
   echo "    ${blue}testing db seed [--scale N] [--dry-run]${reset} - Seed with test data"
   echo "    ${blue}testing db reset${reset} - Drop + recreate everything (nuclear)"
-  echo
-  echo "${green}Production:${reset}"
-  echo "  ${blue}prod start|stop|restart${reset} - Manage production (blue/green aware)"
-  echo "  ${blue}prod logs [service]${reset} - View logs"
-  echo "  ${blue}prod status|health|apihealth${reset} - Check environment"
-  echo "  ${blue}prod smoke${reset} - Run smoke tests against all endpoints"
-  echo "  ${blue}prod deploy-status${reset} - Show blue/green deployment state"
-  echo "  ${blue}prod rollback${reset} - Switch traffic back to previous color"
-  echo "  ${blue}prod build-test${reset} - Test production Docker build locally"
-  echo "  ${green}DB:${reset}"
-  echo "    ${blue}prod db init${reset} - Initialize schema"
   echo
   echo "${green}Tools:${reset}"
   echo "  ${blue}install${reset} - Symlink CLI to ~/.local/bin/lifeops"
@@ -1185,7 +724,7 @@ function usage() {
   echo "  Each test stack publishes on 127.0.0.1 ports Docker picks: ${blue}lifeops testing status${reset}."
   echo
   echo "${green}The grammar:${reset} ${blue}lifeops <environment> <verb>${reset}, where the environment is"
-  echo "  dev, testing or prod. Run any environment with no verb to see its own."
+  echo "  dev or testing. Run either environment with no verb to see its own."
   echo "  ${blue}test${reset} and ${blue}stats${reset} are tools rather than environments."
   echo
   echo "${green}Examples:${reset}"
@@ -1195,7 +734,6 @@ function usage() {
   echo "  ${blue}lifeops test run tests/x.py -v${reset} # run one file"
   echo "  ${blue}lifeops test e2e e2e/tasks.spec.ts${reset} # run one e2e spec, starting the test stack if needed"
   echo "  ${blue}lifeops testing rebuild --volumes${reset}  # when a code change is not taking effect"
-  echo "  ${blue}lifeops prod deploy-status${reset}     # which color is live"
 }
 
 if [ -z "${1:-}" ]; then
@@ -1210,7 +748,6 @@ for arg in "${@:2}"; do
       dev) dev-usage ;;
       test) test-usage ;;
       testing) testing-usage ;;
-      prod) prod-usage ;;
       stats) stats-usage ;;
       *) usage ;;
     esac
@@ -1290,7 +827,6 @@ case $1 in
         dev-rebuild "$@"
         ;;
       status) dev-status ;;
-      smoke) dev-smoke ;;
       health) dev-health ;;
       is-ready) dev-is-ready ;;
       ensure) dev-ensure ;;
@@ -1309,43 +845,6 @@ case $1 in
       *)
         echo "${red}Unknown dev command: $2${reset}" >&2
         dev-usage >&2
-        exit 2
-        ;;
-    esac
-    ;;
-  prod)
-    case "${2:-}" in
-      "" | -h | --help | help) prod-usage ;;
-      start) require_prod_host start && prod-start ;;
-      stop) require_prod_host stop && prod-stop ;;
-      restart) require_prod_host restart && prod-restart ;;
-      rebuild) require_prod_host rebuild && prod-rebuild ;;
-      status) require_prod_host status && prod-status ;;
-      smoke) prod-smoke ;;
-      apihealth) prod-apihealth ;;
-      health) require_prod_host health && prod-health ;;
-      logs)
-        require_prod_host logs
-        shift 2
-        prod-logs "$@"
-        ;;
-      db)
-        require_prod_host db
-        shift 2
-        env-db production "$@"
-        ;;
-      docker)
-        require_prod_host docker
-        shift 2
-        env-docker-config production "$@"
-        ;;
-      deploy-status) require_prod_host deploy-status && prod-deploy-status ;;
-      rollback) require_prod_host rollback && prod-rollback ;;
-      legacy-rebuild) require_prod_host legacy-rebuild && prod-legacy-rebuild ;;
-      build-test) prod-build-test ;;
-      *)
-        echo "${red}Unknown prod command: $2${reset}" >&2
-        prod-usage >&2
         exit 2
         ;;
     esac

@@ -24,7 +24,7 @@ cp -n .env.example .env
 | The OpenTelemetry Collector's OTLP/HTTP port | `http://127.0.0.1:14318` |
 | PostgreSQL | `127.0.0.1:5432` |
 
-The page and the API share one origin, as they do in production. The `web` service runs the Vite dev server, which serves the page and proxies `/api/*`, `/.well-known/*` and `/health` to the API. The proxy adds the `Life-Edge-Secret` that production's edge adds after its login, from the `.env`'s `EDGE_SECRET`. So every request from the page runs as the person that `PERSON_EMAIL` names, with no login.
+The page and the API share one origin, as they do in production. The `web` service runs the Vite dev server, which serves the page and proxies `/api/*`, `/.well-known/*` and `/health` to the API. The proxy adds the `Life-Edge-Secret` that production's edge adds after its login, from the `.env`'s `EDGE_SECRET`. So every request from the page runs as the person, with no login.
 
 Spans and log records print in `./ops/lifeops dev logs otel-collector`, unless `LIFE_OTEL_FORWARD_ENDPOINT` names a Collector to forward them to.
 
@@ -34,7 +34,6 @@ Spans and log records print in `./ops/lifeops dev logs otel-collector`, unless `
 ./ops/lifeops dev status        # containers and addresses
 ./ops/lifeops dev health        # containers, then /health and the page
 ./ops/lifeops dev logs api      # one service's logs
-./ops/lifeops dev smoke         # the API's smoke tests, through the page's origin
 ./ops/lifeops dev restart
 ./ops/lifeops dev stop
 ```
@@ -65,7 +64,6 @@ From a shell, the page's origin reaches the API as the person: `curl -s http://1
 - **[Developer Setup](developer_setup.md)** - Complete development environment setup
 - **[Testing Guide](testing/overview.md)** - Running tests and test environments
 - **[Docker Quick Reference](docker/docker-quick-reference.md)** - the `lifeops` verb for each common task
-- **[Traefik in Production](traefik-deployment.md)** - How production routes to the web container
 - **[CLI Command Troubleshooting](troubleshooting/cli-commands.md)** - CLI usage and migration guide
 
-Production runs on the homelab, not locally. See the [Homelab Deployment Guide](homelab-deployment.md).
+Production runs on Kubernetes, not locally. See [Production on k3s](production-on-k3s.md).

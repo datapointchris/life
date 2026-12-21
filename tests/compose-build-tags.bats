@@ -7,14 +7,10 @@
 # Every compose set this repo runs is resolved through compose's own loader,
 # which applies anchors, !reset, !override and the order the files stack in.
 
-# Each set as its runner passes it: lifeops for prod, dev, test and infra, and
-# the blue/green deploy for app. The dev and test files each stand alone.
+# Each set as lifeops passes it. The dev and test files each stand alone.
 COMPOSE_SETS=(
-  "docker-compose.yml"
   "docker-compose.dev.yml"
   "docker-compose.test.yml"
-  "docker-compose.infra.yml"
-  "docker-compose.app.yml"
 )
 
 setup() {
@@ -31,7 +27,7 @@ setup() {
 foreign_builds() {
   local args=(--env-file tests/testing.env) file resolved
   for file in "$@"; do args+=(-f "$file"); done
-  resolved=$(DEPLOY_COLOR=blue docker compose --project-name life-build-tags "${args[@]}" \
+  resolved=$(docker compose --project-name life-build-tags "${args[@]}" \
     config --no-env-resolution --format json 2>"$BATS_TEST_TMPDIR/compose.err") || {
     cat "$BATS_TEST_TMPDIR/compose.err"
     return 1

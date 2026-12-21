@@ -351,7 +351,7 @@ def paused_kinds(session: Session, now: dt.datetime) -> dict[str, dt.datetime | 
     return {kind: until for kind, until in session.execute(pauses)}
 
 
-def queue_due_occurrences(session: Session, now: dt.datetime, settings: Settings) -> None:
+def queue_due_occurrences(session: Session, now: dt.datetime) -> None:
     """Queue the latest occurrence due of each recurring kind that is not paused, unless a row already holds it.
 
     Two workers ticking at once both pass the read, and the unique index makes the
@@ -362,7 +362,7 @@ def queue_due_occurrences(session: Session, now: dt.datetime, settings: Settings
     recurring = recurring_kinds()
     if not recurring:
         return
-    zone = person_calendar_zone(session, settings)
+    zone = person_calendar_zone(session)
     paused = paused_kinds(session, now)
     due = {name: schedule.last_due(now, zone) for name, schedule in recurring.items() if name not in paused}
     names = {name: occurrence_name(name, recurring[name], at) for name, at in due.items()}
@@ -381,10 +381,10 @@ def queue_due_occurrences(session: Session, now: dt.datetime, settings: Settings
     session.commit()
 
 
-def tick(session: Session, now: dt.datetime, settings: Settings) -> None:
+def tick(session: Session, now: dt.datetime) -> None:
     """Queue what the schedules hold due. It makes no span, because every worker runs it every few seconds."""
     with suppress_instrumentation():
-        queue_due_occurrences(session, now, settings)
+        queue_due_occurrences(session, now)
 
 
 def idle_pass(session: Session, now: dt.datetime) -> None:
@@ -477,7 +477,7 @@ class JobWorker:
             try:
                 with queue_session(self.settings) as session:
                     if time.monotonic() >= next_tick:
-                        tick(session, dt.datetime.now(dt.UTC), self.settings)
+                        tick(session, dt.datetime.now(dt.UTC))
                         next_tick = time.monotonic() + QUEUE_WAIT_SECONDS
                     if run_one(session, dt.datetime.now(dt.UTC), self.name):
                         continue

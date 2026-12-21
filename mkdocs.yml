@@ -134,14 +134,10 @@ nav:
       - Shopping List: shopping.md
   - DevOps:
       - Overview: devops/index.md
-      - Traefik in Production: traefik-deployment.md
-      - New Server Setup: devops/new_server.md
-      - Homelab Deployment: homelab-deployment.md
+      - Production on k3s: production-on-k3s.md
+      - Database Migrations: database-migrations.md
       - New Database: devops/new_database.md
-      - Nginx: devops/nginx.md
-      - Supervisor: devops/supervisor.md
       - PG Cron: devops/pg_cron.md
-      - Blue/Green Deployment: blue-green-deployment.md
       - CI/CD: cicd.md
       - Terraform: terraform.md
   - Frontend:
@@ -167,5 +163,4 @@ nav:
       - Database Issues: troubleshooting/database-issues.md
       - CLI Commands: troubleshooting/cli-commands.md
       - Development Setup: troubleshooting/development-issues.md
-      - Deployment Issues: troubleshooting/deployment-issues.md
       - Legacy Issues: troubleshooting.md

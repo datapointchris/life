@@ -27,7 +27,7 @@ def occurrence(kind: str, day: int) -> str:
 
 def move_the_person_to(zone: str) -> None:
     with create_session(test_settings) as session:
-        person = the_person(session, test_settings)
+        person = the_person(session)
         person.preferences = {**(person.preferences or {}), 'timezone': zone}
         session.commit()
 
@@ -35,11 +35,11 @@ def move_the_person_to(zone: str) -> None:
 @pytest.fixture
 def person_in_new_york():
     with create_session(test_settings) as session:
-        held = dict(the_person(session, test_settings).preferences or {})
+        held = dict(the_person(session).preferences or {})
     move_the_person_to('America/New_York')
     yield
     with create_session(test_settings) as session:
-        the_person(session, test_settings).preferences = held
+        the_person(session).preferences = held
         session.commit()
 
 
@@ -55,7 +55,7 @@ def no_recurring_rows_left():
 
 def tick(now: dt.datetime) -> None:
     with jobs.queue_session(test_settings) as session:
-        jobs.queue_due_occurrences(session, now, test_settings)
+        jobs.queue_due_occurrences(session, now)
 
 
 def queued(kind: str) -> list[str | None]:
@@ -69,7 +69,7 @@ def test_each_due_occurrence_is_queued_once_whoever_ticks(person_in_new_york, no
     def pod() -> None:
         with jobs.queue_session(test_settings) as session:
             together.wait(timeout=10)
-            jobs.queue_due_occurrences(session, at(20, 15), test_settings)
+            jobs.queue_due_occurrences(session, at(20, 15))
 
     pods = [threading.Thread(target=pod) for _ in range(2)]
     for thread in pods:

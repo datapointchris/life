@@ -28,16 +28,10 @@ When migration history gets too long or messy, squash into a single baseline.
 ### Procedure
 
 ```bash
-# 1. Check what revision production is on
-ssh "$LIFE_PROD_HOST" "docker exec life-prod-api python -c \"
-from sqlalchemy import text
-from life.config import get_settings
-from life.database.session import get_db_engine
-engine = get_db_engine(get_settings())
-with engine.connect() as c:
-    print(c.execute(text('SELECT version_num FROM alembic_version')).scalar())
-\""
-# Example output: e010f859f025
+# 1. Find production's revision. Its migration Job upgrades to the head of the release it runs,
+#    so the revision is `uv run alembic heads` in a checkout of that release's tag
+kubectl --namespace life get deployment life-api -o jsonpath='{.metadata.labels.app\.kubernetes\.io/version}'
+# Example output: 0.10.1, so check out v0.10.1 and run `uv run alembic heads`
 
 # 2. Delete all migration files
 rm life/alembic/versions/*.py

@@ -20,9 +20,6 @@ function db-env-vars() {
       export POSTGRES_HOST=localhost
       export POSTGRES_PORT=5432
       ;;
-    production)
-      export ENVIRONMENT=production
-      ;;
     *)
       echo "${red}Unknown environment: $env${reset}"
       return 1
@@ -36,7 +33,6 @@ function db-container-prefix() {
   case "$env" in
     development) echo "life-dev" ;;
     testing) echo "$LIFE_TEST_PROJECT" ;;
-    production) echo "life-prod" ;;
   esac
 }
 
@@ -44,11 +40,6 @@ function db-seed() {
   local env="$1"
   shift
   cd "$LIFE_HOME" || exit
-
-  if [[ "$env" == "production" ]]; then
-    echo "${red}Seeding production is not allowed${reset}"
-    return 1
-  fi
 
   if [[ "$env" == "testing" ]]; then
     echo "${blue}Seeding testing database in ${LIFE_TEST_PROJECT}...${reset}"
@@ -77,14 +68,6 @@ function db-init() {
     as-database-owner "$container" python -m life.database.initialization --env "$env"
     return
   fi
-  if [[ "$env" == "production" ]]; then
-    # A production API holds only the app role's login, so the owner's password
-    # reaches this one command from the roles secrets file, as the deploy's
-    # migrations get it.
-    sops exec-env secrets/secrets.postgres-roles.prod.enc.env \
-      "docker exec -e POSTGRES_OWNER_PASSWORD $container sh -c 'POSTGRES_USERNAME=\"\$POSTGRES_DB\" POSTGRES_PASSWORD=\"\$POSTGRES_OWNER_PASSWORD\" exec python -m life.database.initialization --env production'"
-    return
-  fi
   docker exec "$container" python -m life.database.initialization --env "$env"
 }
 
@@ -99,11 +82,6 @@ function as-database-owner() {
 function db-reset() {
   local env="$1"
   cd "$LIFE_HOME" || exit
-
-  if [[ "$env" == "production" ]]; then
-    echo "${red}Resetting production is not allowed${reset}"
-    return 1
-  fi
 
   if [[ "$env" == "testing" ]]; then
     echo "${blue}Resetting testing database in ${LIFE_TEST_PROJECT}...${reset}"
@@ -147,11 +125,11 @@ function env-db() {
 function db-usage() {
   echo "${green}Database Commands:${reset}"
   echo "  ${blue}db seed [options]${reset}  - Seed with generated data"
-  echo "  ${blue}db init${reset}            - Initialize database (migrations + jobstore table + users)"
+  echo "  ${blue}db init${reset}            - Initialize database (migrations + the person's users row)"
   echo "  ${blue}db reset${reset}           - Drop + recreate everything (dev + testing)"
   echo ""
   echo "${yellow}Database Lifecycle:${reset}"
-  echo "  ${green}init${reset}   — Run migrations, insert users; idempotent, and every start, restart and rebuild runs it"
+  echo "  ${green}init${reset}   — Run migrations, seed the person's users row; idempotent, and every start, restart and rebuild runs it"
   echo "  ${green}reset${reset}  — Nuclear option: drop all tables + init from scratch (a corrupt schema, or an applied migration edited)"
   echo "  pytest runs against its own throwaway database, never the test stack's."
   echo ""

@@ -1,4 +1,3 @@
-from life.models.admin_settings import AdminSettings
 from life.models.article import Article
 from life.models.article_import_batch import ArticleImportBatch
 from life.models.autofun import AutoFun
@@ -39,7 +38,6 @@ from life.models.recipe import RecipeMealType
 from life.models.recipe import RecipeUnit
 from life.models.record_change import AuditTrailTable
 from life.models.record_change import RecordChange
-from life.models.scheduler_job_run import SchedulerJobRun
 from life.models.shopping import ShoppingItem
 from life.models.shopping import ShoppingPurchase
 from life.models.shopping import ShoppingSection
@@ -54,7 +52,6 @@ from life.models.task import TaskCategory
 from life.models.user import User
 
 __all__ = [
-    'AdminSettings',
     'Article',
     'ArticleImportBatch',
     'AuditTrailTable',
@@ -95,7 +92,6 @@ __all__ = [
     'RecipeMealType',
     'RecipeUnit',
     'RecordChange',
-    'SchedulerJobRun',
     'ShoppingItem',
     'ShoppingPurchase',
     'ShoppingSection',

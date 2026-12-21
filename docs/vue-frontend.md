@@ -36,7 +36,7 @@ The Vue service starts automatically with `./ops/lifeops dev start`. It runs as 
 
 ### Auth in Development
 
-The dev server's proxy adds the `Life-Edge-Secret` header the production edge adds, from the `.env`'s `EDGE_SECRET`, so every API request runs as the person `PERSON_EMAIL` names. No login page or token management needed in dev.
+The dev server's proxy adds the `Life-Edge-Secret` header the production edge adds, from the `.env`'s `EDGE_SECRET`, so every API request runs as the person. No login page or token management needed in dev.
 
 ### Auth in Production
 

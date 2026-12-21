@@ -1,8 +1,7 @@
 #!/usr/bin/env bats
 #
 # A help flag after a verb prints the verb's group usage and acts on nothing.
-# `install --help` once installed, and `prod rollback --help` on the host would
-# have switched production's traffic. A stub docker first on PATH records any
+# `install --help` once installed the link anyway. A stub docker first on PATH records any
 # call, and HOME is a scratch directory, so nothing here touches the machine.
 
 setup() {
@@ -28,8 +27,6 @@ setup() {
   [[ "$status" -eq 0 && "$output" == *"Testing commands"* ]]
   run "$REPO_ROOT/ops/lifeops" testing stop -h
   [[ "$status" -eq 0 && "$output" == *"Testing commands"* ]]
-  run "$REPO_ROOT/ops/lifeops" prod rollback --help
-  [[ "$status" -eq 0 && "$output" == *"Prod commands"* ]]
   run "$REPO_ROOT/ops/lifeops" test run --help
   [[ "$status" -eq 0 && "$output" == *"Test commands"* ]]
   [ ! -e "$BATS_TEST_TMPDIR/docker-calls" ]

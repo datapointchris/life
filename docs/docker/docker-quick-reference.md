@@ -1,7 +1,7 @@
 # Docker Quick Reference
 
-The grammar is `lifeops <environment> <verb>`, where the environment is `dev`,
-`testing` or `prod`. `test` and `stats` are tools rather than environments. Run any environment with no verb to see its own
+The grammar is `lifeops <environment> <verb>`, where the environment is `dev`
+or `testing`. Production runs on k3s, and `lifeops` drives none of it. `test` and `stats` are tools rather than environments. Run any environment with no verb to see its own
 listing. `lifeops --help` lists all of them.
 
 This page covers the common cases. `--help` is the surface of record.
@@ -30,7 +30,6 @@ token.
 ./ops/lifeops dev logs api          # follow one service
 ./ops/lifeops dev status            # container state
 ./ops/lifeops dev health            # health checks
-./ops/lifeops dev smoke             # hit every endpoint
 ./ops/lifeops dev db seed --scale 10
 ./ops/lifeops dev db init
 ```
@@ -51,31 +50,13 @@ has readable logs.
 ./ops/lifeops testing db reset                            # drop and recreate
 ```
 
-`test run` starts the containers if they are not up and waits for health
-checks, so it never needs a manual start first.
+`test run` needs no stack: pytest starts a private Postgres of its own.
+`test e2e` starts the test stack when it is down.
 
-Every run writes its output to two files under `/tmp`, which are what to read
-after a failure instead of re-running the suite. [Testing
+Every run writes its output under the checkout's `.test-reports/`, which is
+what to read after a failure instead of re-running the suite. [Testing
 troubleshooting](../troubleshooting/testing-issues.md#read-the-output-files-instead-of-re-running)
 names them and says what each holds.
-
-## Production
-
-Nothing here deploys. A push to `main` does that.
-
-```bash
-./ops/lifeops prod deploy-status    # which color is live
-./ops/lifeops prod status
-./ops/lifeops prod health
-./ops/lifeops prod apihealth
-./ops/lifeops prod logs api
-./ops/lifeops prod smoke
-./ops/lifeops prod rollback         # switch traffic to the previous color
-./ops/lifeops prod build-test       # build the production target locally
-```
-
-`prod start` and `prod restart` bring the live color back up, after a reboot
-for instance. Both read the active color rather than choosing one.
 
 ## Tools
 
@@ -99,14 +80,10 @@ the right one.
 
 ## Environment configuration
 
-One `.env` per environment, loaded by `python-dotenv`, with `ENVIRONMENT` set
-to `development`, `testing` or `production`. `.env.example` lists the keys.
-
-Production secrets are SOPS and age encrypted:
-
-```bash
-sops secrets/secrets.prod.enc.env
-```
+Dev loads the checkout's `.env`, and the test stack the committed
+`tests/testing.env`. `.env.example` lists the keys. Production's pods take
+every key from the cluster, as [Production on k3s](../production-on-k3s.md)
+says.
 
 [Configuration](../configuration.md) covers precedence and what each key does.
 

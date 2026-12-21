@@ -34,8 +34,9 @@ class AISettings:
 class AuthSettings:
     """Who the API takes a request from. `life/api/caller.py` reads each.
 
-    `person_email` names the one person's users row. Every browser request
-    through the edge, and every `life-cli-` token, is that person.
+    `person_email` names the users row a fresh database is seeded with. Every
+    browser request through the edge, and every `life-cli-` token, is the
+    person, as `life.person.the_person` reads it.
 
     `edge_secret` is the value the edge sends as `Life-Edge-Secret` on each
     browser request. A request with neither it nor a bearer token is refused,
@@ -204,7 +205,7 @@ def get_settings():
         logger.info('config_loaded_from_environment', environment=env)
     else:
         raise FileNotFoundError(
-            f'.env file not found for environment={env}. For production, decrypt secrets: sops decrypt secrets/secrets.prod.enc.env > .env'
+            f'.env file not found for environment={env}, and the environment names no POSTGRES_HOST. Production sets every key in its pod.'
         )
 
     return Settings()
