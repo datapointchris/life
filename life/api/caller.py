@@ -1,7 +1,7 @@
 """Who is asking: the one person, or a service client bounded by its scopes.
 
 The edge's Authelia ForwardAuth is life's only browser login, so every request
-that came through it is the person, whose users row is the table's one row.
+that came through it is the person, the users row `life.person.the_person` reads.
 The edge marks such a request with `Life-Edge-Secret`, and a request
 with neither that header nor a bearer token is refused. Without the secret, any
 host that reaches the API with life's Host header would be the person.

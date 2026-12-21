@@ -11,7 +11,7 @@ Life is a personal productivity web application: a FastAPI backend, whose job qu
 **Production runs on a k3s cluster, in the namespace `life`, NOT locally.** It serves `life.ichrisbirch.com` and `ichrisbirch.com`.
 
 - **Deployment**: a release that cuts a version publishes `deploy/` as signed manifests, and Flux on the cluster follows them by semver. It runs the `life-migrate` Job first, then rolls `life-api` and `life-web` one pod at a time.
-- **Settings**: the `life-settings` ConfigMap, the `life-secrets` Secret and the Postgres logins, all declared outside this repo. `docs/production-on-k3s.md` names each key.
+- **Settings**: the `life-settings` ConfigMap, the `life-secrets` Secret and the Postgres logins, all declared outside this repo, in homelab's `k3s-cluster/apps/life/`. `docs/production-on-k3s.md` says what each holds.
 - **Database**: the cluster's Postgres holds database `life`, owned by role `life`, with `life_app` the API's login.
 
 Nothing changes production but a release. `kubectl` reads the namespace where the cluster grants it.
@@ -33,7 +33,7 @@ Nothing changes production but a release. `kubectl` reads the namespace where th
 
 ### Authentication
 
-**One person, behind the edge.** `caller` in `life/api/caller.py` is every router's dependency, and decides who each request is. A request with no `Authorization` header is the person, the users table's one row, only when it carries the `Life-Edge-Secret` that matches `EDGE_SECRET`. Otherwise it answers 401. A `life-cli-` token is the same person, and a `life-svc-` token a `ScopedClient`. No code reads `Remote-User`, `Remote-Email` or any other header naming a user. `PERSON_EMAIL` names the row only when initialization seeds an empty table. The API refuses to start on an empty users table, and in production without `EDGE_SECRET` or on any database error. Outside production, a database not yet migrated starts the API, and the initialization after it seeds the row. `docs/authentication-architecture.md` has the rest.
+**One person, behind the edge.** `caller` in `life/api/caller.py` is every router's dependency, and decides who each request is. A request with no `Authorization` header is the person (`life.person.the_person`), only when it carries the `Life-Edge-Secret` that matches `EDGE_SECRET`. Otherwise it answers 401. A `life-cli-` token is the same person, and a `life-svc-` token a `ScopedClient`. No code reads `Remote-User`, `Remote-Email` or any other header naming a user. `PERSON_EMAIL` names the row only when initialization seeds an empty table. The API refuses to start on an empty users table, and in production without `EDGE_SECRET` or on any database error. Outside production, a database not yet migrated starts the API, and the initialization after it seeds the row. `docs/authentication-architecture.md` has the rest.
 
 **Authelia (Production):** ForwardAuth on the `ichrisbirch.com` and `life.ichrisbirch.com` routes passes each browser session, and the edge then adds `Life-Edge-Secret`. Each host's bearer router carries a request holding an `Authorization` header past ForwardAuth, so the `life` CLI targets `https://life.ichrisbirch.com` and only bearer requests skip the edge. That address is the `api` key of the CLI's config file.
 

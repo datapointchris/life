@@ -24,7 +24,7 @@ cp -n .env.example .env
 | The OpenTelemetry Collector's OTLP/HTTP port | `http://127.0.0.1:14318` |
 | PostgreSQL | `127.0.0.1:5432` |
 
-The page and the API share one origin, as they do in production. The `web` service runs the Vite dev server, which serves the page and proxies `/api/*`, `/.well-known/*` and `/health` to the API. The proxy adds the `Life-Edge-Secret` that production's edge adds after its login, from the `.env`'s `EDGE_SECRET`. So every request from the page runs as the person that `PERSON_EMAIL` names, with no login.
+The page and the API share one origin, as they do in production. The `web` service runs the Vite dev server, which serves the page and proxies `/api/*`, `/.well-known/*` and `/health` to the API. The proxy adds the `Life-Edge-Secret` that production's edge adds after its login, from the `.env`'s `EDGE_SECRET`. So every request from the page runs as the person, with no login.
 
 Spans and log records print in `./ops/lifeops dev logs otel-collector`, unless `LIFE_OTEL_FORWARD_ENDPOINT` names a Collector to forward them to.
 

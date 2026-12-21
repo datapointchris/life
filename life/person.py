@@ -1,4 +1,4 @@
-"""The one person life serves: the users table's one row.
+"""The one person life serves: the lowest-id users row.
 
 `PERSON_EMAIL` only names the row a fresh database is seeded with. A test
 database holds a login beside it, and the person is the row seeded first.

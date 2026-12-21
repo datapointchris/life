@@ -28,9 +28,10 @@ When migration history gets too long or messy, squash into a single baseline.
 ### Procedure
 
 ```bash
-# 1. Check what revision production is on, over a read-only login to its database
-psql "$PRODUCTION_DATABASE_URL" -c 'SELECT version_num FROM alembic_version'
-# Example output: e010f859f025
+# 1. Find production's revision. Its migration Job upgrades to the head of the release it runs,
+#    so the revision is `uv run alembic heads` in a checkout of that release's tag
+kubectl --namespace life get deployment life-api -o jsonpath='{.metadata.labels.app\.kubernetes\.io/version}'
+# Example output: 0.10.1, so check out v0.10.1 and run `uv run alembic heads`
 
 # 2. Delete all migration files
 rm life/alembic/versions/*.py

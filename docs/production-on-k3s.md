@@ -34,8 +34,7 @@ the API's paths to `life-api` and serves the page for the rest.
 
 - `life-settings`, a ConfigMap, holds the keys that are not secret, such as `PERSON_EMAIL` and the
   OpenTelemetry endpoints.
-- `life-secrets` holds `EDGE_SECRET`, `YPL_CLIENT_SECRET` and `AI_ANTHROPIC_OAUTH_TOKEN`, from
-  OpenBao.
+- `life-secrets` holds the secret keys, from OpenBao. homelab's `k3s-cluster/apps/life/` lists them.
 - `postgres-app` holds the app role's login, and the migration Job reads the owner's from
   `postgres`. Both roles live on the cluster's Postgres, whose nightly dumps carry database `life`.
 

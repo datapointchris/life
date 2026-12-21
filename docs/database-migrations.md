@@ -33,7 +33,7 @@ baseline.
 A mapped column is named by every `select()` of its model, even where no code reads the attribute.
 `alembic check` needs the model to keep the column until the drop. So the first release of a column
 drop marks it `deferred=True, deferred_raiseload=True`. No statement then names it, and a read of it
-raises in the tests. Migration `da20c22ae1b5` dropped four `users` columns that way.
+raises in the tests. `da20c22ae1b5` is a worked example.
 
 A type changed in place does not fail in the previous release the way a rename
 or a drop does. Postgres casts between the two types on every compare and every

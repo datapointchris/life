@@ -29,7 +29,7 @@ def deep_merge(current_preferences, update):
 
 @router.get('/me', response_model=schemas.User, status_code=status.HTTP_200_OK)
 def me(user: CurrentUser):
-    """The person, whose users row `PERSON_EMAIL` names."""
+    """The person, the users row `life.person.the_person` reads."""
     return user
 
 

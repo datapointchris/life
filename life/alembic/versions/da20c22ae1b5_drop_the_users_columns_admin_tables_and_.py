@@ -20,7 +20,7 @@ serving while the next one starts keeps working on the new schema.
 Each dropped table's declaration leaves `life_audit_trail_tables`. The
 declaration after the run then sets `users` to ignore no column.
 
-The downgrade restores the columns and tables empty. The deleted rows and the
+There is no downgrade. The deleted rows, the dropped columns' values and the
 scheduler's history are only in a dump taken before this ran.
 """
 
@@ -60,39 +60,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute('CREATE SCHEMA admin')
-    op.create_table(
-        'scheduler_job_runs',
-        sa.Column('id', sa.Integer(), sa.Identity(always=True), nullable=False),
-        sa.Column('job_id', sa.Text(), nullable=False),
-        sa.Column('started_at', sa.DateTime(timezone=True), nullable=False),
-        sa.Column('finished_at', sa.DateTime(timezone=True), nullable=False),
-        sa.Column('duration_seconds', sa.Float(), nullable=False),
-        sa.Column('success', sa.Boolean(), nullable=False),
-        sa.Column('error_type', sa.Text(), nullable=True),
-        sa.Column('error_message', sa.Text(), nullable=True),
-        sa.Column('job_run_id', sa.Text(), nullable=True),
-        sa.PrimaryKeyConstraint('id', name=op.f('pk_scheduler_job_runs')),
-        schema='admin',
+    raise NotImplementedError(
+        "da20c22ae1b5 deletes every users row but the person's, drops four of its columns, and drops the "
+        "admin schema and the retired scheduler's tables with their rows. There is no downgrade. Restore a "
+        'database dump taken before it ran, as docs/production-on-k3s.md says.'
     )
-    op.create_index(op.f('ix_admin_scheduler_job_runs_job_id'), 'scheduler_job_runs', ['job_id'], schema='admin')
-    op.create_index(op.f('ix_admin_scheduler_job_runs_job_run_id'), 'scheduler_job_runs', ['job_run_id'], schema='admin')
-    op.create_table(
-        'settings',
-        sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('is_signup_open', sa.Boolean(), nullable=False),
-        sa.CheckConstraint('id = 1', name=op.f('ck_settings_single_row')),
-        sa.PrimaryKeyConstraint('id', name=op.f('pk_settings')),
-        schema='admin',
-    )
-    op.execute('INSERT INTO admin.settings (id, is_signup_open) VALUES (1, false)')
-    op.execute(
-        'INSERT INTO life_audit_trail_tables (table_schema, table_name, is_recorded) '
-        "VALUES ('admin', 'scheduler_job_runs', false) ON CONFLICT DO NOTHING"
-    )
-    op.add_column('users', sa.Column('alternative_id', sa.BigInteger(), nullable=True))
-    op.create_unique_constraint(op.f('uq_users_alternative_id'), 'users', ['alternative_id'])
-    op.execute("UPDATE life_audit_trail_tables SET ignored_columns = '{password}' WHERE table_schema = 'public' AND table_name = 'users'")
-    op.add_column('users', sa.Column('password', sa.Text(), nullable=True))
-    op.add_column('users', sa.Column('is_admin', sa.Boolean(), nullable=True))
-    op.add_column('users', sa.Column('last_login', sa.DateTime(timezone=True), nullable=True))

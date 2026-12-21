@@ -113,7 +113,7 @@ uv run pytest tests/life/api/endpoints/test_tasks.py::test_create -v
 
 | Operation | What it does | When |
 | --- | --- | --- |
-| **Initialize** (`db init`) | Migrate to head, create the jobstore table, insert the admin settings row and the person's users row. Idempotent. | Every pytest session, and the end of every `testing start`, `testing restart` and `testing rebuild` |
+| **Initialize** (`db init`) | Migrate to head and seed the person's users row. Idempotent. | Every pytest session, and the end of every `testing start`, `testing restart` and `testing rebuild` |
 | **Reset** (`testing db reset`) | Drop every schema, then initialize from scratch, inside the stack's api container | Manual only — a corrupt schema, or a migration edited after it was applied |
 | **Seed** (`testing db seed`) | Generated data, inside the stack's api container | Manual only |
 | **Truncate** (`truncate_tables` fixture) | TRUNCATE all tables, re-insert the rows the app cannot run without | Start of every pytest session |

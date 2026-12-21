@@ -28,7 +28,7 @@ The trigger reads three transaction-local settings: `life.actor`, `life.request_
 `life.job_run_id`. An `after_begin` listener in `life/models/record_change.py` sets them
 whenever a session begins a transaction, so they end with it.
 
-- **A person** is recorded by the email `PERSON_EMAIL` names, from the browser and the CLI alike.
+- **A person** is recorded by the person's email, from the browser and the CLI alike.
   `caller` in `life/api/caller.py` binds it to the request's session.
 - **A service client** is recorded by its client id. `caller` binds that too.
 - **A queued job** is recorded by the `actor` its row carries, which the worker binds. A bulk
@@ -47,7 +47,7 @@ that user. Only a service client is told apart from the person.
 
 Every column is recorded unless it opts out. A column opts out with
 `info={'record_changes': False}`, and a table opts out with the same key in its `__table_args__`
-info. No column opts out today. `jobs` opts out, because it is itself a record of what ran.
+info. `jobs` opts out, because it is itself a record of what ran.
 `article_import_batches` opts out, because its counters change once per job. The trail itself
 opts out too.
 

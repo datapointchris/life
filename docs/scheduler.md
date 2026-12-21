@@ -75,11 +75,11 @@ which no worker claims or deletes. Migration `da20c22ae1b5` then dropped
 
 ## The daily tasks keep the person's calendar
 
-Every time above is read in the person's `timezone` preference, on the users
-row `PERSON_EMAIL` names. No task, autotask or habit row records which user it
+Every time above is read in the person's `timezone` preference, on the
+person's users row. No task, autotask or habit row records which user it
 belongs to, so the person is the one user a job can ask.
 `person_calendar_zone` in `life/person.py` answers UTC while the person has no
-preference, and while no row carries `PERSON_EMAIL`.
+preference, and while the users table is empty.
 
 The tick reads the zone on every pass, so a zone changed in settings moves the
 next 01:00 at once. A day already run keeps its occurrence, so the change runs

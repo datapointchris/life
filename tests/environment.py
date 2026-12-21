@@ -53,7 +53,7 @@ def as_owner(settings: Settings) -> Settings:
 
 
 def image_in_the_test_stack(service: str) -> str:
-    """The image the test stack runs a service on, which matches the major version production's cluster runs."""
+    """The image the test stack runs a service on, read from `docker-compose.test.yml`."""
     compose = yaml.safe_load((REPO_ROOT / 'docker-compose.test.yml').read_text())
     return compose['services'][service]['image']
 

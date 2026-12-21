@@ -24,7 +24,7 @@ Every set `lifeops` runs is a single file.
 
 | Service    | Internal port | Notes           |
 | ---------- | ------------- | --------------- |
-| `postgres` | 5432          | PostgreSQL 16   |
+| `postgres` | 5432          | PostgreSQL      |
 | `api`      | 8000          | FastAPI         |
 | `web`      | 5173          | Vite dev server |
 

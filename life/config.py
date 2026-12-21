@@ -36,7 +36,7 @@ class AuthSettings:
 
     `person_email` names the users row a fresh database is seeded with. Every
     browser request through the edge, and every `life-cli-` token, is the
-    person, the table's one row.
+    person, as `life.person.the_person` reads it.
 
     `edge_secret` is the value the edge sends as `Life-Edge-Secret` on each
     browser request. A request with neither it nor a bearer token is refused,

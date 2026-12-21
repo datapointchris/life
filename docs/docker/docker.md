@@ -38,8 +38,8 @@ a host-owned mount.
 ## One image runs the one Python service
 
 The image sets no command. Each environment names its own
-`uvicorn life.wsgi_api:api`: `deploy/app/api.yaml` runs four workers in
-production, and `docker-compose.dev.yml` runs one with `--reload`. The daily
+`uvicorn life.wsgi_api:api`: `deploy/app/api.yaml` sets production's worker
+count, and `docker-compose.dev.yml` runs one with `--reload`. The daily
 tasks run in each API process's job queue worker, so no second Python service
 runs.
 
