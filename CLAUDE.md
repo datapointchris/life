@@ -107,7 +107,7 @@ starts for each call from `ai/assistants/anthropic.py`.
 The Claude Code CLI that `claude-agent-sdk` starts inherits the API's whole environment, its secrets included, and that is accepted.
 `options()` blanks `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` on every call, because either outranks the subscription token inside Claude Code and usage must draw on the plan, never API credits.
 
-**One driver, not two.** `psycopg` (3) is what the connection URL names (`postgresql+psycopg://`); anything in the docs spelling an error `psycopg2.*` predates it.
+**One driver, not two.** `psycopg` (3) is what the connection URL names (`postgresql+psycopg://`), so its errors are `psycopg.*`.
 
 ### Database Patterns
 

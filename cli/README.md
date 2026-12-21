@@ -2,8 +2,8 @@
 
 `life` is a Go/cobra thin REST client over the life FastAPI. It is the
 programmatic front door to the personal-productivity apps, which `life --help`
-lists by group, and the **replacement for the retired MCP server** — the agent and power-user surface,
-driven by Claude via Bash or by a person at the terminal.
+lists by group. It is the agent and power-user surface, driven by Claude via
+Bash or by a person at the terminal.
 
 It is a per-machine developer tool, not one of the deployed containers. The bash
 ops/deploy tool lives at `../ops/lifeops` — a different concern in a different
