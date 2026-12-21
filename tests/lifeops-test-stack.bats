@@ -1,16 +1,15 @@
 #!/usr/bin/env bats
 #
-# Each checkout runs its own test stack, a compose project named after the
-# checkout's directory. A stub docker first on PATH records every call and
-# answers the few reads lifeops makes: which checkout started this project's
-# containers (STACK_CHECKOUT_FILE), which test projects exist with their
-# checkouts (PROJECTS_FILE), and which per-project images exist (IMAGES_FILE).
+# Each checkout runs its own test stack, a compose project named for the
+# checkout's path. A stub docker first on PATH records every call and answers
+# the few reads lifeops makes: which test projects exist with their checkouts
+# (PROJECTS_FILE), and which per-project images exist (IMAGES_FILE).
 
 setup() {
   REPO_ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd -P)"
-  PROJECT="life-test-$(basename "$REPO_ROOT" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_\n-' '-')"
+  source "$REPO_ROOT/ops/lib/test-project-name.sh"
+  PROJECT="$(life_test_project_name "$REPO_ROOT")"
   export DOCKER_CALLS="$BATS_TEST_TMPDIR/docker-calls"
-  export STACK_CHECKOUT_FILE="$BATS_TEST_TMPDIR/stack-checkout"
   export PROJECTS_FILE="$BATS_TEST_TMPDIR/projects"
   export IMAGES_FILE="$BATS_TEST_TMPDIR/images"
   : >"$DOCKER_CALLS"
@@ -24,7 +23,6 @@ echo "$*" >>"$DOCKER_CALLS"
 last="${*: -1}"
 case "$*" in
   "ps -a --filter label=com.docker.compose.project --format"*) cat "$PROJECTS_FILE" ;;
-  "ps -a --filter label=com.docker.compose.project="*) [[ -s "$STACK_CHECKOUT_FILE" ]] && cat "$STACK_CHECKOUT_FILE" ;;
   "ps -aq --filter label=com.docker.compose.project="*) echo "container-of-${last##*=}" ;;
   "volume ls -q --filter label=com.docker.compose.project="*) echo "volume-of-${last##*=}" ;;
   "network ls -q --filter label=com.docker.compose.project="*) echo "network-of-${last##*=}" ;;
@@ -37,12 +35,15 @@ EOF
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-@test "a checkout's stack is named after its directory, lowercased to what compose accepts" {
-  mkdir -p "$BATS_TEST_TMPDIR/Feature.Branch"
-  cp -R "$REPO_ROOT/ops" "$BATS_TEST_TMPDIR/Feature.Branch/ops"
-  run "$BATS_TEST_TMPDIR/Feature.Branch/ops/lifeops" testing restart
-  [ "$status" -eq 0 ]
-  grep -q '^compose --project-name life-test-feature-branch .* up -d --wait' "$DOCKER_CALLS"
+@test "two checkouts sharing a directory name run a stack each, named in what compose accepts" {
+  for worker in one two; do
+    mkdir -p "$BATS_TEST_TMPDIR/$worker/Feature.Branch"
+    cp -R "$REPO_ROOT/ops" "$BATS_TEST_TMPDIR/$worker/Feature.Branch/ops"
+    run "$BATS_TEST_TMPDIR/$worker/Feature.Branch/ops/lifeops" testing restart
+    [ "$status" -eq 0 ]
+  done
+  run bash -c "sed -nE 's/^compose --project-name (life-test-feature-branch-[0-9a-f]{8}) .* up -d --wait.*/\1/p' '$DOCKER_CALLS' | sort -u | wc -l"
+  [ "$output" -eq 2 ]
 }
 
 @test "testing stop takes down this checkout's stack and no other" {
@@ -113,25 +114,4 @@ EOF
   CI=true run "$REPO_ROOT/ops/lifeops" test e2e
   [ "$status" -eq 0 ]
   grep -q "^compose --project-name ${PROJECT} .* -f docker-compose.test.yml exec .* --env CI=true web npx playwright test\$" "$DOCKER_CALLS"
-}
-
-@test "every verb that brings the stack up or writes its database refuses a same-named clone's stack" {
-  echo /elsewhere/life >"$STACK_CHECKOUT_FILE"
-  for verb in "test e2e" "testing start" "testing restart" "testing rebuild" "testing ensure" "testing db seed"; do
-    echo "verb: $verb"
-    read -ra args <<<"$verb"
-    : >"$DOCKER_CALLS"
-    run "$REPO_ROOT/ops/lifeops" "${args[@]}"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"started from /elsewhere/life"* ]]
-    run grep -c '^compose \|^exec ' "$DOCKER_CALLS"
-    [ "$output" = 0 ]
-  done
-}
-
-@test "testing stop takes down a stack a same-named clone started, which is how it is taken over" {
-  echo /elsewhere/life >"$STACK_CHECKOUT_FILE"
-  run "$REPO_ROOT/ops/lifeops" testing stop
-  [ "$status" -eq 0 ]
-  grep -q "^compose --project-name ${PROJECT} .* down --volumes" "$DOCKER_CALLS"
 }

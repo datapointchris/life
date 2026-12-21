@@ -31,7 +31,7 @@ The architecture ensures that:
 pytest and Playwright each get an environment no other checkout shares.
 
 - **pytest** starts its own Postgres for every session, on a port Docker picks, and removes it when the session ends. The API runs in-process.
-- **Playwright** runs inside the checkout's own test stack, a compose project named `life-test-<checkout directory>` on 127.0.0.1 ports Docker picks. Its Postgres is on tmpfs, so `testing stop` empties it.
+- **Playwright** runs inside the checkout's own test stack, a compose project named `life-test-<checkout directory>-<hash of its path>` on 127.0.0.1 ports Docker picks. Its Postgres is on tmpfs, so `testing stop` empties it.
 
 [Test Environment](environment.md) covers both.
 

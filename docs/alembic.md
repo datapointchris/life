@@ -40,9 +40,9 @@ rm life/alembic/versions/*.py
 #    drop_all_tables issues `DROP SCHEMA ... CASCADE` for every non-system
 #    schema via live introspection and recreates `public`. The stack publishes
 #    no ports, so both steps run inside its api container, which mounts the
-#    checkout at /app.
+#    checkout at /app. `testing start` prints the container's name under `shell`.
 ./ops/lifeops testing start
-api=life-test-<checkout>-api
+api=life-test-<directory>-<hash>-api
 docker exec "$api" python -c "
 from life.config import get_settings
 from life.database.initialization import drop_all_tables

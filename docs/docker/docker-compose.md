@@ -5,11 +5,10 @@ no compose file, so these two are the dev and test stacks alone.
 
 ## What each environment composes
 
-| Environment | File                      | Project name                     |
-| ----------- | ------------------------- | -------------------------------- |
-| Development | `docker-compose.dev.yml`  | `life-dev`                       |
-| Testing     | `docker-compose.test.yml` | `life-test-<checkout directory>` |
-| CI          | `docker-compose.test.yml` | `life-test-<repository name>`    |
+| Environment | File                      | Project name                                        |
+| ----------- | ------------------------- | --------------------------------------------------- |
+| Development | `docker-compose.dev.yml`  | `life-dev`                                          |
+| Testing, CI | `docker-compose.test.yml` | `life-test-<checkout directory>-<hash of its path>` |
 
 `ops/lifeops` holds these as `COMPOSE_DEV` and `COMPOSE_TEST`. Read them there
 rather than assembling `-f` flags by hand. The test set interpolates from
@@ -87,8 +86,9 @@ has the recovery for a daemon that has already crashed.
 Every checkout gets its own test stack, and the e2e suite runs inside it.
 pytest uses none of it: each session starts its own Postgres.
 
-`ops/lifeops` passes `--project-name life-test-<checkout directory>`, and
-`docker-compose.test.yml` scopes everything else to that name:
+`ops/lifeops` passes `--project-name`, which `ops/lib/test-project-name.sh`
+computes from the checkout's path. `docker-compose.test.yml` scopes everything
+else to that name:
 
 - **Container names** are `${COMPOSE_PROJECT_NAME}-<service>`.
 - **Volumes and networks** carry no `name:`, so compose prefixes them with the
@@ -122,8 +122,7 @@ containers:
 
 CI runs `docker-compose.test.yml` alone, as a workstation does. The e2e job
 runs `./ops/lifeops testing start` and `./ops/lifeops test e2e`, the same
-commands a workstation runs, so the project is `life-test-<repository name>`,
-after the runner's checkout directory.
+commands a workstation runs, so the project is named the same way.
 
 Do not add a named volume for `.venv` or the uv cache to any of these files.
 Named volumes survive rebuilds, so a stale virtualenv outlives the image meant

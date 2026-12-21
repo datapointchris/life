@@ -40,7 +40,7 @@ checkout A                              checkout B
   lifeops test e2e                        lifeops test e2e
     │ compose exec web                      │
     ▼                                       ▼
-  project life-test-A                     project life-test-B
+  project life-test-A-<hash>              project life-test-B-<hash>
     web (Playwright image)                  web (Playwright image)
       Chromium ──→ 127.0.0.1:5173             Chromium ──→ 127.0.0.1:5173
       Vite: the page                          Vite: the page
@@ -50,11 +50,11 @@ checkout A                              checkout B
   web, api on 127.0.0.1:<Docker-picked>   web, api on 127.0.0.1:<Docker-picked>
 ```
 
-`ops/lifeops` names the project `life-test-<checkout directory>`, lowercased to what compose accepts, and runs `docker-compose.test.yml` alone. Compose scopes the containers (`life-test-<checkout>-api`), the network and the node_modules volume to it. The web and api ports publish on 127.0.0.1 at host ports Docker picks, so any number of stacks run side by side. `testing start`, `restart`, `rebuild` and `status` print them, read from `docker compose port`.
+`ops/lifeops` names the project `life-test-<checkout directory>-<hash of its path>`, lowercased to what compose accepts, and runs `docker-compose.test.yml` alone. The hash keeps apart checkouts that share a directory name, as every fleet worker's `tree` does. `ops/lib/test-project-name.sh` computes the name, and CI's save-logs step sources it too. Compose scopes the containers (`<project>-api`), the network and the node_modules volume to it. The web and api ports publish on 127.0.0.1 at host ports Docker picks, so any number of stacks run side by side. `testing start`, `restart`, `rebuild` and `status` print them, read from `docker compose port`.
 
 The page and the API share one origin, as they do in production. The web container's Vite dev server serves the page. `server.proxy` in `web/vite.config.ts` sends `/api/*`, `/.well-known/*` and `/health` to `LIFE_API_UPSTREAM`, the same paths production's Caddyfile sends. The proxy adds `Life-Edge-Secret` from the container's `EDGE_SECRET`, which compose fills from `tests/testing.env`, so each request runs as the person, as it does behind production's edge. The api port answers without the secret, so only a bearer token gets in there.
 
-The API runs `life:life-test-<checkout>`, which the stack builds on its first start. So each stack's venv comes from its own checkout's lockfile, and a `testing rebuild` in one checkout reaches no other.
+The API runs `life:<project>`, which the stack builds on its first start. So each stack's venv comes from its own checkout's lockfile, and a `testing rebuild` in one checkout reaches no other.
 
 The installed `lifeops` is a symlink into the checkout that ran `lifeops install`. Run through it inside another checkout, it hands over to that checkout's `ops/lifeops`, so a bare `lifeops test e2e` tests the code it is run beside.
 
@@ -70,7 +70,7 @@ The SPA's `VITE_OTEL_ENDPOINT` is `http://otlp.invalid`, a name that never resol
 
 - Browse the test app at the web port `testing status` prints.
 - Run Playwright headed against it: `cd web && LIFE_WEB_STACK_URL=<that URL> npx playwright test --headed`. The browser then runs in the host's network namespace, so a container starting anywhere on the machine can abort its requests.
-- Not reach the stack's Postgres by port, because it publishes none. `docker exec -it life-test-<checkout>-postgres psql -U postgres life` is the way in, and `./ops/lifeops testing start` prints it.
+- Not reach the stack's Postgres by port, because it publishes none. `docker exec -it <project>-postgres psql -U postgres life` is the way in, and `./ops/lifeops testing start` prints it.
 
 ### Stack lifecycle
 
@@ -83,8 +83,6 @@ The SPA's `VITE_OTEL_ENDPOINT` is `http://otlp.invalid`, a name that never resol
 | `test e2e [spec] [args]` | `testing ensure`, then Playwright in the web container |
 
 A checkout counts as gone when its directory holds no `.git`. The directory alone proves nothing, because Docker recreates a missing bind-mount source as an empty root-owned directory whenever one of the stack's containers starts. A stack stopped before its checkout was removed leaves only its image, which names no checkout. That image goes once no worktree of this repository is named for it, so a separate clone's stopped stack rebuilds its image at its next start.
-
-The project name comes from the directory name, so two clones sharing one would share a stack. Every verb but `testing stop` refuses a stack another checkout started, and names the `stop`/`start` pair that takes it over.
 
 The stack's Postgres keeps its data on tmpfs, so every stop or recreate empties it. pytest never touches it, so e2e data accumulates between runs until the stack is stopped. The specs create what they assert on, and consecutive runs pass on one database.
 
@@ -124,7 +122,7 @@ The migrations create every schema they write into, so a database needs nothing 
 
 The Python job runs pytest on the runner, which starts its own Postgres exactly as a workstation does. It needs nothing but Docker: its configuration is the committed `tests/testing.env`.
 
-The e2e job runs `./ops/lifeops testing start` and then `./ops/lifeops test e2e`, the same commands as a workstation. Under `CI=true`, `lifeops` passes `CI` into the web container, where the Playwright config turns on retries and forbids `.only`. On a runner the checkout directory is the repository's name, so the project is `life-test-<repository name>`.
+The e2e job runs `./ops/lifeops testing start` and then `./ops/lifeops test e2e`, the same commands as a workstation. Under `CI=true`, `lifeops` passes `CI` into the web container, where the Playwright config turns on retries and forbids `.only`.
 
 ## Troubleshooting
 

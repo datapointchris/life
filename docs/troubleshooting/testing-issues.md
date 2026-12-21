@@ -91,7 +91,7 @@ other page works.
 
 ## `ENOTEMPTY` in a restart loop
 
-Partial install state in the checkout's `life-test-<checkout>-web-node-modules`
+Partial install state in the test stack's `<project>-web-node-modules`
 volume — an `npm install` interrupted mid-run — produces `ENOTEMPTY: directory
 not empty` in a loop. Left running long enough, that loop has taken down
 `dockerd` itself.

@@ -2,10 +2,10 @@
 # reads.
 #
 # Every checkout runs this file as its own compose project, which `lifeops`
-# names `life-test-<checkout directory>`. Compose scopes the network and the
-# volume to the project, and each container name starts with it. The web and
-# api ports publish on 127.0.0.1 at host ports Docker picks, so any number of
-# these run side by side. `lifeops testing status` prints them.
+# names `life-test-<checkout directory>-<hash of its path>`. Compose scopes the
+# network and the volume to the project, and each container name starts with it.
+# The web and api ports publish on 127.0.0.1 at host ports Docker picks, so any
+# number of these run side by side. `lifeops testing status` prints them.
 #
 # The page and the API share one origin. The web service's Vite dev server
 # serves the page and proxies the API's paths to the api service, adding the

@@ -90,7 +90,7 @@ docker compose exec api nc -zv postgres 5432
 
 **Problem:** Containers on one Docker network can reach their gateway but NOT the internet (ping `1.1.1.1` times out, `wget https://registry.npmjs.org` hangs). Containers on OTHER Docker networks on the same host work fine. DNS resolves correctly.
 
-**Symptoms specific to this repo:** a test stack's `life-test-<checkout>-web` can't finish `npm install` (times out fetching packages) while `life-dev-web` works. Every checkout's stack creates its own networks, so a new worktree is the usual place to meet this. Testing containers show "health: starting" indefinitely.
+**Symptoms specific to this repo:** a test stack's `<project>-web` can't finish `npm install` (times out fetching packages) while `life-dev-web` works. Every checkout's stack creates its own networks, so a new worktree is the usual place to meet this. Testing containers show "health: starting" indefinitely.
 
 **Cause (Arch Linux and similar):** The Linux kernel can have BOTH netfilter backends loaded simultaneously — `nftables` (modern) and `xt_tables` (legacy). Both evaluate packets at each netfilter hook. Docker writes MASQUERADE and FORWARD rules to its currently-configured backend (usually nft on modern systems), but if orphan rules exist in the OTHER backend referencing dead bridge IDs, they can drop traffic for newer Docker networks before nft's rules can NAT them.
 
@@ -339,7 +339,7 @@ sudo systemctl reset-failed docker.service docker.socket
 sudo systemctl start docker
 
 # 2. IMMEDIATELY kill the looping container (before restart policy puts docker back in the same loop)
-project=life-test-<checkout>
+project=life-test-<directory>-<hash>   # ./ops/lifeops testing status prints it
 docker rm -f "$project-web" 2>/dev/null
 docker volume rm "$project-web-node-modules" 2>/dev/null
 

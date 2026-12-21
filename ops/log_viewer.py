@@ -51,7 +51,7 @@ SERVICE_STYLE = {
 
 ANSI_RE = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 PREFIX_RE = re.compile(r'^([A-Za-z0-9_.-]+)\s*\|\s?(.*)$')
-# A test stack's project carries its checkout's name, `life-test-<checkout>`, and
+# A test stack's project is `life-test-<checkout directory>-<hash of its path>`, and
 # no service it runs has a hyphen, so the service is what follows the last one.
 # Dev's prefix is fixed, so a service there may hold one, as its otel-collector
 # does.

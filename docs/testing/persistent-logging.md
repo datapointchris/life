@@ -26,17 +26,17 @@ The stack's logs are the e2e suite's. pytest runs the API in-process, so its log
 
 ### Using Docker Directly
 
-Each checkout's containers are named `life-test-<checkout>-<service>`; `./ops/lifeops testing status` prints the project name.
+Each checkout's containers are named `<project>-<service>`; `./ops/lifeops testing status` prints the project name.
 
 ```bash
 # Follow logs for a specific container
-docker logs -f life-test-<checkout>-api
+docker logs -f <project>-api
 
 # View recent logs
-docker logs --tail 100 life-test-<checkout>-api
+docker logs --tail 100 <project>-api
 
 # View logs since a specific time
-docker logs --since 5m life-test-<checkout>-api
+docker logs --since 5m <project>-api
 ```
 
 ## Log Format
@@ -74,7 +74,7 @@ Docker persists logs to disk via the json-file driver. Logs survive container re
 
 ```bash
 # Find log file location for a container
-docker inspect life-test-<checkout>-api --format='{{.LogPath}}'
+docker inspect <project>-api --format='{{.LogPath}}'
 
 # View raw log file (requires sudo on Linux)
 sudo cat /var/lib/docker/containers/<container-id>/<container-id>-json.log

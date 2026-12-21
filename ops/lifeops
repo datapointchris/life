@@ -31,14 +31,11 @@ TEST_REPORTS_DIR="$LIFE_HOME/.test-reports"
 # Production runs on k3s, and this tool drives none of it. Its URL is printed for reference.
 PROD_APP_URL="$(life_service_url prod app)"
 
-# Each checkout runs its own test stack, named after the checkout's directory.
-# Compose project names take lowercase letters, digits, `-` and `_`.
-test-project-name() {
-  echo "life-test-$(basename "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_\n-' '-')"
-}
+# Each checkout runs its own test stack, named for the checkout's path.
+source "$LIFE_HOME/ops/lib/test-project-name.sh"
 
 # Exported for ops/health-check.sh and ops/log_viewer.py.
-LIFE_TEST_PROJECT="$(test-project-name "$LIFE_HOME")"
+LIFE_TEST_PROJECT="$(life_test_project_name "$LIFE_HOME")"
 export LIFE_TEST_PROJECT
 
 # Docker compose commands. The dev and test stacks each stand alone in their
@@ -368,69 +365,14 @@ function dev-usage() {
 
 # Test environment
 
-# The project is named after the checkout's directory, so two clones sharing a
-# directory name would share one stack. Compose labels each container with the
-# checkout that started it, and from the other clone the stack would serve the
-# first one's API and Vue code.
-function require-test-stack-here() {
-  local owner
-  owner=$(docker ps -a --filter "label=com.docker.compose.project=${LIFE_TEST_PROJECT}" \
-    --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null | sort -u | head -n 1)
-  if [[ -z "$owner" || "$owner" == "$LIFE_HOME" ]]; then
-    return 0
-  fi
-  echo "${red}The test stack ${LIFE_TEST_PROJECT} was started from ${owner}, not from ${LIFE_HOME}.${reset}" >&2
-  echo "Both checkouts have the directory name that names the stack, and it serves that checkout's code." >&2
-  echo "" >&2
-  echo "Once nothing there is using it, take the stack over:" >&2
-  echo "  ${blue}${LIFE_HOME}/ops/lifeops testing stop${reset}" >&2
-  echo "  ${blue}${LIFE_HOME}/ops/lifeops testing start${reset}" >&2
-  return 1
-}
-
-# MIGRATION: test stacks were named icb-test-<checkout>. A checkout still on
-# the old code holds the tool under its former name and runs one, so its stack
-# stays. Any other stack under the old name serves nothing, and goes with its image.
-function runs-former-tool() {
-  local former=icbops
-  [[ -e "$1/.git" && -e "$1/ops/$former" ]]
-}
-
-function remove-former-test-stacks() {
-  local project checkout line
-  local -A in_use=()
-  while read -r project checkout; do
-    runs-former-tool "$checkout" && in_use[$project]=1
-  done < <(docker ps -a --filter label=com.docker.compose.project \
-    --format '{{.Label "com.docker.compose.project"}} {{.Label "com.docker.compose.project.working_dir"}}' \
-    | grep '^icb-test-' | sort -u || true)
-  while read -r line; do
-    checkout=${line#worktree }
-    if [[ "$line" == "worktree "* ]] && runs-former-tool "$checkout"; then
-      in_use[$(test-project-name "$checkout" | sed 's/^life-/icb-/')]=1
-    fi
-  done < <(git -C "$LIFE_HOME" worktree list --porcelain 2>/dev/null || true)
-  while read -r project; do
-    [[ -z "$project" || -n "${in_use[$project]:-}" ]] && continue
-    echo "Removing ${yellow}${project}${reset}: it carries the tool's former name"
-    docker ps -aq --filter "label=com.docker.compose.project=${project}" | xargs -r docker rm -f -v >/dev/null
-    docker volume ls -q --filter "label=com.docker.compose.project=${project}" | xargs -r docker volume rm >/dev/null
-    docker network ls -q --filter "label=com.docker.compose.project=${project}" | xargs -r docker network rm >/dev/null
-    docker image rm "ichrisbirch:${project}" >/dev/null 2>&1 || true
-  done < <({
-    docker ps -a --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}'
-    docker volume ls --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}'
-    docker image ls ichrisbirch --format '{{.Tag}}'
-  } | grep '^icb-test-' | sort -u || true)
-}
-
 # A stack whose checkout is gone serves nothing and holds its memory and its
 # image, so starting any checkout's stack removes it. Compose labels every
 # container, volume and network with its project, and the containers with
 # their checkout. The test is `.git`, because Docker recreates a missing
-# bind-mount source as an empty directory whenever a container starts.
+# bind-mount source as an empty directory whenever a container starts. Two
+# checkouts starting at once both remove what they find, and the later one
+# fails on what is already gone, so no removal here fails the start.
 function testing-remove-orphans() {
-  remove-former-test-stacks
   local project checkout
   local -A has_containers=()
   while read -r project checkout; do
@@ -439,10 +381,9 @@ function testing-remove-orphans() {
       continue
     fi
     echo "Removing ${yellow}${project}${reset}: its checkout ${checkout} is gone"
-    docker ps -aq --filter "label=com.docker.compose.project=${project}" | xargs -r docker rm -f -v >/dev/null
-    docker volume ls -q --filter "label=com.docker.compose.project=${project}" | xargs -r docker volume rm >/dev/null
-    docker network ls -q --filter "label=com.docker.compose.project=${project}" | xargs -r docker network rm >/dev/null
-    # Its image may already be gone, and that leaves nothing to remove
+    docker ps -aq --filter "label=com.docker.compose.project=${project}" | xargs -r docker rm -f -v >/dev/null || true
+    docker volume ls -q --filter "label=com.docker.compose.project=${project}" | xargs -r docker volume rm >/dev/null || true
+    docker network ls -q --filter "label=com.docker.compose.project=${project}" | xargs -r docker network rm >/dev/null || true
     docker image rm "life:${project}" >/dev/null 2>&1 || true
   done < <(docker ps -a --filter label=com.docker.compose.project \
     --format '{{.Label "com.docker.compose.project"}} {{.Label "com.docker.compose.project.working_dir"}}' \
@@ -456,13 +397,13 @@ function testing-remove-orphans() {
   worktrees=$(git -C "$LIFE_HOME" worktree list --porcelain 2>/dev/null) || return 0
   while read -r line; do
     if [[ "$line" == "worktree "* && -e "${line#worktree }/.git" ]]; then
-      live[$(test-project-name "${line#worktree }")]=1
+      live[$(life_test_project_name "${line#worktree }")]=1
     fi
   done <<<"$worktrees"
   while read -r project; do
     if [[ -z "${has_containers[$project]:-}" && -z "${live[$project]:-}" ]]; then
       echo "Removing the image of ${yellow}${project}${reset}: no checkout is named for it"
-      docker image rm "life:${project}" >/dev/null
+      docker image rm "life:${project}" >/dev/null 2>&1 || true
     fi
   done < <(docker image ls life --format '{{.Tag}}' | grep '^life-test-')
 }
@@ -544,7 +485,6 @@ function testing-print-urls() {
 }
 
 function testing-start() {
-  require-test-stack-here || return 1
   cd "$LIFE_HOME" || exit
   testing-remove-orphans
   echo "Starting ${blue}TESTING${reset} environment ${cyan}${LIFE_TEST_PROJECT}${reset}"
@@ -564,7 +504,6 @@ function testing-stop() {
 }
 
 function testing-restart() {
-  require-test-stack-here || return 1
   cd "$LIFE_HOME" || exit
   echo "Restarting ${blue}TESTING${reset} environment ${cyan}${LIFE_TEST_PROJECT}${reset}"
   mkdir -p "$TEST_REPORTS_DIR"
@@ -589,7 +528,6 @@ function testing-rebuild() {
         ;;
     esac
   done
-  require-test-stack-here || return 1
   mkdir -p "$TEST_REPORTS_DIR"
 
   if [[ "$wipe_volumes" == true ]]; then
@@ -658,7 +596,6 @@ function testing-is-ready() {
 }
 
 function testing-ensure() {
-  require-test-stack-here || return 1
   if testing-is-ready; then
     echo "${green}Test stack ${LIFE_TEST_PROJECT} is running${reset}"
   else
@@ -800,9 +737,6 @@ case $1 in
         ;;
       db)
         shift 2
-        case "${1:-}" in
-          seed | init | reset) require-test-stack-here || exit 1 ;;
-        esac
         env-db testing "$@"
         ;;
       docker)

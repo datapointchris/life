@@ -61,10 +61,11 @@ The stack is `docker-compose.test.yml` alone, as on a workstation. GitHub sets
 `CI=true`, and `test e2e` passes `CI` into the web container, where the
 Playwright config retries a failed test and refuses `.only`.
 
-The project is `life-test-<repository name>`, after the checkout's directory. Each job
+`ops/lib/test-project-name.sh` names the project, as on a workstation. Each job
 runs on its own hosted VM, so no two jobs share a Docker daemon. The job saves
-the stack's logs to `web/test-results/stack.log` and uploads that
-directory with the JSON report, on a pass as well as a failure.
+the stack's logs to `web/test-results/stack.log`, sourcing that file for the
+project's name. It uploads that directory with the JSON report, on a pass as
+well as a failure.
 
 ## Release Workflow
 

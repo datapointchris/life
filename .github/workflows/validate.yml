@@ -1105,14 +1105,14 @@ jobs:
 
       # This and the upload run on a pass too. A test that fails and then passes
       # on retry leaves the job green, and its retry trace is the only record of
-      # what the first attempt waited on. lifeops names the stack after the
-      # checkout's directory, which on a runner is the repository's name.
+      # what the first attempt waited on.
       - name: Save the stack's logs
         if: always()
         run: |
           mkdir -p web/test-results
+          source ops/lib/test-project-name.sh
           docker compose --env-file tests/testing.env -f docker-compose.test.yml \
-            --project-name "life-test-$(basename "$PWD")" logs --no-color --timestamps > web/test-results/stack.log
+            --project-name "$(life_test_project_name "$PWD")" logs --no-color --timestamps > web/test-results/stack.log
 
       # The reporters are list and JSON, so no HTML report exists. The evidence
       # is test-results/ (first-retry traces, screenshots, page snapshots, the

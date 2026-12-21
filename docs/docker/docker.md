@@ -80,8 +80,7 @@ checks its routes instead.
 | Environment | Python target | Image                         | Source |
 | ----------- | ------------- | ----------------------------- | ------ |
 | Development | `development` | `life:development`            | Built  |
-| Testing     | `testing`     | `life:life-test-<checkout>`   | Built  |
-| CI          | `testing`     | `life:life-test-<repository>` | Built  |
+| Testing, CI | `testing`     | `life:<test stack's project>` | Built  |
 | Production  | `production`  | `ghcr.io/datapointchris/life` | Pulled |
 
 Production never builds where it runs. `.github/workflows/release.yml` builds
