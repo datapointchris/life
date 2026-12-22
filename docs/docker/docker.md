@@ -72,8 +72,9 @@ It proxies the same paths Caddy does (`web/vite.config.ts`).
 Caddy serves the frontend you deploy and Vite serves the one you develop
 against. So a fault in the SPA fallback, or anywhere else in
 `web/Caddyfile.docker`, cannot show up in dev or in the e2e suite.
-`tests/web-caddyfile-routes.bats` runs the Caddyfile beside a stand-in API and
-checks its routes instead.
+`tests/web/test_caddyfile_routes.py` runs the Caddyfile beside a stand-in API
+and checks its routes instead. The pytest hook runs only on a Python change, so
+for a commit that changes the Caddyfile alone, CI's Python job checks it.
 
 ## Dev and test build locally; production pulls
 
