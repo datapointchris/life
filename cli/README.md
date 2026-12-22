@@ -25,7 +25,7 @@ shows the position and a pin marker, and `--json` carries the date for a
 program that wants it.
 
 `habits today` is the day's board: every habit you currently track, marked done
-or still due, ordered by category. It takes no `--limit`, because the set is
+or still due, ordered by habit id. It takes no `--limit`, because the set is
 what you owe today and a cap can only hide one of them.
 
 `strains` and `recipes` fetch their closed vocabularies rather than compiling
