@@ -6,7 +6,7 @@ This document details the test fixtures available in the life project's testing 
 
 The project uses fixtures at different scopes to optimize test execution:
 
-![Test Fixture Hierarchy](../images/generated/fixtures_diagram.svg)
+![Fixture Scope Hierarchy](../images/generated/fixture_scopes.svg)
 
 ## Session Fixtures
 
@@ -47,9 +47,9 @@ Module fixtures run once per test module:
 
 ### `insert_users_for_login`
 
-- **Scope**: Module
+- **Scope**: Session
 - **Autouse**: Yes
-- **Description**: Inserts test login users needed for Flask/API authentication fixtures
+- **Description**: Inserts the test login users that the logged-in API clients run as
 - **Dependencies**: `truncate_tables`
 - **Implementation**: Inserts predefined test users from `get_test_login_users()`
 
@@ -60,22 +60,19 @@ There are two separate sets of users, each serving a different purpose:
 | Set | Users | Source | Purpose |
 | --- | --- | --- | --- |
 | **The person** | `admin@icb.com`, which `LIFE_PERSON_EMAIL` names | `insert_person()` in `initialization.py` | The user every request through the test stack's dev server proxy, and every CLI token, is |
-| **Test login users** | `sacrifice@testgods.com`, `testloginregular@testuser.com`, `testloginadmin@testadmin.com` | `get_test_login_users()` in `tests/utils/database.py` | Pytest-specific users for Flask login and API auth fixtures |
+| **Test login users** | `testloginregular@testuser.com`, `testloginadmin@testadmin.com` | `get_test_login_users()` in `tests/utils/database.py` | Pytest-specific users for the API auth fixtures |
 
 Default users are re-inserted after truncation, so the API container always has valid users. Test login users are inserted by the `insert_users_for_login` fixture. Both sets must be accounted for in tests that assert user counts.
 
 ### Test Client Fixtures (Module Scope)
 
-Various test client fixtures provide access to the API and App with different authentication levels:
+Various test client fixtures provide access to the API with different authentication levels:
 
 | Fixture Name | Description | Authentication |
 | --- | --- | --- |
 | `test_api` | Basic API test client | None |
 | `test_api_logged_in` | API client with regular user authentication | Regular user |
 | `test_api_logged_in_admin` | API client with admin authentication | Admin user |
-| `test_app` | Basic App test client | None |
-| `test_app_logged_in` | App client with regular user authentication | Regular user |
-| `test_app_logged_in_admin` | App client with admin authentication | Admin user |
 
 ## Function Fixtures
 
@@ -90,9 +87,6 @@ These fixtures are function-scoped versions of the module-scoped test client fix
 | `test_api_function` | Function-scoped basic API client | None |
 | `test_api_logged_in_function` | Function-scoped API client with regular user auth | Regular user |
 | `test_api_logged_in_admin_function` | Function-scoped API client with admin auth | Admin user |
-| `test_app_function` | Function-scoped basic App client | None |
-| `test_app_logged_in_function` | Function-scoped App client with regular user auth | Regular user |
-| `test_app_logged_in_admin_function` | Function-scoped App client with admin auth | Admin user |
 
 ## Test Data Fixtures
 
@@ -104,8 +98,6 @@ Test data fixtures handle the insertion and cleanup of test data:
 - **Description**: Inserts specific test datasets and cleans them up after tests
 - **Implementation**: Uses `insert_test_data()` and `delete_test_data()` functions
 - **Example**:
-
-k
 
 ```python file=tests/utils/database.py element=insert_test_data label="insert_testing_data"
 def insert_test_data(*datasets):
@@ -119,11 +111,6 @@ def insert_test_data(*datasets):
     for d in datasets:
         logger.info(f'inserted testing dataset: {d}')
 ```
-
-### User Fixtures
-
-- **`test_user`**: Provides a test user instance
-- **`test_admin_user`**: Provides a test admin user instance
 
 ## Using Fixtures in Tests
 
@@ -163,7 +150,6 @@ def test_feature(test_api_logged_in, insert_testing_data):
 
 The diagram at the top of this page is generated dynamically from the actual fixture code in the project. This ensures it always reflects the current state of the testing infrastructure. Additional visualizations of the fixture hierarchy:
 
-- [Fixture Scope Hierarchy](../images/generated/fixture_scopes.svg) - Shows the pytest fixture scope levels
 - [Fixture Dependencies](../images/generated/fixture_dependencies.svg) - Dependencies between fixtures
 - [Comprehensive Fixture View](../images/generated/fixtures_comprehensive.svg) - Complete view of all fixtures
 - [Session-scoped Dependencies](../images/generated/fixture_dependencies_session.svg) - Docker orchestration, table lifecycle, and test users
