@@ -2,12 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import { useNotifications } from '../useNotifications'
 
 describe('useNotifications', () => {
-  it('starts with no notifications', () => {
-    const { notifications } = useNotifications()
-    notifications.value = []
-    expect(notifications.value).toEqual([])
-  })
-
   it('adds a notification with show()', () => {
     vi.useFakeTimers()
     const { notifications, show } = useNotifications()
