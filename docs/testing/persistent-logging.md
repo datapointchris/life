@@ -115,17 +115,7 @@ npx --prefix web playwright show-trace web/test-results/<test>/trace.zip
 
 ### Environment Variables
 
-Test environment logging is configured in `docker-compose.test.yml`:
-
-```yaml
-services:
-  api:
-    environment: !override
-      - LIFE_ENVIRONMENT=testing
-      - LOG_FORMAT=${LOG_FORMAT:-json}
-      - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
-      - LIFE_LOG_COLORS=${LIFE_LOG_COLORS:-true}
-```
+The `api` service's `environment:` in `docker-compose.test.yml` configures the test stack's logging. Compose fills `LOG_FORMAT`, `LOG_LEVEL` and `LIFE_LOG_COLORS` from the shell that runs `lifeops`, and each one has a default there.
 
 ### Log Level for Tests
 
