@@ -324,14 +324,15 @@ SELECT conname, contype FROM pg_constraint WHERE contype = 'f';
 **Resolution:**
 
 ```bash
-# Backup database before repairs
-docker compose exec postgres pg_dump -U life life > backup.sql
+# Back up the dev database before repairs; life-backups/ is gitignored
+mkdir -p life-backups
+docker exec life-dev-postgres pg_dump -U postgres life > life-backups/before-repair.sql
 
-# Run integrity checks
-docker compose exec postgres psql -U life -d life -c "
-VACUUM ANALYZE;
-REINDEX DATABASE life;
-"
+# Refresh the statistics and rebuild the indexes. Each statement has its own -c,
+# because Postgres refuses VACUUM inside the transaction that one -c makes of several
+docker exec life-dev-postgres psql -U postgres -d life \
+  -c 'VACUUM ANALYZE' \
+  -c 'REINDEX DATABASE life'
 ```
 
 ### Database Reset: Stale Connections
@@ -411,39 +412,35 @@ db_uri = "postgresql://user@host:5432/db?sslmode=require&sslcert=client.crt&sslk
 
 **Backup Creation:**
 
+These act on the dev stack's Postgres and write to `life-backups/` in the
+checkout, which is gitignored.
+
 ```bash
+mkdir -p life-backups
+
 # Create backup with custom format
-docker compose exec postgres pg_dump \
-  -U life \
-  -d life \
-  -f /backup/life_$(date +%Y%m%d_%H%M%S).dump \
-  --format=custom \
-  --verbose
+docker exec life-dev-postgres pg_dump -U postgres -d life --format=custom \
+  > life-backups/life_$(date +%Y%m%d_%H%M%S).dump
 
 # Create SQL backup
-docker compose exec postgres pg_dump \
-  -U life \
-  -d life \
-  -f /backup/life_$(date +%Y%m%d_%H%M%S).sql \
-  --verbose
+docker exec life-dev-postgres pg_dump -U postgres -d life \
+  > life-backups/life_$(date +%Y%m%d_%H%M%S).sql
 ```
 
 **Backup Restoration:**
 
-```bash
-# Restore from custom format
-docker compose exec postgres pg_restore \
-  -U life \
-  -d life_restored \
-  --clean --create \
-  --verbose \
-  /backup/life_20231201_120000.dump
+Restore into a new database beside `life`, so the one in use stays as it is:
 
-# Restore from SQL
-docker compose exec postgres psql \
-  -U life \
-  -d life_restored \
-  -f /backup/life_20231201_120000.sql
+```bash
+docker exec life-dev-postgres createdb -U postgres life_restored
+
+# Restore from custom format
+docker exec -i life-dev-postgres pg_restore -U postgres -d life_restored \
+  < life-backups/life_20231201_120000.dump
+
+# Or restore from SQL
+docker exec -i life-dev-postgres psql -U postgres -d life_restored \
+  < life-backups/life_20231201_120000.sql
 ```
 
 ## Monitoring and Diagnosis

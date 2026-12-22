@@ -72,14 +72,14 @@ networks:
 **Debugging Steps:**
 
 ```bash
-# Check service connectivity
-docker compose exec api ping postgres
+# Check that the service name resolves
+docker exec life-dev-api getent hosts postgres
 
 # Verify environment variables
-docker compose exec api env | grep DATABASE
+docker exec life-dev-api env | grep POSTGRES
 
-# Check port availability
-docker compose exec api nc -zv postgres 5432
+# Check that Postgres accepts connections
+docker exec life-dev-api pg_isready -h postgres -p 5432
 ```
 
 ### Containers on Newer Networks Have No Internet (Dual iptables Backends)
@@ -402,19 +402,19 @@ services:
 ### Container Inspection
 
 ```bash
-# Check running containers
-docker compose ps
+# Check the dev stack's containers
+./ops/lifeops dev status
 
 # View logs
-docker compose logs api
-docker compose logs -f --tail=100 api
+./ops/lifeops dev logs api
+./ops/lifeops dev logs api --tail=100
 
 # Execute commands in container
-docker compose exec api bash
-docker compose exec api uv run python -c "import sys; print(sys.path)"
+docker exec -it life-dev-api bash
+docker exec life-dev-api python -c "import sys; print(sys.path)"
 
 # Inspect container configuration
-docker inspect $(docker compose ps -q api)
+docker inspect life-dev-api
 ```
 
 ### Network Debugging
@@ -423,19 +423,19 @@ docker inspect $(docker compose ps -q api)
 # List networks
 docker network ls
 
-# Inspect network configuration
-docker network inspect life_default
+# Inspect the dev stack's network
+docker network inspect life-dev_default
 
 # Test connectivity between services
-docker compose exec api ping postgres
-docker compose exec api nc -zv postgres 5432
+docker exec life-dev-api getent hosts postgres
+docker exec life-dev-api pg_isready -h postgres -p 5432
 ```
 
 ### Build Debugging
 
 ```bash
 # Build with verbose output
-docker compose build --progress=plain --no-cache
+docker build --target=development --progress=plain --no-cache .
 
 # Build specific stage
 docker build --target=development .

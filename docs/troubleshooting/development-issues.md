@@ -129,7 +129,7 @@ sudo systemctl enable docker
 ls -la .env*
 
 # Verify environment variables are loaded
-docker compose exec api env | grep -i postgres
+docker exec life-dev-api env | grep -i postgres
 ```
 
 **Resolution:**
@@ -329,10 +329,13 @@ so starting it brings up Postgres first.
 
 1. **Clean up logs:**
 
+Docker rotates each dev container's log itself, at the limits its `logging:` block
+in `docker-compose.dev.yml` sets. Removing the containers deletes their logs:
+
 ```bash
-# Rotate log files
-docker compose logs --no-color > logs/app.log
-docker compose down
+# Keep a copy of one container's log, then remove the containers
+docker logs life-dev-api > api.log 2>&1
+./ops/lifeops dev stop
 docker system prune -f
 ```
 
@@ -393,13 +396,10 @@ logger.debug(f"Database host: {settings.postgres.host}")
 
 ```bash
 # Get shell in running container
-docker compose exec api bash
+docker exec -it life-dev-api bash
 
-# Run container with override
-docker compose run --rm api bash
-
-# Debug specific service
-docker compose run --rm --entrypoint="" api bash
+# Or in a new container, when the api's own will not stay up
+docker compose --project-name life-dev -f docker-compose.dev.yml run --rm api bash
 ```
 
 ### Network Debugging
@@ -411,10 +411,10 @@ docker compose run --rm --entrypoint="" api bash
 curl http://localhost:8000/health
 
 # Test container to container
-docker compose exec api curl http://api:8000/health
+docker exec life-dev-api curl http://api:8000/health
 
 # Check DNS resolution
-docker compose exec api nslookup postgres
+docker exec life-dev-api getent hosts postgres
 ```
 
 ## Environment Validation Script
@@ -464,7 +464,7 @@ def check_docker_compose() -> bool:
     """Check if Docker Compose services can start."""
     try:
         result = subprocess.run(
-            ["docker-compose", "config"],
+            ["docker", "compose", "-f", "docker-compose.dev.yml", "config", "--quiet"],
             capture_output=True,
             text=True
         )
@@ -487,7 +487,6 @@ def main():
         (lambda: check_command("python3", "Python"), "Python 3"),
         (lambda: check_command("uv", "UV Package Manager"), "UV"),
         (lambda: check_command("docker", "Docker"), "Docker"),
-        (lambda: check_command("docker-compose", "Docker Compose"), "Docker Compose"),
         (lambda: check_command("git", "Git"), "Git"),
 
         # Configuration files
@@ -574,7 +573,7 @@ Keep these handy for daily development:
 ./ops/lifeops test run
 
 # Access application shell
-docker compose exec api bash
+docker exec -it life-dev-api bash
 
 # Install new package, then rebuild so the container picks it up
 uv add package-name
@@ -587,10 +586,12 @@ uv add package-name
 uv run ruff format life/
 uv run ruff check --fix life/
 
-# Stop all services
-docker compose down
+# Stop all services, keeping the database
+./ops/lifeops dev stop
 
 # Clean up Docker resources
 docker system prune -f
-docker compose down -v  # Remove volumes too
+
+# Wipe the dev volumes, database included, then rebuild, migrate and seed
+./ops/lifeops dev rebuild --volumes
 ```
