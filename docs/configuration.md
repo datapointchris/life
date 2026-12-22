@@ -9,7 +9,7 @@ optional key carries its default in `config.py`.
 
 Before building it, `get_settings()` checks where the environment
 `detect_environment()` picks is configured from. That is an explicit
-`ENVIRONMENT` first, then `testing` under pytest, then the `ENVIRONMENT` a
+`LIFE_ENVIRONMENT` first, then `testing` under pytest, then the `LIFE_ENVIRONMENT` a
 `.env` sets, then `development`.
 
 | Environment                 | Configured from                                             | Without it                                                                               |

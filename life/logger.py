@@ -4,7 +4,7 @@ All logs go to stderr, where Docker's logging driver keeps them for the host's l
 Configuration is controlled by environment variables:
 - LOG_FORMAT: 'console' (default) or 'json'
 - LOG_LEVEL: 'DEBUG' (default), 'INFO', 'WARNING', 'ERROR', 'CRITICAL'
-- LOG_COLORS: 'auto' (default), 'true', 'false'
+- LIFE_LOG_COLORS: 'auto' (default), 'true', 'false'
 
 Note: 304 redirect filtering is handled by app.middleware.RequestLoggingMiddleware,
 not by the logging configuration.
@@ -23,13 +23,13 @@ from structlog.typing import Processor
 
 LOG_FORMAT = os.environ.get('LOG_FORMAT', 'console')
 LOG_LEVEL = os.environ.get('LOG_LEVEL', 'DEBUG')
-LOG_COLORS = os.environ.get('LOG_COLORS', 'auto')
+LOG_COLORS = os.environ.get('LIFE_LOG_COLORS', 'auto')
 
 
 def use_colors() -> bool:
     """Determine if colors should be used in console output.
 
-    LOG_COLORS env var controls this:
+    LIFE_LOG_COLORS env var controls this:
     - 'true': Force colors on (useful in Docker where TTY detection fails)
     - 'false': Force colors off
     - 'auto': Use TTY detection

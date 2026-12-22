@@ -31,10 +31,10 @@ Without a check, any host that reaches the API with life's Host header would
 be the person, and would spend model calls as them. A LAN host can reach the
 host the edge proxies to, so the edge marks what it sends. After ForwardAuth
 passes a browser request, the edge's `life-edge-secret` middleware adds
-`Life-Edge-Secret`. `caller` compares it with `EDGE_SECRET` through
+`Life-Edge-Secret`. `caller` compares it with `LIFE_EDGE_SECRET` through
 `hmac.compare_digest`, and answers 401 when it is missing or wrong.
 
-- **Production refuses to start without `EDGE_SECRET`**, because every browser
+- **Production refuses to start without `LIFE_EDGE_SECRET`**, because every browser
   request would then answer 401.
 - **The edge's bearer and protected-resource routers send no secret.** A bearer
   request is judged by its token alone, and `/.well-known/oauth-protected-resource`
@@ -42,7 +42,7 @@ passes a browser request, the edge's `life-edge-secret` middleware adds
 - **`/health` and `/ready` take no caller**, so the container's probes need no secret.
 - **The dev and test stacks' Vite dev server sends a test value** on each
   request it proxies to the API (`web/vite.config.ts`). It reads the web
-  container's `EDGE_SECRET`, which compose fills from the dev `.env` or
+  container's `LIFE_EDGE_SECRET`, which compose fills from the dev `.env` or
   `tests/testing.env`.
 
 ## A token is verified here, not at the edge
@@ -85,7 +85,7 @@ meets ForwardAuth.
 ## The person's row must exist before the API starts
 
 The database's initialization, `insert_person` in
-`life/database/initialization.py`, seeds the users row from `PERSON_EMAIL` when
+`life/database/initialization.py`, seeds the users row from `LIFE_PERSON_EMAIL` when
 the table is empty, writing only its `name` and `email`. `the_person` in
 `life/person.py` reads the table's lowest-id row, for `caller` and for the job
 queue's daily tasks alike. The API's lifespan raises `PersonMissing` on an empty

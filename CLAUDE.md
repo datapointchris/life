@@ -33,7 +33,7 @@ Nothing changes production but a release. `kubectl` reads the namespace where th
 
 ### Authentication
 
-**One person, behind the edge.** `caller` in `life/api/caller.py` is every router's dependency, and decides who each request is. A request with no `Authorization` header is the person (`life.person.the_person`), only when it carries the `Life-Edge-Secret` that matches `EDGE_SECRET`. Otherwise it answers 401. A `life-cli-` token is the same person, and a `life-svc-` token a `ScopedClient`. No code reads `Remote-User`, `Remote-Email` or any other header naming a user. `PERSON_EMAIL` names the row only when initialization seeds an empty table. The API refuses to start on an empty users table, and in production without `EDGE_SECRET` or on any database error. Outside production, a database not yet migrated starts the API, and the initialization after it seeds the row. `docs/authentication-architecture.md` has the rest.
+**One person, behind the edge.** `caller` in `life/api/caller.py` is every router's dependency, and decides who each request is. A request with no `Authorization` header is the person (`life.person.the_person`), only when it carries the `Life-Edge-Secret` that matches `LIFE_EDGE_SECRET`. Otherwise it answers 401. A `life-cli-` token is the same person, and a `life-svc-` token a `ScopedClient`. No code reads `Remote-User`, `Remote-Email` or any other header naming a user. `LIFE_PERSON_EMAIL` names the row only when initialization seeds an empty table. The API refuses to start on an empty users table, and in production without `LIFE_EDGE_SECRET` or on any database error. Outside production, a database not yet migrated starts the API, and the initialization after it seeds the row. `docs/authentication-architecture.md` has the rest.
 
 **Authelia (Production):** ForwardAuth on the `ichrisbirch.com` and `life.ichrisbirch.com` routes passes each browser session, and the edge then adds `Life-Edge-Secret`. Each host's bearer router carries a request holding an `Authorization` header past ForwardAuth, so the `life` CLI targets `https://life.ichrisbirch.com` and only bearer requests skip the edge. That address is the `api` key of the CLI's config file.
 
@@ -51,7 +51,7 @@ The mapping passes `StateDir` explicitly rather than taking goclilogin's default
 
 **Vue (Production):** Same-origin proxy — Vue calls `/api/v1/...`, and the web container's Caddy forwards `/api/*` to FastAPI unchanged. No CORS needed.
 
-**Vue (Dev and test):** Same-origin, as in production — Vue calls `/api/v1/...`, and the Vite dev server proxies `/api/*`, `/.well-known/*` and `/health` to FastAPI. The proxy adds `Life-Edge-Secret` from the web container's `EDGE_SECRET`, which compose fills from the dev `.env` or `tests/testing.env`. No Traefik runs in either stack.
+**Vue (Dev and test):** Same-origin, as in production — Vue calls `/api/v1/...`, and the Vite dev server proxies `/api/*`, `/.well-known/*` and `/health` to FastAPI. The proxy adds `Life-Edge-Secret` from the web container's `LIFE_EDGE_SECRET`, which compose fills from the dev `.env` or `tests/testing.env`. No Traefik runs in either stack.
 
 **A cross-site write answers 403.** `RefuseCrossSiteWriteMiddleware` refuses a write whose `Sec-Fetch-Site` or `Origin` marks it cross-site, as Go's `CrossOriginProtection` does, because the edge's cookie rides on a form posted from any site. Every environment's page writes from the API's own origin, so no origin is trusted beyond it.
 
@@ -59,7 +59,7 @@ The mapping passes `StateDir` explicitly rather than taking goclilogin's default
 
 ### Configuration & Secrets
 
-- Development loads a `.env` file via `python-dotenv` and sets `ENVIRONMENT=development`. Production reads no `.env`: its pods set every key, `ENVIRONMENT=production` among them. `testing` never reads a `.env`: importing the `tests` package loads the committed `tests/testing.env`, and the test stack's compose file passes it to each container. Every value in it was made for the tests. The process environment overrides any file.
+- Development loads a `.env` file via `python-dotenv` and sets `LIFE_ENVIRONMENT=development`. Production reads no `.env`: its pods set every key, `LIFE_ENVIRONMENT=production` among them. `testing` never reads a `.env`: importing the `tests` package loads the committed `tests/testing.env`, and the test stack's compose file passes it to each container. Every value in it was made for the tests. The process environment overrides any file.
 - Production's secrets live in the cluster, and no file in this repo holds them.
 - **The API logs in to Postgres as `life_app`, and only the migrations as `life`, the owner.** `life_app` holds DML on every table and no DDL, and reads the audit trail without writing it. `life/database/roles.sql` converges both roles as the superuser for pytest and the test stack, through `life/database/roles.py`. On the cluster the database's own reconciler converges the same two roles. The owner's login reaches only the migration Job, and no API pod holds it.
 
@@ -313,7 +313,7 @@ Unit tests mock the API with `vi.mock`; E2E drives the test stack's one origin, 
 
 Python logs through structlog into the stdlib root logger, which writes to stderr alone.
 The container runtime keeps that output. In production the cluster's log collector reads it from there.
-`LOG_FORMAT` (`console`/`json`), `LOG_LEVEL` and `LOG_COLORS` configure the logger.
+`LOG_FORMAT` (`console`/`json`), `LOG_LEVEL` and `LIFE_LOG_COLORS` configure the logger.
 A request's `request_id` is its trace ID, echoed as `X-Request-ID`, and every line written inside a span carries `trace_id` and `span_id`.
 The API starts under `opentelemetry-instrument` in production and dev, which loads `life/opentelemetry_distro.py` through this package's entry points. A process with no `OTEL_EXPORTER_OTLP_ENDPOINT` instruments nothing and exports nothing. `docs/logging-configuration.md` § "Traces" has the variables.
 Dev sends to its own `otel-collector` service, which prints each span in its log, or forwards where `LIFE_OTEL_FORWARD_ENDPOINT` names. `docs/logging-configuration.md` § "The dev stack's Collector" has the rest.

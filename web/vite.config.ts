@@ -8,7 +8,7 @@ import { fileURLToPath, URL } from 'node:url'
 // sends to the API. It also adds the Life-Edge-Secret that production's edge
 // adds after its login, so each request runs as the person.
 const apiUpstream = `http://${process.env.LIFE_API_UPSTREAM || 'api:8000'}`
-const edgeSecret = process.env.EDGE_SECRET
+const edgeSecret = process.env.LIFE_EDGE_SECRET
 const toTheApi: ProxyOptions = {
   target: apiUpstream,
   headers: edgeSecret ? { 'Life-Edge-Secret': edgeSecret } : {},

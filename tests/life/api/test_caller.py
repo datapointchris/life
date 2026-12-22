@@ -156,7 +156,7 @@ def test_production_refuses_to_start_without_an_edge_secret():
     settings = get_test_runner_settings()
     settings.ENVIRONMENT = 'production'
     settings.auth.edge_secret = None
-    with pytest.raises(RuntimeError, match='EDGE_SECRET'):
+    with pytest.raises(RuntimeError, match='LIFE_EDGE_SECRET'):
         create_api(settings)
 
 

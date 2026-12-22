@@ -5,7 +5,7 @@ environments only — production is rejected outright, and each env is pinned
 to its expected host:port so a misconfigured `.env` can't target the wrong DB.
 
 Usage:
-    ENVIRONMENT=development python -m life.database.reset_database
+    LIFE_ENVIRONMENT=development python -m life.database.reset_database
 
 The test stack publishes no ports, so its reset runs inside its api container,
 where `postgres:5432` is the stack's own database: `lifeops testing db reset`.
@@ -32,11 +32,11 @@ ALLOWED_ENVIRONMENTS = {
 
 
 def main():
-    env = os.environ.get('ENVIRONMENT', '')
+    env = os.environ.get('LIFE_ENVIRONMENT', '')
 
     if env not in ALLOWED_ENVIRONMENTS:
         print(
-            f'SAFETY CHECK FAILED: ENVIRONMENT must be one of {sorted(ALLOWED_ENVIRONMENTS)}, got {env!r}',
+            f'SAFETY CHECK FAILED: LIFE_ENVIRONMENT must be one of {sorted(ALLOWED_ENVIRONMENTS)}, got {env!r}',
             file=sys.stderr,
         )
         sys.exit(1)

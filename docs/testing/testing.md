@@ -24,15 +24,15 @@ ends, so nothing needs starting first. The e2e suite is
 `./ops/lifeops test e2e`, which starts this checkout's test stack if it is down.
 [Test Environment](environment.md) covers both.
 
-`test run` exports `ENVIRONMENT=testing` itself, so nothing is needed from the
+`test run` exports `LIFE_ENVIRONMENT=testing` itself, so nothing is needed from the
 shell.
 
-Running pytest by hand, leave `ENVIRONMENT` unset. `detect_environment` in
+Running pytest by hand, leave `LIFE_ENVIRONMENT` unset. `detect_environment` in
 `life/config.py` returns `testing` when pytest is in `sys.modules`. An
-`ENVIRONMENT` already exported in your shell outranks that check, and every
+`LIFE_ENVIRONMENT` already exported in your shell outranks that check, and every
 test calling `get_settings()` directly then gets that environment's settings.
 
-`test_settings` is not a defense against this. It sets `ENVIRONMENT` on the copy
+`test_settings` is not a defense against this. It sets `settings.ENVIRONMENT` on the copy
 it builds, never on the cached object `get_settings()` returns.
 [Testing Configuration](test_configuration.md) covers what it does override.
 

@@ -6,15 +6,15 @@
 #
 # - A ConfigMap named life-settings, holding every setting life/config.py reads
 #   as an environment variable, except the Postgres login and the three
-#   secrets below. ENVIRONMENT, PERSON_EMAIL, PUBLIC_URL and
+#   secrets below. LIFE_ENVIRONMENT, LIFE_PERSON_EMAIL, PUBLIC_URL and
 #   OTEL_EXPORTER_OTLP_ENDPOINT are among them.
 # - A Secret named postgres-app, holding the Postgres login as POSTGRES_HOST,
 #   POSTGRES_PORT, POSTGRES_USERNAME, POSTGRES_PASSWORD and POSTGRES_DB, for
 #   role life_app. It reads and writes every table and changes no schema. The
 #   migration Job alone logs in as the owner.
-# - A Secret named life-secrets, holding AI_ANTHROPIC_OAUTH_TOKEN,
-#   YPL_CLIENT_SECRET and EDGE_SECRET. Production refuses to start without
-#   EDGE_SECRET.
+# - A Secret named life-secrets, holding LIFE_AI_ANTHROPIC_OAUTH_TOKEN,
+#   YPL_CLIENT_SECRET and LIFE_EDGE_SECRET. Production refuses to start without
+#   LIFE_EDGE_SECRET.
 # - A route for /health and /ready on each of life's hosts, ranked above
 #   life-web's catch-all, for a reader outside the cluster. life-web's Caddy
 #   would answer /ready with the page. The kubelet probes the pod directly.

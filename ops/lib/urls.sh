@@ -12,7 +12,7 @@
 # The host production's page and API answer on. The Vue app and the API share
 # life.<domain>, which the bare domain also serves.
 # Globals:
-#   DOMAIN - defaults to ichrisbirch.com when unset
+#   LIFE_DOMAIN - defaults to ichrisbirch.com when unset
 # Arguments:
 #   $1 - environment: prod
 #   $2 - service: api or app
@@ -22,7 +22,7 @@
 #   1 for any other environment or service, having written nothing
 life_service_host() {
   case "$1:$2" in
-    prod:app | prod:api) echo "life.${DOMAIN:-ichrisbirch.com}" ;;
+    prod:app | prod:api) echo "life.${LIFE_DOMAIN:-ichrisbirch.com}" ;;
     *) return 1 ;;
   esac
 }

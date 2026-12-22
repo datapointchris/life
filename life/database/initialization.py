@@ -201,7 +201,7 @@ def create_tables(settings, use_alembic: bool = True) -> None:
 
 
 def insert_person(session: Session, settings) -> None:
-    """Seed the person's users row from `PERSON_EMAIL`, where the table holds no row."""
+    """Seed the person's users row from `LIFE_PERSON_EMAIL`, where the table holds no row."""
     email = settings.auth.person_email
     if session.scalars(select(User.id).limit(1)).first() is not None:
         logger.info('person_exists')
@@ -232,7 +232,7 @@ def main():
         '--env',
         type=str,
         choices=['development', 'testing', 'production'],
-        help='Environment to initialize; sets ENVIRONMENT before settings load from .env or the process environment',
+        help='Environment to initialize; sets LIFE_ENVIRONMENT before settings load from .env or the process environment',
     )
     parser.add_argument(
         '--no-alembic', action='store_true', help='Use Base.metadata.create_all() instead of Alembic migrations to create tables'
@@ -247,7 +247,7 @@ def main():
     args = parser.parse_args()
 
     if args.env:
-        os.environ['ENVIRONMENT'] = args.env
+        os.environ['LIFE_ENVIRONMENT'] = args.env
         logger.info('environment_set', environment=args.env)
 
     # Override database connection settings if provided - BEFORE importing settings

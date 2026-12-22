@@ -416,7 +416,7 @@ function test-run() {
       ;;
   esac
   cd "$LIFE_HOME" || exit
-  export ENVIRONMENT=testing
+  export LIFE_ENVIRONMENT=testing
   mkdir -p "$TEST_REPORTS_DIR"
 
   echo ""

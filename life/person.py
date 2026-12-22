@@ -1,6 +1,6 @@
 """The one person life serves: the lowest-id users row.
 
-`PERSON_EMAIL` only names the row a fresh database is seeded with. A test
+`LIFE_PERSON_EMAIL` only names the row a fresh database is seeded with. A test
 database holds a login beside it, and the person is the row seeded first.
 
 The API's `caller` and the queue's daily tasks both read the person here, so a

@@ -27,7 +27,7 @@ def main():
 
     args = parser.parse_args()
 
-    os.environ['ENVIRONMENT'] = args.env
+    os.environ['LIFE_ENVIRONMENT'] = args.env
 
     settings = get_settings()
     only = args.only.split(',') if args.only else None

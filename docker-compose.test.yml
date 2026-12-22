@@ -92,12 +92,10 @@ services:
       --log-level debug
       --no-access-log
     environment:
-      - ENVIRONMENT=testing
-      - FASTAPI_DEBUG=False
-      - FASTAPI_TESTING=True
+      - LIFE_ENVIRONMENT=testing
       - LOG_FORMAT=${LOG_FORMAT:-json}
       - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
-      - LOG_COLORS=${LOG_COLORS:-true}
+      - LIFE_LOG_COLORS=${LIFE_LOG_COLORS:-true}
     volumes:
       - .:/app
       - /app/.venv
@@ -135,7 +133,7 @@ services:
     command: sh -c "npm install && npm run dev"
     environment:
       - LIFE_API_UPSTREAM=api:8000
-      - EDGE_SECRET=${EDGE_SECRET:?tests/testing.env names the EDGE_SECRET the API checks}
+      - LIFE_EDGE_SECRET=${LIFE_EDGE_SECRET:?tests/testing.env names the LIFE_EDGE_SECRET the API checks}
       # A name that never resolves, so a test page opened from the host posts
       # to no Collector. e2e/telemetry.spec.ts answers the posts with page.route.
       - VITE_OTEL_ENDPOINT=http://otlp.invalid

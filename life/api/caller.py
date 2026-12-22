@@ -117,7 +117,7 @@ def refuse_to_start_without_the_person(settings: Settings) -> None:
 def refuse_without_edge_secret(request: Request, settings: Settings) -> None:
     """401 for a request the edge did not send, which carries no `Life-Edge-Secret` or the wrong one.
 
-    With no `EDGE_SECRET` configured every such request is refused, and only a
+    With no `LIFE_EDGE_SECRET` configured every such request is refused, and only a
     bearer gets in. Production refuses to start that way.
     """
     presented = request.headers.get(EDGE_SECRET_HEADER)

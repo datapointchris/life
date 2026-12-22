@@ -1,7 +1,7 @@
 """Every call the app makes to Claude.
 
 A call runs the Claude Code CLI that `claude-agent-sdk` bundles, authenticated by
-the subscription OAuth token in `AI_ANTHROPIC_OAUTH_TOKEN`, so it draws on the
+the subscription OAuth token in `LIFE_AI_ANTHROPIC_OAUTH_TOKEN`, so it draws on the
 Claude plan rather than API credits. That token authenticates only through Claude
 Code, which is why the call is a CLI session and not a Messages API request.
 

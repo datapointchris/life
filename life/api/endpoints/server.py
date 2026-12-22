@@ -19,8 +19,8 @@ router = APIRouter()
 def health(settings: Settings = Depends(get_settings)) -> schemas.ServerStats:
     return schemas.ServerStats(
         name=settings.fastapi.title,
-        environment=os.getenv('ENVIRONMENT', 'NOT SET'),
-        api_url=os.getenv('API_URL', 'NOT SET'),
+        environment=settings.ENVIRONMENT,
+        api_url=settings.api_url,
         log_level=os.getenv('LOG_LEVEL', 'NOT SET'),
         server_time=dt.datetime.now(dt.UTC).isoformat(),
     )

@@ -31,8 +31,8 @@ setup() {
   [ -z "$output" ]
 }
 
-@test "DOMAIN overrides the production domain" {
-  DOMAIN=example.com run life_service_url prod api
+@test "LIFE_DOMAIN overrides the production domain" {
+  LIFE_DOMAIN=example.com run life_service_url prod api
   [ "$output" = 'https://life.example.com' ]
 }
 

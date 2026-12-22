@@ -88,12 +88,11 @@ services:
     container_name: life-dev-api
     command: opentelemetry-instrument uvicorn life.wsgi_api:api --host 0.0.0.0 --port 8000 --reload --reload-dir life/api --reload-dir life/models --reload-dir life/schemas --log-level debug --no-access-log
     environment:
-      - ENVIRONMENT=development
-      - FASTAPI_DEBUG=True
+      - LIFE_ENVIRONMENT=development
       - PUBLIC_URL=http://127.0.0.1:5173
       - LOG_FORMAT=${LOG_FORMAT:-json}
       - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
-      - LOG_COLORS=${LOG_COLORS:-true}
+      - LIFE_LOG_COLORS=${LIFE_LOG_COLORS:-true}
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
       - OTEL_SERVICE_NAME=life-api
     depends_on:
@@ -117,8 +116,8 @@ services:
         tag: "api-dev"
 
   # The Vite dev server, serving every path on http://127.0.0.1:5173 and
-  # proxying the API's paths to LIFE_API_UPSTREAM with EDGE_SECRET as
-  # Life-Edge-Secret. The dev .env holds the EDGE_SECRET the API checks.
+  # proxying the API's paths to LIFE_API_UPSTREAM with LIFE_EDGE_SECRET as
+  # Life-Edge-Secret. The dev .env holds the LIFE_EDGE_SECRET the API checks.
   web:
     image: node:24-alpine
     container_name: life-dev-web
@@ -126,7 +125,7 @@ services:
     command: sh -c "npm install && npm run dev"
     environment:
       - LIFE_API_UPSTREAM=api:8000
-      - EDGE_SECRET=${EDGE_SECRET:?the dev .env names the EDGE_SECRET the API checks}
+      - LIFE_EDGE_SECRET=${LIFE_EDGE_SECRET:?the dev .env names the LIFE_EDGE_SECRET the API checks}
       - VITE_OTEL_ENDPOINT=http://127.0.0.1:14318
     ports:
       - "127.0.0.1:5173:5173"

@@ -177,7 +177,7 @@ def create_api(settings: Settings) -> FastAPI:
     )
     logger.info('api_initializing')
     if settings.ENVIRONMENT == 'production' and not settings.auth.edge_secret:
-        raise RuntimeError('EDGE_SECRET is unset, so production would refuse every browser request')
+        raise RuntimeError('LIFE_EDGE_SECRET is unset, so production would refuse every browser request')
     logger.info('settings_loaded', settings_type=type(settings).__name__)
     logger.debug('api_config', api_url=settings.api_url)
     for name, database in (('postgres_config', settings.postgres), ('sqlalchemy_config', settings.sqlalchemy)):

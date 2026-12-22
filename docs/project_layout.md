@@ -56,4 +56,4 @@ life/
 
 ## Configuration
 
-Centralized in `life/config.py` with nested Pydantic settings classes. Environment detection via `ENVIRONMENT` variable (`development`, `testing`, `production`).
+Centralized in `life/config.py` with nested Pydantic settings classes. Environment detection via `LIFE_ENVIRONMENT` variable (`development`, `testing`, `production`).

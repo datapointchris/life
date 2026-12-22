@@ -16,7 +16,7 @@ function db-env-vars() {
   local env="$1"
   case "$env" in
     development)
-      export ENVIRONMENT=development
+      export LIFE_ENVIRONMENT=development
       export POSTGRES_HOST=localhost
       export POSTGRES_PORT=5432
       ;;
@@ -91,7 +91,7 @@ function db-reset() {
 
   db-env-vars "$env" || return 1
   echo "${blue}Resetting ${env} database...${reset}"
-  ENVIRONMENT="$env" uv run python -m life.database.reset_database
+  LIFE_ENVIRONMENT="$env" uv run python -m life.database.reset_database
 }
 
 function env-db() {

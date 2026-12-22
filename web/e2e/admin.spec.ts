@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test'
 // by component integration tests in src/views/__tests__/AdminViews.test.ts
 
 // E2E tests run as the person, admin@icb.com, whom tests/testing.env's
-// PERSON_EMAIL names. No page checks for an admin, so the sidebar always links here.
+// LIFE_PERSON_EMAIL names. No page checks for an admin, so the sidebar always links here.
 
 test.describe('Admin Pages', () => {
   test('API calls on the page succeed through the dev server proxy', async ({ page }) => {

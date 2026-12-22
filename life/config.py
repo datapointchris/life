@@ -14,8 +14,8 @@ logger = structlog.get_logger()
 class AISettings:
     class AnthropicSettings:
         def __init__(self) -> None:
-            self.oauth_token: str = os.environ.get('AI_ANTHROPIC_OAUTH_TOKEN', '')
-            self.model: str = os.environ.get('AI_ANTHROPIC_DEFAULT_MODEL', 'claude-haiku-4-5')
+            self.oauth_token: str = os.environ.get('LIFE_AI_ANTHROPIC_OAUTH_TOKEN', '')
+            self.model: str = os.environ.get('LIFE_AI_ANTHROPIC_DEFAULT_MODEL', 'claude-haiku-4-5')
 
     class PromptSettings:
         PROMPT_DIR = find_project_root() / 'life' / 'ai' / 'prompts'
@@ -44,8 +44,8 @@ class AuthSettings:
     """
 
     def __init__(self) -> None:
-        self.person_email: str = os.environ['PERSON_EMAIL']
-        self.edge_secret: str | None = os.environ.get('EDGE_SECRET') or None
+        self.person_email: str = os.environ['LIFE_PERSON_EMAIL']
+        self.edge_secret: str | None = os.environ.get('LIFE_EDGE_SECRET') or None
 
 
 class OIDCSettings:
@@ -72,8 +72,8 @@ class YplSettings:
 
 class FastAPISettings:
     def __init__(self) -> None:
-        self.host: str = os.environ['FASTAPI_HOST']
-        self.port: int = int(os.environ['FASTAPI_PORT'])
+        self.host: str = os.environ['LIFE_FASTAPI_HOST']
+        self.port: int = int(os.environ['LIFE_FASTAPI_PORT'])
         # The address the edge serves this API at, which its RFC 9728 metadata names.
         # Unset, the API serves no metadata: a default would describe some other deployment.
         # A CLI compares the document's resource with its own URL stripped of a trailing
@@ -81,7 +81,7 @@ class FastAPISettings:
         self.public_url: str | None = (os.environ.get('PUBLIC_URL') or '').rstrip('/') or None
         self.title: str = 'Life API'
         self.description: str = """## Backend API for Life"""
-        _protocol = os.environ['PROTOCOL']
+        _protocol = os.environ['LIFE_PROTOCOL']
         self.allowed_origins: list[str] = [
             '127.0.0.1',
             'https://ichrisbirch.com',
@@ -137,10 +137,10 @@ class SQLAlchemySettings:
 class Settings:
     def __init__(self):
         self.name: str = 'life'
-        self.ENVIRONMENT: str = os.environ['ENVIRONMENT']
+        self.ENVIRONMENT: str = os.environ['LIFE_ENVIRONMENT']
         self.global_timezone = 'US/Eastern'
-        self.protocol = os.environ['PROTOCOL']
-        self.domain: str = os.environ.get('DOMAIN', 'ichrisbirch.com')
+        self.protocol = os.environ['LIFE_PROTOCOL']
+        self.domain: str = os.environ.get('LIFE_DOMAIN', 'ichrisbirch.com')
 
         self.ai = AISettings()
         self.auth = AuthSettings()
@@ -165,12 +165,12 @@ def detect_environment() -> str:
     """Detect environment with sensible defaults for development.
 
     Priority:
-    1. Explicit ENVIRONMENT env var (highest priority)
+    1. Explicit LIFE_ENVIRONMENT env var (highest priority)
     2. Auto-detect pytest (before .env to ensure tests use 'testing')
-    3. ENVIRONMENT from .env file if it exists
+    3. LIFE_ENVIRONMENT from .env file if it exists
     4. Default to 'development'
     """
-    if env := os.environ.get('ENVIRONMENT'):
+    if env := os.environ.get('LIFE_ENVIRONMENT'):
         return env
 
     if 'pytest' in sys.modules:
@@ -178,7 +178,7 @@ def detect_environment() -> str:
 
     if ENV_FILE.exists():
         dotenv.load_dotenv(ENV_FILE)
-        if env := os.environ.get('ENVIRONMENT'):
+        if env := os.environ.get('LIFE_ENVIRONMENT'):
             return env
 
     return 'development'
@@ -188,7 +188,7 @@ def detect_environment() -> str:
 @functools.cache
 def get_settings():
     env = detect_environment()
-    os.environ['ENVIRONMENT'] = env
+    os.environ['LIFE_ENVIRONMENT'] = env
 
     # A test run is configured by whatever starts it, never by a checkout's .env, which on a
     # workstation is the development one. The test suite loads its own configuration as it is

@@ -1240,18 +1240,18 @@ jobs:
       - name: Write the API's environment
         run: |
           cat > "$RUNNER_TEMP/api.env" <<'EOF'
-          ENVIRONMENT=production
+          LIFE_ENVIRONMENT=production
           POSTGRES_HOST=postgres
           POSTGRES_PORT=5432
           POSTGRES_DB=life
           POSTGRES_USERNAME=postgres
           POSTGRES_PASSWORD=ci-postgres
-          FASTAPI_HOST=0.0.0.0
-          FASTAPI_PORT=8000
-          PROTOCOL=http
-          PERSON_EMAIL=person@example.com
-          EDGE_SECRET=ci-edge-secret
-          DOMAIN=localhost
+          LIFE_FASTAPI_HOST=0.0.0.0
+          LIFE_FASTAPI_PORT=8000
+          LIFE_PROTOCOL=http
+          LIFE_PERSON_EMAIL=person@example.com
+          LIFE_EDGE_SECRET=ci-edge-secret
+          LIFE_DOMAIN=localhost
           EOF
 
       # The production API refuses to start on a database with no users row.

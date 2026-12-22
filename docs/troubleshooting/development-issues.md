@@ -176,7 +176,7 @@ from typing import Literal
 class Settings:
     def __init__(self):
         self.environment: Literal["development", "testing", "production"] = \
-            os.environ["ENVIRONMENT"]
+            os.environ["LIFE_ENVIRONMENT"]
 
         # Environment-specific settings
         if self.environment == "testing":

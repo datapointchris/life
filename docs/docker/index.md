@@ -45,7 +45,7 @@ Nothing deploys by hand.
 
 ## Configuration
 
-Dev loads the checkout's `.env` and sets `ENVIRONMENT=development`.
+Dev loads the checkout's `.env` and sets `LIFE_ENVIRONMENT=development`.
 `.env.example` lists the keys. The test stack reads the committed
 `tests/testing.env`. Production's pods take every key from the cluster. See
 [Configuration](../configuration.md).

@@ -121,12 +121,10 @@ Test environment logging is configured in `docker-compose.test.yml`:
 services:
   api:
     environment: !override
-      - ENVIRONMENT=testing
-      - FASTAPI_DEBUG=False
-      - FASTAPI_TESTING=True
+      - LIFE_ENVIRONMENT=testing
       - LOG_FORMAT=${LOG_FORMAT:-json}
       - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
-      - LOG_COLORS=${LOG_COLORS:-true}
+      - LIFE_LOG_COLORS=${LIFE_LOG_COLORS:-true}
 ```
 
 ### Log Level for Tests

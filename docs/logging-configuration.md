@@ -9,7 +9,7 @@ The life application uses **structlog**, rendered through the stdlib root logger
 ```python
 LOG_FORMAT = os.environ.get('LOG_FORMAT', 'console')
 LOG_LEVEL = os.environ.get('LOG_LEVEL', 'DEBUG')
-LOG_COLORS = os.environ.get('LOG_COLORS', 'auto')
+LOG_COLORS = os.environ.get('LIFE_LOG_COLORS', 'auto')
 ```
 
 ## Environment Variables
@@ -53,7 +53,7 @@ Controls which log messages are output.
 | `ERROR` | Failures requiring attention (API errors, DB errors) |
 | `CRITICAL` | System-level failures (can't connect to DB) |
 
-### LOG_COLORS
+### LIFE_LOG_COLORS
 
 Controls whether colored output is used in console format.
 

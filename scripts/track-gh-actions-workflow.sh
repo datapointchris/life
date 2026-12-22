@@ -6,15 +6,15 @@
 # Release is the default because a push to main runs the validation as a job
 # inside it: release.yml calls validate.yml with `uses:`, and a called workflow
 # produces no run of its own. On a pull request validate.yml runs directly, so
-# set WORKFLOW_NAME=CI to follow that instead.
+# set LIFE_WORKFLOW_NAME=CI to follow that instead.
 
 set -e
 
-WORKFLOW_NAME="${WORKFLOW_NAME:-Release}"
+LIFE_WORKFLOW_NAME="${LIFE_WORKFLOW_NAME:-Release}"
 
 # Function to get the most recent workflow run
 get_latest_run() {
-  gh run list --workflow="$WORKFLOW_NAME" --limit=1 --json databaseId,status,conclusion,url,headBranch,createdAt --jq '.[0]'
+  gh run list --workflow="$LIFE_WORKFLOW_NAME" --limit=1 --json databaseId,status,conclusion,url,headBranch,createdAt --jq '.[0]'
 }
 
 # Function to display run info
@@ -34,7 +34,7 @@ display_run_info() {
   url=$(echo "$run_info" | jq -r '.url')
 
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-  echo "Latest $WORKFLOW_NAME Run"
+  echo "Latest $LIFE_WORKFLOW_NAME Run"
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
   echo "Run ID: $run_id"
   echo "Branch: $branch"
@@ -76,7 +76,7 @@ watch_run() {
 
   while true; do
     local current_info
-    current_info=$(gh run list --workflow="$WORKFLOW_NAME" --limit=1 --json databaseId,status,conclusion --jq '.[0]')
+    current_info=$(gh run list --workflow="$LIFE_WORKFLOW_NAME" --limit=1 --json databaseId,status,conclusion --jq '.[0]')
     local current_id
     current_id=$(echo "$current_info" | jq -r '.databaseId')
     local current_status
@@ -113,7 +113,7 @@ watch_run() {
 
 # Main execution
 main() {
-  echo "Fetching latest '$WORKFLOW_NAME' workflow run..."
+  echo "Fetching latest '$LIFE_WORKFLOW_NAME' workflow run..."
   echo ""
 
   # Check if gh CLI is installed
@@ -134,7 +134,7 @@ main() {
   run_info=$(get_latest_run)
 
   if [ "$run_info" = "null" ] || [ -z "$run_info" ]; then
-    echo "No workflow runs found for '$WORKFLOW_NAME'"
+    echo "No workflow runs found for '$LIFE_WORKFLOW_NAME'"
     exit 1
   fi
 

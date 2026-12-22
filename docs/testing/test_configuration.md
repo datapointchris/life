@@ -68,14 +68,14 @@ production's Caddy does, so a proxy or middleware fault is visible.
 ./ops/lifeops test run tests/life/api/endpoints/test_habits.py -v
 ```
 
-`test run` exports `ENVIRONMENT=testing` and writes its reports to
+`test run` exports `LIFE_ENVIRONMENT=testing` and writes its reports to
 `.test-reports/`.
 
-Running pytest by hand, leave `ENVIRONMENT` unset. `detect_environment` returns
-`testing` when pytest is in `sys.modules`, but an explicit `ENVIRONMENT` is
+Running pytest by hand, leave `LIFE_ENVIRONMENT` unset. `detect_environment` returns
+`testing` when pytest is in `sys.modules`, but an explicit `LIFE_ENVIRONMENT` is
 checked first and wins.
 
-`test_settings` does not protect you from that. It sets `ENVIRONMENT` on its own
+`test_settings` does not protect you from that. It sets `settings.ENVIRONMENT` on its own
 copy. A test calling `get_settings()` directly gets the cached object instead,
 which carries whatever the shell said.
 
