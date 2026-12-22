@@ -166,30 +166,16 @@ services:
 
 **Resolution:**
 
-Create environment-specific configuration:
+Every environment sets the same keys to its own values, and `get_settings()` in
+`life/config.py` reads them. A test run reads only its process environment. Any
+other process also loads `.env` where there is one, and a key already in the
+process environment wins. Print what a process resolved:
 
 ```python
-# life/config.py
-import os
-from typing import Literal
+from life.config import get_settings
 
-class Settings:
-    def __init__(self):
-        self.environment: Literal["development", "testing", "production"] = \
-            os.environ["LIFE_ENVIRONMENT"]
-
-        # Environment-specific settings
-        if self.environment == "testing":
-            self.database_url = os.environ["TEST_DATABASE_URL"]
-            self.debug = True
-        elif self.environment == "production":
-            self.database_url = os.environ["PROD_DATABASE_URL"]
-            self.debug = False
-        else:  # development
-            self.database_url = os.environ["DEV_DATABASE_URL"]
-            self.debug = True
-
-settings = Settings()
+settings = get_settings()
+print(settings.ENVIRONMENT, settings.postgres.host, settings.postgres.database)
 ```
 
 ## IDE and Editor Issues
@@ -399,13 +385,16 @@ Docker picks, so it never takes one from the dev stack.
 # In your application
 import logging
 
+from life.config import get_settings
+
 # Set up debug logging
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 
-# Add debug prints
-logger.debug(f"Settings loaded: {settings}")
-logger.debug(f"Database URL: {settings.database_url}")
+# Add debug prints. settings.postgres.db_uri holds the password, so log the host
+settings = get_settings()
+logger.debug(f"Environment: {settings.ENVIRONMENT}")
+logger.debug(f"Database host: {settings.postgres.host}")
 ```
 
 ### Container Debugging

@@ -220,10 +220,10 @@ for habit in session.scalars(query).all():
 # In database configuration
 from sqlalchemy import create_engine
 
-from life.config import settings
+from life.config import get_settings
 
 engine = create_engine(
-    settings.postgres.db_uri,
+    get_settings().postgres.db_uri,
     pool_size=10,          # Maximum persistent connections
     max_overflow=20,       # Additional overflow connections
     pool_timeout=30,       # Timeout for getting connection
@@ -285,11 +285,12 @@ SELECT * FROM habits WHERE user_id NOT IN (SELECT id FROM users);
 
 ```python
 # Ensure user exists before creating habit
-from life.database import get_sqlalchemy_session
+from life.config import get_settings
+from life.database.session import create_session
 from life.models import User, Habit
 
 def create_habit(user_id: int, habit_data: dict):
-    with get_sqlalchemy_session() as session:
+    with create_session(get_settings()) as session:
         # Verify user exists
         user = session.get(User, user_id)
         if not user:
@@ -454,8 +455,8 @@ Create a database health check script:
 ```python
 # scripts/db_health_check.py
 import sys
-from life.config import settings
-from life.database import get_sqlalchemy_session
+from life.config import get_settings
+from life.database.session import create_session
 from sqlalchemy import text
 
 def check_database_health():
@@ -463,7 +464,7 @@ def check_database_health():
     checks = []
 
     try:
-        with get_sqlalchemy_session() as session:
+        with create_session(get_settings()) as session:
             # Test basic connectivity
             session.execute(text("SELECT 1"))
             checks.append(("Connection", "OK"))

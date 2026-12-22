@@ -245,9 +245,10 @@ services:
 
 ```python
 # In your application startup
-from life.config import settings
+from life.config import get_settings
 
 # Let it fail fast if misconfigured
+settings = get_settings()
 assert settings.postgres.host, "POSTGRES_HOST must be set"
 ```
 
