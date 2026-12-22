@@ -11,9 +11,8 @@ language; the two share no code.
 
 ## What it covers
 
-The apps are `tasks`, `countdowns`, `events`, `habits`, `books`,
-`articles`, `autotasks`, `recipes`, `cooking-techniques` and `strains`. Each
-takes `{list,show,search,create,edit,delete}` plus the verbs its own domain needs
+`life --help` lists the apps, and `life <app> --help` lists the verbs each one
+takes. Beside reading and editing records, an app has the verbs its own domain needs
 — `articles current` and `articles read`, `habits complete` and `habits today`,
 `habits tick` and `untick` with `habits items` for a habit's checklist,
 `tasks snooze`, `pin`, `unpin`, `drop` and `reopen` with `tasks categories` for each
