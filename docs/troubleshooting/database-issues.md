@@ -61,7 +61,7 @@ GRANT ALL PRIVILEGES ON DATABASE life TO life;
 
 **Error Messages:**
 
-- `psycopg.errors.InvalidSchemaName: schema "life_test" does not exist`
+- `psycopg.errors.InvalidSchemaName: schema "habits" does not exist`
 - `sqlalchemy.exc.ProgrammingError: (psycopg.errors.UndefinedTable) relation "users" does not exist`
 
 **Resolution:**
@@ -172,7 +172,7 @@ SELECT pg_reload_conf();
 -- Check for missing indexes
 SELECT schemaname, tablename, attname, n_distinct, correlation
 FROM pg_stats
-WHERE schemaname = 'life_test'
+WHERE schemaname = 'habits'
 ORDER BY n_distinct DESC;
 ```
 
@@ -183,7 +183,7 @@ ORDER BY n_distinct DESC;
 ```sql
 -- Create indexes for frequently queried columns
 CREATE INDEX CONCURRENTLY idx_habits_category_id ON habits.habits(category_id);
-CREATE INDEX CONCURRENTLY idx_completed_complete_date ON habits.completed(complete_date);
+CREATE INDEX CONCURRENTLY idx_completed_completion_date ON habits.completed(completion_date);
 ```
 
 #### 2. Optimize SQLAlchemy Queries
@@ -275,32 +275,32 @@ def habits_in_category_bad(category_id: int):
 
 ```sql
 -- Verify referenced records exist
-SELECT u.id, u.username FROM users u WHERE u.id = 123;
+SELECT id, name FROM habits.categories WHERE id = 123;
 
 -- Check for constraint violations
-SELECT * FROM habits WHERE user_id NOT IN (SELECT id FROM users);
+SELECT * FROM habits.habits WHERE category_id NOT IN (SELECT id FROM habits.categories);
 ```
 
 #### 2. Handle Dependencies in Code
 
 ```python
-# Ensure user exists before creating habit
+# Ensure the category exists before creating the habit
 from life.config import get_settings
 from life.database.session import create_session
-from life.models import User, Habit
+from life.models import Habit, HabitCategory
 
-def create_habit(user_id: int, habit_data: dict):
+def create_habit(category_id: int, name: str) -> int:
     with create_session(get_settings()) as session:
-        # Verify user exists
-        user = session.get(User, user_id)
-        if not user:
-            raise ValueError(f"User {user_id} does not exist")
+        # Verify the category exists
+        category = session.get(HabitCategory, category_id)
+        if not category:
+            raise ValueError(f"Habit category {category_id} does not exist")
 
         # Create habit
-        habit = Habit(user_id=user_id, **habit_data)
+        habit = Habit(name=name, category_id=category_id, is_current=True)
         session.add(habit)
         session.commit()
-        return habit
+        return habit.id
 ```
 
 ### Data Corruption Issues
@@ -312,10 +312,10 @@ def create_habit(user_id: int, habit_data: dict):
 ```sql
 -- Check for data inconsistencies
 SELECT
-    h.id, h.user_id, u.id as actual_user_id
-FROM habits h
-LEFT JOIN users u ON h.user_id = u.id
-WHERE u.id IS NULL;
+    h.id, h.category_id, c.id AS actual_category_id
+FROM habits.habits h
+LEFT JOIN habits.categories c ON h.category_id = c.id
+WHERE c.id IS NULL;
 
 -- Verify constraints
 SELECT conname, contype FROM pg_constraint WHERE contype = 'f';
