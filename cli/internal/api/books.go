@@ -84,6 +84,15 @@ type BookUpdateInput struct {
 	Review         *string  `json:"review,omitempty"`
 }
 
+// BookOwnerships and BookProgresses mirror the names in the book_ownership and
+// book_progress lookup tables, so a flag can be checked and described without a
+// round trip. The API matches a filter by equality and answers a value outside
+// these with an empty list, which reads as an empty catalog.
+var (
+	BookOwnerships = []string{"owned", "to_purchase", "sold", "donated", "rejected"}
+	BookProgresses = []string{"unread", "reading", "read", "abandoned"}
+)
+
 // BookFilter narrows a listing. An empty field is not sent, so the zero value
 // lists everything. A struct rather than positional strings because the filters
 // are same-typed and a call site reading ListBooks(ctx, "", "reading") cannot
