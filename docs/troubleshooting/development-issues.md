@@ -19,9 +19,11 @@ This document covers issues related to setting up and maintaining the developmen
 1. **Verify Python version:**
 
 ```bash
-python --version  # Should be 3.12.x
-which python      # Verify correct Python binary
+uv run python --version
+uv run which python  # Verify correct Python binary
 ```
+
+`requires-python` in `pyproject.toml` is the oldest version that the project accepts.
 
 1. **Install correct Python version:**
 
@@ -186,12 +188,10 @@ print(settings.ENVIRONMENT, settings.postgres.host, settings.postgres.database)
 
 **Resolution:**
 
-1. **Install required extensions:**
+1. **Install the Python extension:**
 
 ```bash
 code --install-extension ms-python.python
-code --install-extension ms-python.pylint
-code --install-extension ms-python.black-formatter
 ```
 
 1. **Configure Python interpreter:**
@@ -199,10 +199,7 @@ code --install-extension ms-python.black-formatter
 ```json
 // .vscode/settings.json
 {
-    "python.defaultInterpreterPath": "./.venv/bin/python",
-    "python.linting.enabled": true,
-    "python.linting.pylintEnabled": true,
-    "python.formatting.provider": "black"
+    "python.defaultInterpreterPath": "./.venv/bin/python"
 }
 ```
 
@@ -276,20 +273,13 @@ git commit --no-verify
 
 **Resolution:**
 
-Create consistent configuration:
+Ruff formats and lints the Python here, and `[tool.ruff]` in `pyproject.toml`
+holds its settings. Turn off any other Python formatter in the editor, then run
+the two hooks that a commit runs:
 
-```toml
-# pyproject.toml
-[tool.black]
-line-length = 88
-target-version = ['py312']
-
-[tool.isort]
-profile = "black"
-line_length = 88
-
-[tool.pylint.messages_control]
-max-line-length = 88
+```bash
+pre-commit run ruff-format --all-files
+pre-commit run ruff-check --all-files
 ```
 
 ## Performance and Resource Issues
@@ -596,9 +586,6 @@ uv add package-name
 # Format and lint
 uv run ruff format life/
 uv run ruff check --fix life/
-
-# Lint code
-uv run pylint life/
 
 # Stop all services
 docker compose down
