@@ -21,13 +21,10 @@ Every set `lifeops` runs is a single file.
 
 ## Services
 
-| Service    | Internal port | Notes           |
-| ---------- | ------------- | --------------- |
-| `postgres` | 5432          | PostgreSQL      |
-| `api`      | 8000          | FastAPI         |
-| `web`      | 5173          | Vite dev server |
+Dev and test run different sets of services. Each compose file defines its own
+set, with the ports that each service publishes.
 
-`api` waits on a health check rather than start order:
+`api` waits for Postgres to pass its health check rather than only to start:
 
 ```yaml
 depends_on:
