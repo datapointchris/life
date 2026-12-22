@@ -18,8 +18,8 @@ the stages.
 | `production`         | `python:3.14-slim-trixie`     | Copied from `production-builder` |
 
 `base` installs the system packages every stage needs, including the
-PostgreSQL 16 client. Debian 12 ships version 15, so the client comes from the
-PostgreSQL project's own apt repository rather than Debian's.
+PostgreSQL 16 client. The client comes from the PostgreSQL project's own apt
+repository rather than Debian's, as the `Dockerfile` sets up.
 
 Dependencies are installed with `uv sync --locked`, against `uv.lock`. Each
 stage mounts `uv.lock` and `pyproject.toml` rather than copying them, then

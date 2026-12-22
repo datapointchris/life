@@ -365,9 +365,9 @@ rg -i postgres .env .env.example tests/testing.env
 
 #### 2. PostgreSQL Version Drift
 
-Every compose file pins `postgres:16-alpine`, and the Dockerfiles install the
-matching `postgresql-client-16`. Debian 12 ships client 15, so that client
-comes from the PostgreSQL project's apt repository rather than Debian's.
+Every compose file pins `postgres:16-alpine`, and the `Dockerfile` installs the
+matching `postgresql-client-16`. That client comes from the PostgreSQL project's
+apt repository rather than Debian's.
 
 A version mismatch means one of those pins was changed alone. `pg_dump` from a
 client older than the server refuses to run, which is where it usually
