@@ -268,13 +268,13 @@ lifeops dev logs [service]              # View logs
 lifeops dev is-ready                    # Quick health check (exit 0/1)
 lifeops dev ensure                      # Start if not running
 lifeops dev docker [service]            # Show merged compose config
-lifeops dev db backup|restore|list|seed|init  # Database commands
+lifeops dev db                          # List the database commands
 
 # Testing
 lifeops testing start|stop|restart|rebuild  # Manage test environment
 lifeops testing status|health               # Check environment
 lifeops testing logs [service]              # View logs
-lifeops testing db backup|restore|list|seed|reset  # Database commands
+lifeops testing db                          # List the database commands
 lifeops test run [path] [args]              # Run pytest
 
 # Tools
