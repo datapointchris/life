@@ -126,8 +126,9 @@ files; everything else is shared plumbing.
   RFC3339 and rejects a bare day, and the client decodes a whole slice in one
   call, so one dated row would fail the entire command.
 - Client methods go through `c.get` / `c.send`; a resource file never touches
-  `http.NewRequest`. `applyLimit(params, limit)` from `list_query.go` puts the
-  cap on, and `applyDateBounds(params, start, end, zone)` the date range.
+  `http.NewRequest`. In `list_query.go`, `applyLimit(params, limit)` puts the
+  cap on and `applyWindow(params, w)` the time window. A column holding calendar
+  days takes `applyDayWindow(params, w, zone)` instead.
 
 ### 2. Commands (`cli/internal/cli/widgets.go`)
 
@@ -167,10 +168,10 @@ and `life/models/strain.py` says which is which and why.
 
 ### 3. Register
 
-`newWidgetsCommand()` in `NewRootCommand` (`cli/internal/cli/root.go`), keeping
-`applyUsageTemplate(root)` last. Add `{"widgets", "list"}` to the roster in
-`cli/internal/cli/limit_test.go`. Update the resource lists in `cli/README.md`
-and in `root.go`'s own `Long`.
+In `NewRootCommand` (`cli/internal/cli/root.go`), add
+`withAPIFlag(newWidgetsCommand())` to the `inGroup` call of the help section it
+belongs under. Add `{"widgets", "list"}` to the roster in
+`cli/internal/cli/limit_test.go`.
 
 ### 4. Tests and verify
 
