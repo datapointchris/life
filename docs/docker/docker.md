@@ -11,11 +11,11 @@ the stages.
 
 | Stage                | From                          | Dependencies installed           |
 | -------------------- | ----------------------------- | -------------------------------- |
-| `base`               | `uv:python3.14-bookworm-slim` | System packages only             |
+| `base`               | `uv:python3.14-trixie-slim`   | System packages only             |
 | `development`        | `base`                        | Everything, including dev        |
 | `testing`            | `base`                        | Production plus the `test` group |
 | `production-builder` | `base`                        | Production only                  |
-| `production`         | `python:3.14-slim-bookworm`   | Copied from `production-builder` |
+| `production`         | `python:3.14-slim-trixie`     | Copied from `production-builder` |
 
 `base` installs the system packages every stage needs, including the
 PostgreSQL 16 client. Debian 12 ships version 15, so the client comes from the
