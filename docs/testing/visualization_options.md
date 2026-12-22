@@ -2,9 +2,13 @@
 
 This document discusses alternatives to Mermaid for creating and visualizing diagrams in documentation, with a focus on options that work well within the Python ecosystem.
 
-## Current Solution: Mermaid
+## Current Solution: Graphviz
 
-[Mermaid](https://mermaid-js.github.io/mermaid/) is currently used for diagrams in our documentation. It offers:
+The docs' diagrams are Graphviz SVGs, which `mkdocs_plugins/diagrams` generates. [Documentation Tools](../documentation_tools.md#diagram-generator) covers running the generator and adding a diagram.
+
+## Mermaid
+
+`mkdocs.yml` also renders [Mermaid](https://mermaid-js.github.io/mermaid/) fences, so a page can hold a diagram as text. Mermaid offers:
 
 - Markdown integration
 - Simple text-based diagram definition
@@ -280,7 +284,7 @@ Based on your requirements:
 2. **For system architecture diagrams**: Use the Diagrams library
 3. **For interactive exploration**: Use NetworkX with Plotly
 
-Graphviz is likely the best all-around solution for replacing the current Mermaid diagrams, as it provides much better automatic layout capabilities while still generating clean SVG output that can be included in documentation.
+Graphviz is the best all-around choice for these docs, as it provides much better automatic layout than Mermaid while generating clean SVG output that can be included in documentation.
 
 ## Getting Started
 
@@ -293,7 +297,7 @@ To begin experimenting with Graphviz (recommended):
    pip install graphviz
    ```
 
-2. Convert one of your existing Mermaid diagrams to Graphviz:
+2. Draw a diagram with `Digraph`:
 
    ```python
    from graphviz import Digraph
