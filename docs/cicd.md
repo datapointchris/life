@@ -22,23 +22,12 @@ commit being released rather than whatever finished CI last.
 
 ### Jobs
 
-```text
-generated from declared components
-├── python      ruff check, ruff format, mypy, pytest
-├── go-cli      build, vet, test, golangci-lint, govulncheck
-├── vue-web     eslint, npm run build (vue-tsc + vite)
-├── terraform   fmt, init, validate, test
-├── shell       shellcheck, shfmt, bats
-└── kubernetes  kustomize build of each path under deploy/, then
-                  kubeconform and kube-linter on what it rendered
+The `jobs:` key of
+[`validate.yml`](https://github.com/datapointchris/life/blob/main/.github/workflows/validate.yml)
+is the list, and each job's `name:` says what it covers.
 
-custom, because no generated block covers them
-├── vue-unit          vitest run
-├── e2e               Playwright inside the test stack's web container
-└── production-build  build the production images and start them
-```
-
-The last three are jobs rather than steps on an existing job. A
+The jobs below its `# > custom:after:all` marker are the ones no generated block
+covers. They are jobs rather than steps on a component's own job. A
 `custom:after:<component>` block is read as far as the next `# generated:`
 marker, which sits below the following job's header — so on any component but
 the last, such a block swallows that header and forge emits it twice.
@@ -113,15 +102,9 @@ Builds and deploys documentation to GitHub Pages.
 
 ### Trigger Conditions
 
-```yaml
-on:
-  push:
-    branches: [main]
-    paths:
-      - 'docs/**'
-      - 'mkdocs.yml'
-      - 'mkdocs_plugins/**'
-```
+The `on:` block of
+[`deploy-docs.yml`](https://github.com/datapointchris/life/blob/main/.github/workflows/deploy-docs.yml)
+says what starts it, and which changed paths count.
 
 ### Custom MkDocs Plugins
 
