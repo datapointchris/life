@@ -140,6 +140,6 @@ function db-usage() {
   echo "  --seed N           Faker random seed (default: 42)"
   echo ""
   echo "${yellow}Examples:${reset}"
-  echo "  life dev db seed --scale 3 --dry-run"
-  echo "  life testing db reset"
+  echo "  lifeops dev db seed --scale 3 --dry-run"
+  echo "  lifeops testing db reset"
 }
