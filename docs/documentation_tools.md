@@ -161,7 +161,6 @@ mkdocs_plugins/diagrams/
 ├── analyzers/           # Code that analyzes project structure
 │   └── fixture_analyzer.py
 ├── renderers/           # Code that renders diagrams
-│   ├── aws_diagram_renderer.py
 │   ├── fixture_diagram_renderer.py
 │   └── testing_diagram_renderer.py
 └── generate.py          # Main generation script
