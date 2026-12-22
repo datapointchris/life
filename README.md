@@ -26,6 +26,7 @@ use no bash-4 constructs such as `mapfile` or `declare -A`.
 Requires Docker, [uv](https://docs.astral.sh/uv/), Python 3.14 and Node 24.
 
 ```bash
+cp -n .env.example .env       # the dev stack refuses to start without a .env
 ./ops/lifeops dev start       # build and start every service, then migrate and add users
 ./ops/lifeops dev health      # confirm the containers are up
 ```
