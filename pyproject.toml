@@ -223,7 +223,7 @@ analyzeUnannotatedFunctions = true  # or pylance stops analyzing in vscode
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
-markers = ["seed: seed system tests (not run by default)", "integration: integration tests requiring running services"]
+markers = ["seed: seed system tests", "integration: integration tests requiring running services"]
 verbosity_assertions = 2
 
 

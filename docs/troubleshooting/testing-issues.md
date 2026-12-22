@@ -143,7 +143,8 @@ text. Both keep a test from breaking on a restyle or a reworded message.
 
 ## Markers
 
-Two markers are declared, and neither runs by default:
+Two markers are declared. A bare `pytest` runs the tests that carry them, and
+`-m` runs those tests alone:
 
 ```bash
 uv run pytest -m seed          # seed system tests
