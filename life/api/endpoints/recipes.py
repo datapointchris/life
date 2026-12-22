@@ -58,6 +58,14 @@ def load_recipe(session: Session, recipe_id: int) -> models.Recipe | None:
     return session.scalar(query)
 
 
+def ingredient_rows(ingredients: list[dict]) -> list[models.RecipeIngredient]:
+    """One row per ingredient. A position of 0, the schema's default, takes the ingredient's place in the list."""
+    return [
+        models.RecipeIngredient(**{**ingredient, 'position': ingredient.get('position') or index})
+        for index, ingredient in enumerate(ingredients)
+    ]
+
+
 def scaled_recipe_response(recipe: models.Recipe, servings: int | None) -> schemas.Recipe:
     """Build a Recipe response and, if `servings` differs from the base, include scaled quantities."""
     response = schemas.Recipe.model_validate(recipe)
@@ -95,15 +103,10 @@ def read_many(
 
 @router.post('', response_model=schemas.Recipe, status_code=status.HTTP_201_CREATED)
 def create(recipe: schemas.RecipeCreate, session: DbSession):
-    ingredients_data = recipe.ingredients
-    recipe_data = recipe.model_dump(exclude={'ingredients'})
+    recipe_data = recipe.model_dump()
+    ingredients_data = recipe_data.pop('ingredients')
     obj = models.Recipe(**recipe_data)
-    for idx, ing in enumerate(ingredients_data):
-        ing_dict = ing.model_dump()
-        # Preserve provided position if non-default, otherwise use list index
-        if ing_dict.get('position', 0) == 0:
-            ing_dict['position'] = idx
-        obj.ingredients.append(models.RecipeIngredient(**ing_dict))
+    obj.ingredients.extend(ingredient_rows(ingredients_data))
     session.add(obj)
     session.commit()
     session.refresh(obj)
@@ -339,10 +342,7 @@ def ai_save(candidate: schemas.RecipeCandidate, session: DbSession):
     payload = candidate.model_dump()
     ingredients_data = payload.pop('ingredients', [])
     obj = models.Recipe(**payload)
-    for idx, ing_dict in enumerate(ingredients_data):
-        if ing_dict.get('position', 0) == 0:
-            ing_dict['position'] = idx
-        obj.ingredients.append(models.RecipeIngredient(**ing_dict))
+    obj.ingredients.extend(ingredient_rows(ingredients_data))
     session.add(obj)
     session.commit()
     session.refresh(obj)
@@ -415,10 +415,7 @@ def save_url_import(candidate: schemas.UrlImportCandidate, session: DbSession):
             existing_notes = recipe_data.get('notes')
             recipe_data['notes'] = f'{existing_notes}\n\n{candidate.technique_mention}' if existing_notes else candidate.technique_mention
         recipe_obj = models.Recipe(**recipe_data)
-        for idx, ing_dict in enumerate(ingredients_data):
-            if ing_dict.get('position', 0) == 0:
-                ing_dict['position'] = idx
-            recipe_obj.ingredients.append(models.RecipeIngredient(**ing_dict))
+        recipe_obj.ingredients.extend(ingredient_rows(ingredients_data))
         session.add(recipe_obj)
 
     if candidate.technique is not None:
@@ -603,10 +600,7 @@ def update(id: int, recipe_update: schemas.RecipeUpdate, session: DbSession):
         # Replace-all strategy: simpler than diff, sufficient for a modal-based UX.
         recipe.ingredients.clear()
         session.flush()
-        for idx, ing in enumerate(ingredients_data):
-            if ing.get('position', 0) == 0:
-                ing['position'] = idx
-            recipe.ingredients.append(models.RecipeIngredient(**ing))
+        recipe.ingredients.extend(ingredient_rows(ingredients_data))
 
     session.commit()
     session.refresh(recipe)

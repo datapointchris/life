@@ -298,8 +298,8 @@ class TestUpdateRecipe:
         client, crud_tester = recipe_crud_tester
         first_id = crud_tester.item_id_by_position(client, position=1)
         new_ingredients = [
-            {'position': 0, 'quantity': 100, 'unit': 'g', 'item': 'new ingredient 1'},
-            {'position': 1, 'quantity': 200, 'unit': 'g', 'item': 'new ingredient 2'},
+            {'quantity': 100, 'unit': 'g', 'item': 'new ingredient 1'},
+            {'quantity': 200, 'unit': 'g', 'item': 'new ingredient 2'},
         ]
         response = client.patch(
             f'{ENDPOINT}/{first_id}',
@@ -307,8 +307,9 @@ class TestUpdateRecipe:
         )
         assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
         data = response.json()
-        assert len(data['ingredients']) == 2
-        assert [ing['item'] for ing in data['ingredients']] == ['new ingredient 1', 'new ingredient 2']
+        # An ingredient sent with no position takes its place in the list.
+        placed = [(ing['position'], ing['item']) for ing in data['ingredients']]
+        assert placed == [(0, 'new ingredient 1'), (1, 'new ingredient 2')]
 
     def test_update_not_found(self, recipe_crud_tester):
         client, _ = recipe_crud_tester
