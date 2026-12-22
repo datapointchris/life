@@ -13,18 +13,16 @@ Tests in the project are organized by component and functionality:
 The project uses several types of tests:
 
 1. **API Tests**: Test API endpoints using FastAPI TestClient
-2. **App Tests**: Test Flask routes and views using FlaskClient
-3. **Integration Tests**: Test interactions between components
-4. **Frontend Tests**: Test UI interactions using Playwright
-5. **Model Tests**: Test model behavior and validation
-6. **Unit Tests**: Test individual functions and methods
+2. **Integration Tests**: Test interactions between components
+3. **Frontend Tests**: Test UI interactions using Playwright
+4. **Model Tests**: Test model behavior and validation
+5. **Unit Tests**: Test individual functions and methods
 
 ## Test File Naming
 
 Test files follow a consistent naming pattern:
 
 - API tests: `tests/life/api/endpoints/test_*.py`
-- App tests: `tests/life/app/routes/test_*.py`
 - Model tests: `tests/life/models/test_*.py`
 - Utility tests: `tests/life/test_*.py` or `tests/utils/test_*.py`
 - Script tests: `tests/scripts/test_*.py`
@@ -104,45 +102,9 @@ def test_create(test_api_logged_in):
     crud_tests.test_create(test_api_logged_in)
 ```
 
-## Testing App Routes
+## Testing the Frontend
 
-### Basic App Test
-
-```python
-def test_app_route(test_app_logged_in):
-    response = test_app_logged_in.get('/route')
-    assert response.status_code == status.HTTP_200_OK
-    assert b'Expected Content' in response.data
-```
-
-### Testing Form Submissions
-
-```python
-def test_form_submission(test_app_logged_in):
-    form_data = {
-        'field1': 'value1',
-        'field2': 'value2',
-        'action': 'submit',
-    }
-    response = test_app_logged_in.post('/form-route', data=form_data)
-    assert response.status_code == status.HTTP_200_OK
-```
-
-## Testing Frontend with Playwright
-
-### Flask Pages (Python Playwright)
-
-```python
-def test_ui_interaction(page: Page):
-    page.get_by_label('name').fill('Test Event')
-    page.get_by_label('date').fill('2050-01-01')
-    page.click('css=button[value="add"]')
-
-    # Verify the result
-    expect(page).to_have_title('Events')
-```
-
-### Vue Pages (TypeScript Playwright)
+### Vue Pages (Playwright)
 
 Vue E2E tests live in `web/e2e/` and run inside the test stack, against the origin where its dev server serves the page and proxies the API:
 
@@ -215,9 +177,15 @@ npm run test:ui         # Interactive Vitest UI
 
 ## Testing Model Functions
 
+A model method that reads no database takes an instance from the test data:
+
 ```python
-def test_model_method(test_user):
-    result = test_user.validate_preferences(
+from tests.test_data.users import BASE_DATA
+
+
+def test_model_method():
+    user = BASE_DATA[0]
+    result = user.validate_preferences(
         key='preferences',
         updated_preferences={'theme_color': 'blue'}
     )
@@ -243,13 +211,15 @@ def test_admin_only_endpoint_unauthorized(test_api_logged_in):
 Use `pytest.mark.parametrize` for testing multiple scenarios:
 
 ```python
-@pytest.mark.parametrize('category', list(TaskCategory))
+from life.models.task import TASK_CATEGORIES
+
+
+@pytest.mark.parametrize('category', TASK_CATEGORIES)
 def test_task_categories(test_api_logged_in, category):
     test_task = schemas.TaskCreate(
         name='Test Task',
         notes='Test Notes',
         category=category,
-        priority=3,
     )
     response = test_api_logged_in.post('/tasks', json=test_task.model_dump())
     assert response.status_code == status.HTTP_201_CREATED
