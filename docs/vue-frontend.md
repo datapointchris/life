@@ -111,13 +111,7 @@ A control on a page built for the phone is at least `touch.$touch-target` (`abst
 
 ## Pre-commit Hooks
 
-Three hooks gate Vue code quality on every commit:
-
-- **vue-eslint**: ESLint with auto-fix (`npm run lint:fix`)
-- **vue-prettier**: Prettier formatting (`npm run format`)
-- **vue-typecheck**: TypeScript checking (`npm run typecheck`)
-
-Only triggered by changes to `web/**/*.{vue,ts,tsx,js,jsx}` files.
+The hooks in `.pre-commit-config.yaml` whose ids start with `vue-` gate Vue code quality. Each hook's `entry` is the command it runs, and its `files` pattern names the changes that trigger it. The patterns differ, so one change can trigger some of the hooks and not others.
 
 ## Bugs and Gotchas
 
