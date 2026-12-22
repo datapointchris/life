@@ -42,19 +42,7 @@ tzinfo=UTC)` in `tests/test_data/tasks.py`. A `Date` column takes a `date`.
 
 ## Test Data Registry
 
-The `get_test_data()` function in `tests/utils/database.py` provides a registry of all available test datasets:
-
-```python
-def get_test_data() -> Dict[str, Dict[str, Any]]:
-    return {
-        'articles': {'model': models.Article, 'data': tests.test_data.articles.BASE_DATA},
-        'autotasks': {'model': models.AutoTask, 'data': tests.test_data.autotasks.BASE_DATA},
-        'books': {'model': models.Book, 'data': tests.test_data.books.BASE_DATA},
-        # More datasets...
-    }
-```
-
-This registry maps dataset names to their corresponding models and data collections.
+The `get_test_data()` function in `tests/utils/database.py` is the registry of available test datasets. It maps each dataset's name to its model and its data. Its docstring says which child models carry no data of their own, because a parent's relationship inserts them.
 
 ## Data Management Functions
 
@@ -62,37 +50,22 @@ This registry maps dataset names to their corresponding models and data collecti
 
 The `insert_test_data()` function inserts specific datasets into the database:
 
-```python
+```python file=tests/utils/database.py element=insert_test_data label="insert_test_data"
 def insert_test_data(*datasets):
-    """Insert testing data for specific datasets.
-
-    Args:
-        *datasets: Names of datasets to insert (e.g., 'tasks', 'users')
-    """
     test_data = get_test_data()
     selected_datasets = [deepcopy(test_data[key]['data']) for key in datasets]
 
-    with TestSessionLocal() as session:
+    with create_session(test_settings) as session:
         for data in selected_datasets:
             session.add_all(data)
         session.commit()
+    for d in datasets:
+        logger.info(f'inserted testing dataset: {d}')
 ```
 
 ### Deleting Test Data
 
-The `delete_test_data()` function removes specific datasets from the database:
-
-```python
-def delete_test_data(*datasets):
-    """Delete test data except login users.
-
-    Args:
-        *datasets: Names of datasets to delete (e.g., 'tasks', 'users')
-    """
-    # Implementation details...
-```
-
-This function includes special handling for user data to preserve login users.
+The `delete_test_data()` function in the same file takes dataset names too. It deletes every row of each dataset's table and restarts the table's ID sequence. For `users` it keeps the login users and leaves the sequence as it is.
 
 ## Using Test Data in Fixtures
 
