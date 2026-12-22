@@ -68,7 +68,7 @@ Every API response carries an `X-Request-ID`, and a Playwright trace shows it on
 
 ## Log Persistence
 
-Docker persists logs to disk via the json-file driver. Logs survive container restarts but are removed when containers are removed with `--volumes` flag.
+Docker persists logs to disk via the json-file driver. A container's logs survive its restarts, and Docker deletes them when it removes the container.
 
 ### Accessing Raw Log Files
 
@@ -85,9 +85,15 @@ sudo cat /var/lib/docker/containers/<container-id>/<container-id>-json.log
 | Action | Logs Preserved |
 | --- | --- |
 | `testing restart` | Yes |
-| `testing stop` | Yes (until container removed) |
-| `testing stop` then `testing start` | Yes |
+| `testing stop` | No (the containers are removed) |
+| `testing stop` then `testing start` | No (the containers are removed) |
 | Container recreated | No (new container, new logs) |
+
+Save what you need before stopping. `--no-follow` prints the logs and exits, and `--tail` raises how many of each service's last lines it prints, which is otherwise a short excerpt:
+
+```bash
+./ops/lifeops testing logs --no-follow --tail 10000 > .test-reports/stack.log
+```
 
 ## Debugging Test Failures
 
