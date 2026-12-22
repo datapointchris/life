@@ -62,7 +62,7 @@ lifeops dev health            # Runs health checks
 
 ```bash
 # SIMPLE RULE: Environment first, then action
-life <environment> <action>
+lifeops <environment> <action>
 
 # Examples:
 lifeops dev start         # Development environment
@@ -86,12 +86,12 @@ lifeops testing start    # Testing environment
 
 | Old Command (Removed) | New Command (Current) | Description |
 | --- | --- | --- |
-| `life traefik start <env>` | `life <env> start` | Start environment |
-| `life traefik stop <env>` | `life <env> stop` | Stop environment |
-| `life traefik restart <env>` | `life <env> restart` | Restart environment |
-| `life traefik status <env>` | `life <env> status` | Environment status |
-| `life traefik logs <env>` | `life <env> logs` | View logs |
-| `life traefik health <env>` | `life <env> health` | Health checks |
+| `life traefik start <env>` | `lifeops <env> start` | Start environment |
+| `life traefik stop <env>` | `lifeops <env> stop` | Stop environment |
+| `life traefik restart <env>` | `lifeops <env> restart` | Restart environment |
+| `life traefik status <env>` | `lifeops <env> status` | Environment status |
+| `life traefik logs <env>` | `lifeops <env> logs` | View logs |
+| `life traefik health <env>` | `lifeops <env> health` | Health checks |
 
 **Prevention**: `./ops/lifeops --help` lists the commands that exist, and `./ops/lifeops <environment>` lists that environment's verbs.
 
