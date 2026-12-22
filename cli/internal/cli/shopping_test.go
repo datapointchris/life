@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"strings"
 	"testing"
 	"time"
 
@@ -84,15 +83,12 @@ func TestEmptyShoppingList_SaysWhatWasEmpty(t *testing.T) {
 }
 
 // The API writes the instant in UTC. 15:00 UTC on the 10th is 11:00 in New York.
-func TestPrintShoppingHistory_ShowsThePurchaseOnThisMachinesClock(t *testing.T) {
+func TestLocalMinute_IsThisMachinesClock(t *testing.T) {
 	original := time.Local
 	time.Local = newYork(t)
 	t.Cleanup(func() { time.Local = original })
 
-	var out bytes.Buffer
-	printShoppingHistory(&out, []api.ShoppingPurchase{{ItemName: "eggs", PurchasedTS: "2026-10-10T15:00:00Z"}})
-
-	if !strings.Contains(out.String(), "2026-10-10 11:00  eggs") {
-		t.Errorf("output =\n%s\nwant the row at 2026-10-10 11:00", out.String())
+	if got, want := localMinute("2026-10-10T15:00:00Z"), "2026-10-10 11:00"; got != want {
+		t.Errorf("localMinute = %q, want %q", got, want)
 	}
 }

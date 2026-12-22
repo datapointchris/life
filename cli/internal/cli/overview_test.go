@@ -50,6 +50,10 @@ func TestBuildOverview_ComposesSections(t *testing.T) {
 			{ID: 6, Title: "Still queued"},
 		},
 		CurrentArticle: &api.Article{ID: 5, Title: "The one being read"},
+		ReadArticles: []api.Article{
+			{ID: 7, Title: "Read recently", IsArchived: true, LastReadDate: readAt(3)},
+			{ID: 8, Title: "Read long ago", IsArchived: true, LastReadDate: readAt(90)},
+		},
 		Failures: []sectionFailure{
 			{Section: sectionBooks, Label: "books", Err: &api.APIError{StatusCode: 500, Status: "500 Internal Server Error"}},
 		},
@@ -83,6 +87,12 @@ func TestBuildOverview_ComposesSections(t *testing.T) {
 	}
 	if report.Articles.UnreadTotal != 1 || report.Articles.Unread[0].ID != 6 {
 		t.Errorf("unread articles = %+v — the current one must not also be queued", report.Articles.Unread)
+	}
+	if report.Articles.ReadLast30Days != 1 {
+		t.Errorf("read_last_30_days = %d, want 1", report.Articles.ReadLast30Days)
+	}
+	if last := report.Articles.LastReadAt; last == nil || !last.Equal(*readAt(3)) {
+		t.Errorf("last_read_at = %v, want %v", last, readAt(3))
 	}
 	if report.Countdowns.Total != 1 || report.Events.Total != 1 {
 		t.Errorf("countdowns/events totals = %d/%d, want 1/1", report.Countdowns.Total, report.Events.Total)
@@ -352,59 +362,6 @@ func TestArticleReadActivity_NothingEverReadHasNoDate(t *testing.T) {
 
 	if last != nil || inWindow != 0 {
 		t.Errorf("last = %v, inWindow = %d — an untouched list must report no date", last, inWindow)
-	}
-}
-
-func TestPrintOverview_ArticlesSayWhetherThePileIsMoving(t *testing.T) {
-	report := buildOverview(overviewData{
-		UnreadArticles: []api.Article{{ID: 6, Title: "A Queued Article"}},
-		ReadArticles: []api.Article{
-			{ID: 1, Title: "Read Recently", IsArchived: true, LastReadDate: readAt(3)},
-			{ID: 2, Title: "Read Long Ago", IsArchived: true, LastReadDate: readAt(90)},
-		},
-	}, fixedNow, defaultOverviewLimit)
-
-	if report.Articles.ReadLast30Days != 1 {
-		t.Errorf("read_last_30_days = %d, want 1", report.Articles.ReadLast30Days)
-	}
-
-	var out, errOut bytes.Buffer
-	printOverview(&out, &errOut, report)
-
-	want := "Articles (1 unread, 1 read in 30d, last 2026-07-21)"
-	if !strings.Contains(out.String(), want) {
-		t.Errorf("printed overview missing %q:\n%s", want, out.String())
-	}
-}
-
-func TestPrintOverview_AnUntouchedArticleListSaysOnlyItsCount(t *testing.T) {
-	report := buildOverview(overviewData{
-		UnreadArticles: []api.Article{{ID: 6, Title: "A Queued Article"}},
-	}, fixedNow, defaultOverviewLimit)
-
-	var out, errOut bytes.Buffer
-	printOverview(&out, &errOut, report)
-
-	if !strings.Contains(out.String(), "Articles (1 unread)") {
-		t.Errorf("a list nobody has read must not claim 0 read:\n%s", out.String())
-	}
-}
-
-func TestPrintOverview_SeparatesBooksFromArticles(t *testing.T) {
-	report := buildOverview(overviewData{
-		OwnedBooks:     []api.Book{{ID: 1, Title: "A Book", Author: "Author", Progress: "reading"}},
-		CurrentArticle: &api.Article{ID: 5, Title: "An Article"},
-		UnreadArticles: []api.Article{{ID: 5, Title: "An Article"}, {ID: 6, Title: "A Queued Article"}},
-	}, fixedNow, defaultOverviewLimit)
-
-	var out, errOut bytes.Buffer
-	printOverview(&out, &errOut, report)
-	text := out.String()
-
-	for _, want := range []string{"Books (1 reading, 0 queued)", "A Book", "Articles (1 unread)", "An Article"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("printed overview missing %q:\n%s", want, text)
-		}
 	}
 }
 

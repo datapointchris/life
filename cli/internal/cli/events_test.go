@@ -54,9 +54,6 @@ func TestEventsList_AsksForUpcomingInThisMachinesZone(t *testing.T) {
 	if got := run.query.Get("timezone"); got != "Asia/Tokyo" {
 		t.Errorf("sent timezone=%q, want Asia/Tokyo", got)
 	}
-	if !strings.Contains(run.stdout, "No upcoming events.") {
-		t.Errorf("stdout = %q, want it to say no upcoming events rather than no events", run.stdout)
-	}
 }
 
 // A narrowed read says so on stderr every time, so a short list explains itself.

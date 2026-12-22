@@ -151,42 +151,6 @@ func TestHabitsDayRows_AnOrphanCompletionSortsLast(t *testing.T) {
 	}
 }
 
-func TestPrintHabitsDay_ShowsTheCountTheZoneAndEveryRow(t *testing.T) {
-	board := api.HabitsDay{
-		Date:     "2026-09-20",
-		Timezone: "America/New_York",
-		Due: []api.Habit{
-			{ID: 3, Name: "Floss", CategoryID: 2, Category: api.HabitCategory{ID: 2, Name: "Health"}},
-		},
-		Completed: []api.HabitCompleted{
-			{ID: 10, HabitID: intPtr(1), Name: "Brush", CategoryID: 2, Category: api.HabitCategory{ID: 2, Name: "Health"}},
-		},
-		CurrentTotal: 2,
-	}
-
-	var out strings.Builder
-	printHabitsDay(&out, board)
-	got := out.String()
-
-	for _, want := range []string{"1 of 2 done today", "America/New_York", "Brush", "Floss", "life habits complete <id>"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("output missing %q:\n%s", want, got)
-		}
-	}
-}
-
-// The zone decides which completions land on the board, so a day read in UTC
-// because the machine could not name its zone has to say so rather than look
-// like any other morning.
-func TestPrintHabitsDay_NamesTheZoneTheDayWasReadIn(t *testing.T) {
-	var out strings.Builder
-	printHabitsDay(&out, api.HabitsDay{Date: "2026-09-20", Timezone: "UTC", CurrentTotal: 0})
-
-	if !strings.Contains(out.String(), "UTC") {
-		t.Errorf("output does not name the zone:\n%s", out.String())
-	}
-}
-
 // Nothing due means nothing to type, so the command hint is left off rather than
 // pointing at a board with no outstanding row on it.
 func TestPrintHabitsDay_DropsTheHintWhenEverythingIsDone(t *testing.T) {

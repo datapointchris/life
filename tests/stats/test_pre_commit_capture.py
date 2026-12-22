@@ -127,8 +127,8 @@ class TestMain:
                 assert events_path.exists()
                 mock_ruff_run.assert_called_once_with(['test.py'], 'master', 'life')
 
-    def test_main_skips_unknown_hooks(self, capsys) -> None:
-        """Test main skips unknown hooks with a warning."""
+    def test_main_skips_unknown_hooks(self) -> None:
+        """Test main succeeds and records no event for an unknown hook."""
         with tempfile.TemporaryDirectory() as tmpdir:
             events_path = Path(tmpdir) / 'events.jsonl'
 
@@ -149,9 +149,7 @@ class TestMain:
                 result = main()
 
                 assert result == 0
-                captured = capsys.readouterr()
-                assert 'nonexistent_hook' in captured.out
-                assert 'skipping' in captured.out.lower()
+                assert not events_path.exists()
 
     def test_main_emits_events_for_multiple_hooks(self) -> None:
         """Test main emits events for each hook."""

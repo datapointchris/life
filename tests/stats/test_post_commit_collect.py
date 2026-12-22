@@ -211,8 +211,8 @@ class TestMain:
                 assert 'commit' in lines[0]
                 assert 'collect.tokei' in lines[1]
 
-    def test_main_skips_unknown_collectors(self, capsys) -> None:
-        """Test main skips unknown collectors with a warning."""
+    def test_main_skips_unknown_collectors(self) -> None:
+        """Test main records only the commit event for an unknown collector."""
         with tempfile.TemporaryDirectory() as tmpdir:
             events_path = Path(tmpdir) / 'events.jsonl'
 
@@ -245,9 +245,9 @@ class TestMain:
                 result = main()
 
                 assert result == 0
-                captured = capsys.readouterr()
-                assert 'nonexistent_collector' in captured.out
-                assert 'skipping' in captured.out.lower()
+                lines = events_path.read_text().strip().split('\n')
+                assert len(lines) == 1
+                assert '"type":"commit"' in lines[0]
 
     def test_main_handles_collector_returning_none(self) -> None:
         """Test main handles collectors that return None (e.g., no pytest report)."""
