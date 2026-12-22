@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 )
@@ -117,10 +118,7 @@ func TestListShoppingPurchases_SendsTheWindowAsInstantsAndTheLimit(t *testing.T)
 	if err != nil {
 		t.Fatalf("ListShoppingPurchases: %v", err)
 	}
-	want := "limit=5&since=2026-10-01T13%3A30%3A00-04%3A00"
-	if got.query != want {
-		t.Errorf("query = %q, want %q", got.query, want)
-	}
+	checkQuery(t, got.query, url.Values{"limit": {"5"}, "since": {"2026-10-01T13:30:00-04:00"}})
 }
 
 func TestMoveShoppingSection_SendsOneNeighbor(t *testing.T) {

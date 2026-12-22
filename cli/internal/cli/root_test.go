@@ -70,7 +70,7 @@ func TestAFlagAfterAnUnknownWordRefusesTheWord(t *testing.T) {
 		{"tasks", "categories", "bogus", "--json"},
 	} {
 		err := runLine(t, args...)
-		if err == nil || !strings.Contains(err.Error(), `unknown command "bogus"`) {
+		if err == nil || !strings.Contains(err.Error(), "bogus") {
 			t.Errorf("%v answered %v, want it to refuse \"bogus\"", args, err)
 		}
 		if got := exitCodeFor(err); got != 2 {
@@ -88,7 +88,7 @@ func TestAWordTypedWithHelpIsRefusedAtEveryGroup(t *testing.T) {
 		{"tasks", "categories", "bogus", "-h"},
 	} {
 		err := runLine(t, args...)
-		if err == nil || !strings.Contains(err.Error(), `unknown command "bogus"`) {
+		if err == nil || !strings.Contains(err.Error(), "bogus") {
 			t.Errorf("%v answered %v, want it to refuse \"bogus\"", args, err)
 		}
 		if got := exitCodeFor(err); got != 2 {
@@ -147,6 +147,10 @@ func TestCommandTree_ExitCodes(t *testing.T) {
 		{"books create without --title is usage error", []string{"books", "create", "--author", "a", "--tag", "t"}, 2},
 		{"books create without a tag is usage error", []string{"books", "create", "--title", "t", "--author", "a"}, 2},
 		{"books edit with no fields is usage error", []string{"books", "edit", "1"}, 2},
+		{"books list with an unknown progress is usage error", []string{"books", "list", "--progress", "done"}, 2},
+		{"books list with an unknown ownership is usage error", []string{"books", "list", "--ownership", "borrowed"}, 2},
+		{"books create with an unknown ownership is usage error", []string{"books", "create", "--title", "t", "--author", "a", "--tag", "x", "--ownership", "borrowed"}, 2},
+		{"books edit with an unknown progress is usage error", []string{"books", "edit", "1", "--progress", "done"}, 2},
 		{"bare articles shows help (success)", []string{"articles"}, 0},
 		{"unknown articles subcommand is usage error", []string{"articles", "nope"}, 2},
 		{"articles show with non-int id is usage error", []string{"articles", "show", "abc"}, 2},

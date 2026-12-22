@@ -96,8 +96,7 @@ class TestEventSchema:
         with pytest.raises(ValidationError) as exc_info:
             EventCreate.model_validate({'name': 'Concert', 'venue': 'Stadium', 'attending': True})
 
-        errors = exc_info.value.errors()
-        assert any(err['type'] == 'missing' and err['loc'][0] in ('date', 'cost') for err in errors)
+        assert {err['loc'][0] for err in exc_info.value.errors()} == {'date', 'cost'}
 
     def test_event_create_invalid_date(self):
         """Test EventCreate fails with invalid date format."""

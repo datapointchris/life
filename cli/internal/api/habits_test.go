@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 )
@@ -87,24 +88,22 @@ func TestListCompletedHabits_SendsThePickAndTheWindow(t *testing.T) {
 		name   string
 		window Window
 		pick   CompletionPick
-		want   string
+		want   url.Values
 	}{
-		{"every completion sends no zone", Window{}, AllCompletions, ""},
+		{"every completion sends no zone", Window{}, AllCompletions, url.Values{}},
 		{
 			"a window goes as instants with the zone its days are read in", september, AllCompletions,
-			"since=2026-09-01T00%3A00%3A00-04%3A00&timezone=America%2FNew_York&until=2026-09-21T00%3A00%3A00-04%3A00",
+			url.Values{"since": {"2026-09-01T00:00:00-04:00"}, "until": {"2026-09-21T00:00:00-04:00"}, "timezone": {"America/New_York"}},
 		},
-		{"first asks for the earliest", Window{}, FirstCompletion, "first=true"},
-		{"last asks for the most recent", Window{}, LastCompletion, "last=true"},
+		{"first asks for the earliest", Window{}, FirstCompletion, url.Values{"first": {"true"}}},
+		{"last asks for the most recent", Window{}, LastCompletion, url.Values{"last": {"true"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client, query := recordQuery(t, `[]`)
 			if _, err := client.ListCompletedHabits(context.Background(), tc.window, "America/New_York", tc.pick); err != nil {
 				t.Fatalf("ListCompletedHabits: %v", err)
 			}
-			if *query != tc.want {
-				t.Errorf("query = %q, want %q", *query, tc.want)
-			}
+			checkQuery(t, *query, tc.want)
 		})
 	}
 }

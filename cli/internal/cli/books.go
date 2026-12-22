@@ -13,15 +13,40 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/datapointchris/life/cli/internal/api"
+	"github.com/datapointchris/life/cli/internal/prompt"
 )
 
-// The values --ownership and --progress take, named once so that `books list`,
-// `books create` and `books edit` describe each flag the same way. They match
-// the API's book_ownership and book_progress lookup tables.
-const (
-	bookOwnershipValues = "owned, to_purchase, sold, donated, rejected"
-	bookProgressValues  = "unread, reading, read, abandoned"
+// The values --ownership and --progress take, as `books list`, `books create`
+// and `books edit` each print them in help.
+var (
+	bookOwnershipValues = strings.Join(api.BookOwnerships, ", ")
+	bookProgressValues  = strings.Join(api.BookProgresses, ", ")
 )
+
+// checkBookVocabulary refuses an --ownership or --progress that no book can
+// hold, and respells an accepted one as the API stores it. `books list`,
+// `books create` and `books edit` each call it before building a client, so a
+// typo is a usage error on all three with the API unreachable.
+func checkBookVocabulary(f *pflag.FlagSet, ownership, progress *string) error {
+	for _, flag := range []struct {
+		name    string
+		value   *string
+		choices []string
+	}{
+		{"ownership", ownership, api.BookOwnerships},
+		{"progress", progress, api.BookProgresses},
+	} {
+		if !f.Changed(flag.name) {
+			continue
+		}
+		canonical, err := prompt.OneOf(flag.choices)(*flag.value)
+		if err != nil {
+			return goclikit.UsageError(fmt.Errorf("--%s: %w", flag.name, err))
+		}
+		*flag.value = canonical
+	}
+	return nil
+}
 
 // bookFlagVars holds the flag targets shared by `books create` and `books edit`.
 type bookFlagVars struct {
@@ -83,6 +108,9 @@ func newBooksListCommand() *cobra.Command {
 			"  life books list --since 2026-01-01   what you have finished this year",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := checkBookVocabulary(cmd.Flags(), &filter.Ownership, &filter.Progress); err != nil {
+				return err
+			}
 			window, err := readWindow(cmd)
 			if err != nil {
 				return err
@@ -194,6 +222,9 @@ func newBooksCreateCommand() *cobra.Command {
 			if len(v.tags) == 0 {
 				return goclikit.UsageError(fmt.Errorf("at least one --tag is required"))
 			}
+			if err := checkBookVocabulary(f, &v.ownership, &v.progress); err != nil {
+				return err
+			}
 			in := api.BookCreateInput{Title: v.title, Author: v.author, Tags: v.tags}
 			in.ISBN = strFlag(f, "isbn", &v.isbn)
 			in.GoodreadsURL = strFlag(f, "goodreads-url", &v.goodreadsURL)
@@ -249,6 +280,9 @@ func newBooksEditCommand() *cobra.Command {
 				return err
 			}
 			f := cmd.Flags()
+			if err := checkBookVocabulary(f, &v.ownership, &v.progress); err != nil {
+				return err
+			}
 			in := api.BookUpdateInput{}
 			in.Title = strFlag(f, "title", &v.title)
 			in.Author = strFlag(f, "author", &v.author)

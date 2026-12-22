@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 )
 
@@ -65,7 +66,7 @@ func TestGetRecipe_ServingsScaling(t *testing.T) {
 func TestSearchRecipesByIngredients_Decodes(t *testing.T) {
 	var gotQuery string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotQuery = r.URL.Query().Encode()
+		gotQuery = r.URL.RawQuery
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`[{"recipe":{"id":2,"name":"Amish Baked Oatmeal","servings":6,"tags":null,"instructions":"i","times_made":0,"created_at":"2026-07-24T14:33:26Z","updated_at":"2026-07-24T14:33:26Z","ingredients":[]},"coverage":2,"total_ingredients":7}]`))
 	}))
@@ -76,9 +77,7 @@ func TestSearchRecipesByIngredients_Decodes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SearchRecipesByIngredients: %v", err)
 	}
-	if gotQuery != "have=oats%2Cmilk&match=all" {
-		t.Errorf("query = %q", gotQuery)
-	}
+	checkQuery(t, gotQuery, url.Values{"have": {"oats,milk"}, "match": {"all"}})
 	if len(results) != 1 || results[0].Coverage != 2 || results[0].TotalIngredients != 7 || results[0].Recipe.Name != "Amish Baked Oatmeal" {
 		t.Errorf("results = %+v", results)
 	}

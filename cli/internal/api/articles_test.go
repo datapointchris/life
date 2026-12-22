@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 )
 
@@ -154,9 +155,7 @@ func TestSearchArticles_EncodesQuery(t *testing.T) {
 	if gotPath != "/api/v1/articles/search" {
 		t.Errorf("path = %s", gotPath)
 	}
-	if gotQuery != "q=python%2Cdatabases" {
-		t.Errorf("query = %q", gotQuery)
-	}
+	checkQuery(t, gotQuery, url.Values{"q": {"python,databases"}})
 }
 
 func TestDeleteArticle_Sends204NoBody(t *testing.T) {

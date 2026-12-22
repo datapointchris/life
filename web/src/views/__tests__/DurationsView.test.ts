@@ -113,8 +113,12 @@ describe('DurationsView', () => {
 
   it('applies custom color to card border', () => {
     const wrapper = createWrapper({ durations: testDurations })
-    const card = wrapper.find('[data-testid="duration-item"]')
-    expect(card.attributes('style')).toContain('border-left-color: rgb(255, 102, 0)')
+    const card = wrapper.find<HTMLElement>('[data-testid="duration-item"]')
+    // The DOM rewrites a hex color as it stores it, so the expected value goes through the DOM too.
+    const swatch = document.createElement('div')
+    swatch.style.borderLeftColor = testDurations[0]!.color!
+    expect(swatch.style.borderLeftColor).not.toBe('')
+    expect(card.element.style.borderLeftColor).toBe(swatch.style.borderLeftColor)
   })
 
   it('shows notes toggle with count', () => {
