@@ -116,14 +116,6 @@ lifeops help
 lifeops dev help
 ```
 
-**Expected Help Output**:
-
-```bash
-Available commands:
-  dev start/stop/restart/status/logs/health    # Development environment
-  testing start/stop/restart/status/logs/health # Testing environment
-```
-
 ### 5. Script or Automation Using Old Commands
 
 **Problem**: Automated scripts failing due to removed commands
