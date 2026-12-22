@@ -59,8 +59,8 @@ either one without the other is what breaks this.
 services:
   api:
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/db
       # Use service name 'postgres', not 'localhost'
+      - POSTGRES_HOST=postgres
     networks:
       - app-network
 
@@ -252,7 +252,7 @@ services:
 from life.config import settings
 
 # Let it fail fast if misconfigured
-assert settings.database_url, "DATABASE_URL must be set"
+assert settings.postgres.host, "POSTGRES_HOST must be set"
 ```
 
 ## Volume and Persistence Issues

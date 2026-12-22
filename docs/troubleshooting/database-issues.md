@@ -18,12 +18,12 @@ This document covers database-related issues encountered during development, tes
 
 ### 1. Wrong Database Host
 
-```python
+```bash
 # Wrong: Using localhost in containerized environment
-DATABASE_URL = "postgresql://user@localhost:5432/db"
+POSTGRES_HOST=localhost
 
 # Correct: Using Docker service name
-DATABASE_URL = "postgresql://user@postgres:5432/db"
+POSTGRES_HOST=postgres
 ```
 
 ### 2. Database Service Not Ready
@@ -220,8 +220,10 @@ for habit in session.scalars(query).all():
 # In database configuration
 from sqlalchemy import create_engine
 
+from life.config import settings
+
 engine = create_engine(
-    DATABASE_URL,
+    settings.postgres.db_uri,
     pool_size=10,          # Maximum persistent connections
     max_overflow=20,       # Additional overflow connections
     pool_timeout=30,       # Timeout for getting connection
@@ -394,10 +396,10 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 ```python
 # Update connection string for SSL
-DATABASE_URL = "postgresql://user@host:5432/db?sslmode=require"
+db_uri = "postgresql://user@host:5432/db?sslmode=require"
 
 # For development with self-signed certificates
-DATABASE_URL = "postgresql://user@host:5432/db?sslmode=require&sslcert=client.crt&sslkey=client.key&sslrootcert=ca.crt"
+db_uri = "postgresql://user@host:5432/db?sslmode=require&sslcert=client.crt&sslkey=client.key&sslrootcert=ca.crt"
 ```
 
 ## Backup and Recovery
