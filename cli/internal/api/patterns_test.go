@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 )
@@ -67,9 +68,7 @@ func TestListPatterns_EncodesSearchWindowAndLimit(t *testing.T) {
 	if _, err := client.ListPatterns(context.Background(), PatternListOptions{Search: "heart burn", Window: window, Limit: intptr(5)}); err != nil {
 		t.Fatalf("ListPatterns: %v", err)
 	}
-	if gotQuery != "limit=5&search=heart+burn&since=2026-10-01T04%3A00%3A00Z" {
-		t.Errorf("query = %q", gotQuery)
-	}
+	checkQuery(t, gotQuery, url.Values{"limit": {"5"}, "search": {"heart burn"}, "since": {"2026-10-01T04:00:00Z"}})
 }
 
 func TestListPatterns_OmitsEmptyFilters(t *testing.T) {

@@ -2,8 +2,11 @@ package api
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
 	"testing"
 )
 
@@ -20,6 +23,19 @@ func recordQuery(t *testing.T, body string) (*Client, *string) {
 	}))
 	t.Cleanup(srv.Close)
 	return New(srv.URL, staticTokenClient("t")), &got
+}
+
+// checkQuery fails unless raw decodes to exactly the parameters in want. How a
+// value is escaped belongs to net/url, so only the decoded values are compared.
+func checkQuery(t *testing.T, raw string, want url.Values) {
+	t.Helper()
+	got, err := url.ParseQuery(raw)
+	if err != nil {
+		t.Fatalf("query %q: %v", raw, err)
+	}
+	if !maps.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("query = %v, want %v", got, want)
+	}
 }
 
 func TestApplyLimit_SendsThePositiveCap(t *testing.T) {
