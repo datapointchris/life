@@ -19,14 +19,10 @@ against the directory it ran in. A `COPY --from=` landing the tree somewhere
 else leaves every console script pointing at a path that no longer exists.
 
 The root `Dockerfile` builds at `/app` in every stage, and `production` copies
-`/app` wholesale out of `production-builder`:
-
-```dockerfile
-COPY --from=production-builder --chown=life:life /app /app
-```
-
-Both sides are `/app`, so the paths inside `.venv` stay correct. Changing
-either one without the other is what breaks this.
+`/app` wholesale out of `production-builder`, in its
+`COPY --from=production-builder` line. Both sides of that line are `/app`, so
+the paths inside `.venv` stay correct. Changing either one without the other is
+what breaks this.
 
 **Prevention:**
 
