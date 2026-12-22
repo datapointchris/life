@@ -168,7 +168,7 @@ Do not edit the Dockerfile, compose files, or add entrypoint scripts to "fix" st
 **Component integration tests** (`web/src/views/__tests__/`): Mount real Vue components with `createTestingPinia({ initialState, stubActions: true, createSpy: vi.fn })`. Verify rendering, conditional CSS classes, store action wiring, and modal props. Stub child components (modals, subnavs) and mock composables (`useNotifications`, `formatDate`).
 `stubActions: true` stubs every function a setup store returns, pure helpers included, so a helper a view calls while rendering lives at module level and is imported.
 
-**E2E smoke-only pattern**: E2E tests are trimmed to smoke-level — each page keeps: API check, page load, sidebar nav, one CRUD roundtrip. Interaction-heavy tests (edit modals, toggles, filters, search) live in component tests. Every E2E file has a comment pointing to its component test counterpart.
+**E2E smoke-only pattern**: E2E tests are trimmed to smoke-level — each page keeps: API check, page load, sidebar nav, one CRUD roundtrip. Interaction-heavy tests (edit modals, toggles, filters, search) live in component tests. An E2E file whose page has a component test names that test in a comment.
 
 **E2E assertion style**: Never assert on exact notification/log text (e.g., `toContainText('Duration added')`). Messages change format frequently and couple tests to implementation details. Assert on generic keywords that verify intent: `'added'`, `'deleted'`, `'completed'`. Test behavior, not message formatting.
 

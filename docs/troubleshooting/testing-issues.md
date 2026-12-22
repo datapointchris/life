@@ -134,8 +134,8 @@ browser.
 
 E2E is smoke-level by design. Each page keeps a CORS check, a page load, sidebar
 navigation and one CRUD roundtrip. Interaction-heavy cases live in the component
-tests under `web/src/views/__tests__/`, and every E2E file names its
-counterpart in a comment.
+tests under `web/src/views/__tests__/`. An E2E file whose page has a component
+test names that test in a comment.
 
 Selectors are `data-testid`, never CSS classes or DOM structure. Assertions
 check generic keywords like `added` or `deleted`, never exact notification

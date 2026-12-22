@@ -94,7 +94,7 @@ Vitest with `@pinia/testing`. Mounts real Vue view components with controlled st
 - Pattern: `createTestingPinia({ initialState, stubActions: true, createSpy: vi.fn })`
 - Stub child components (modals, subnavs) and mock composables (`useNotifications`, `formatDate`)
 - Verify: rendering states, conditional CSS classes, store action calls on user interaction, modal prop wiring
-- Every view page has a corresponding test file
+- Some views have no test, the stats pages among them. `ls web/src/views/__tests__` lists the test files, and one file may cover several views
 
 ### E2E Tests (`./ops/lifeops test e2e`)
 
@@ -105,7 +105,7 @@ Playwright tests running inside the checkout's test stack, against the one origi
 - Sidebar nav active state
 - One CRUD roundtrip (create + delete)
 
-Interaction-heavy tests (edit modals, toggles, filters, search, sort) live in component tests. Every E2E file has a comment pointing to its component test counterpart.
+Interaction-heavy tests (edit modals, toggles, filters, search, sort) live in component tests. An E2E file whose page has a component test names that test in a comment.
 
 - Located in `web/e2e/`
 - `./ops/lifeops test e2e` starts the stack if it is down, then runs Playwright in its web container
