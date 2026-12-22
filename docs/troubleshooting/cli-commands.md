@@ -278,7 +278,7 @@ lifeops testing db backup|restore|list|seed|reset  # Database commands
 lifeops test run [path] [args]              # Run pytest
 
 # Tools
-lifeops install                         # Symlink CLI to ~/.local/bin/life
+lifeops install                         # Symlink CLI to ~/.local/bin/lifeops
 lifeops stats summary|code|tests|quality|activity|events|trends|churn  # Stats
 
 # Help
