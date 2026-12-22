@@ -8,13 +8,9 @@ These dependencies see more than the code that calls them, so what each one reac
 
 The CLI inherits the API process's whole environment, which is the decrypted `.env`: the database password, the edge secret and the Slack webhook, beside the OAuth token. That is accepted. The model has no tool that reads the environment, and every library in the API process already holds the same values, so a compromised CLI binary reaches what a compromised Python dependency would. The CLI's nonessential traffic, analytics included, is switched off on every call. It loads no CLAUDE.md, settings, skills or MCP servers, and the only tool any call has is `WebSearch`, on recipe discovery, capped at five calls.
 
-## docker
-
-`docker` is a *runtime* dependency, and `api/endpoints/admin.py` builds a client with `docker.from_env()` to report container status on the admin page. That gives the API process a handle on the host daemon, which is the widest reach in the list: a daemon socket is root-equivalent on the host. It is narrow in use — status reads only — and the endpoint is behind `caller`, so only the person and no scoped client reaches it.
-
 ## testcontainers
 
-`testcontainers` is a *test* dependency, used by `PrivateServices` in `tests/environment.py` and by `tests/web/test_caddyfile_routes.py`. It reaches the Docker daemon through the same socket the `docker` client uses, so a pytest process holds the root-equivalent handle a developer's own shell already has. Each session starts two containers: the Postgres image the test stack runs, read from `docker-compose.test.yml`, and the `testcontainers/ryuk` reaper. The Caddyfile's test starts a third, the Caddy image that `web/Dockerfile` builds on, with `web/Caddyfile.docker` mounted read-only. Ryuk mounts the daemon socket read-write, so it can remove the session's containers when the session dies. It is unprivileged unless `TESTCONTAINERS_RYUK_PRIVILEGED` says otherwise. Nothing from the app's `.env` reaches any of them: the database runs with fixed test credentials.
+`testcontainers` is a *test* dependency, used by `PrivateServices` in `tests/environment.py` and by `tests/web/test_caddyfile_routes.py`. It reaches the Docker daemon through the Docker socket, which is root-equivalent on the host, so a pytest process holds the handle a developer's own shell already has. Each session starts two containers: the Postgres image the test stack runs, read from `docker-compose.test.yml`, and the `testcontainers/ryuk` reaper. The Caddyfile's test starts a third, the Caddy image that `web/Dockerfile` builds on, with `web/Caddyfile.docker` mounted read-only. Ryuk mounts the daemon socket read-write, so it can remove the session's containers when the session dies. It is unprivileged unless `TESTCONTAINERS_RYUK_PRIVILEGED` says otherwise. Nothing from the app's `.env` reaches any of them: the database runs with fixed test credentials.
 
 ## OpenTelemetry
 

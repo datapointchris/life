@@ -292,7 +292,7 @@ Every new API endpoint group **must** include a seeder script. No exceptions.
    the same file is what gets it the five behavioral cases.
 10. **A handler or dependency is `def` unless it awaits something.** FastAPI runs
    an `async def` one on the event loop and a `def` one in its threadpool. The
-   session, the docker client and every outbound fetch are
+   session and every outbound fetch are
    synchronous, so an `async def` handler calling them holds every other request
    in the worker until they return. One that must await the assistant passes each
    fetch to `run_in_threadpool`. Its session queries stay on the loop, because each
