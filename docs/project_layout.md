@@ -10,7 +10,6 @@ Life is a monorepo with a multi-service architecture: a FastAPI backend (API), w
 life/
 ├── life/              # Python application code
 │   ├── api/                  # FastAPI backend (endpoints, middleware, auth)
-│   ├── app/                  # static assets served by the backend
 │   ├── models/               # SQLAlchemy ORM models (shared)
 │   ├── schemas/              # Pydantic schemas (shared)
 │   ├── database/             # Database session management
@@ -37,7 +36,7 @@ life/
 ├── deploy/                   # Kubernetes manifests: the migration Job, then the app
 ├── otel-collector/           # The dev stack's Collector config
 ├── docs/                     # MkDocs documentation
-├── scripts/                  # Utility scripts (backup, restore)
+├── scripts/                  # Database seeders, pre-commit validators and one-off scripts
 ├── ops/                      # `lifeops` bash ops tool (dev/testing/stats)
 ├── cli/                      # `life` Go resource CLI — REST client over the API
 ├── docker-compose.dev.yml    # Development stack, on one origin
