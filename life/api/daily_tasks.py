@@ -21,6 +21,7 @@ from life.person import PersonMissing
 from life.person import person_calendar_zone
 from life.person import the_person
 from life.services.task_queue import new_task
+from life.services.task_queue import run_autotask
 
 logger = structlog.get_logger()
 
@@ -66,18 +67,7 @@ def run_autotasks(session: Session, job: models.Job) -> None:
         if concurrent >= limit:
             logger.info('autotask_skipped_open_copies', autotask_name=autotask.name, concurrent=concurrent, limit=limit)
             continue
-        session.add(
-            new_task(
-                session,
-                name=autotask.name,
-                category=autotask.category,
-                notes=autotask.notes,
-                window_days=autotask.window_days,
-                autotask_id=autotask.id,
-            )
-        )
-        autotask.last_run_date = dt.datetime.now(dt.UTC)
-        autotask.run_count += 1
+        run_autotask(session, autotask)
         logger.info('autotask_ran', autotask_name=autotask.name, anchor=autotask.anchor)
 
 

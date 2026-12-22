@@ -1,5 +1,3 @@
-import datetime as dt
-
 import structlog
 from fastapi import APIRouter
 from fastapi import HTTPException
@@ -13,7 +11,7 @@ from life.api.endpoints.auth import DbSession
 from life.models.autotask import AUTOTASK_ANCHORS
 from life.services.row_limit import RowLimit
 from life.services.row_limit import apply_row_limit
-from life.services.task_queue import new_task
+from life.services.task_queue import run_autotask
 
 logger = structlog.get_logger()
 router = APIRouter()
@@ -80,17 +78,7 @@ def delete(id: int, session: DbSession):
 @router.patch('/{id}/run', status_code=status.HTTP_200_OK)
 def run(id: int, session: DbSession):
     if autotask := session.get(models.AutoTask, id):
-        task = new_task(
-            session,
-            name=autotask.name,
-            category=autotask.category,
-            notes=autotask.notes,
-            window_days=autotask.window_days,
-            autotask_id=autotask.id,
-        )
-        session.add(task)
-        autotask.last_run_date = dt.datetime.now(dt.UTC)
-        autotask.run_count += 1
+        task = run_autotask(session, autotask)
         session.commit()
         session.refresh(autotask)
         logger.info('autotask_ran', autotask_id=id, task_id=task.id)

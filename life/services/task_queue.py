@@ -4,7 +4,8 @@ Open tasks read in `(pinned DESC, rank_at ASC, add_date ASC)` order. A task's
 `rank_at` is when it should reach the top: creation or the last snooze plus its
 window, or wherever a drag put it. The API, the autotask run endpoint and the
 queue's autotasks and autofun jobs all make tasks through `new_task`, so the
-window falls back to the category's the same way in each.
+window falls back to the category's the same way in each. An autotask's run is
+`run_autotask`, for the endpoint and the daily job alike.
 """
 
 import datetime as dt
@@ -46,6 +47,22 @@ def new_task(
         autotask_id=autotask_id,
         add_date=now,
     )
+
+
+def run_autotask(session: Session, autotask: models.AutoTask) -> models.Task:
+    """Add a copy of the autotask to the session and stamp the run on it. The caller commits."""
+    task = new_task(
+        session,
+        name=autotask.name,
+        category=autotask.category,
+        notes=autotask.notes,
+        window_days=autotask.window_days,
+        autotask_id=autotask.id,
+    )
+    session.add(task)
+    autotask.last_run_date = dt.datetime.now(dt.UTC)
+    autotask.run_count += 1
+    return task
 
 
 def restart_window(task: models.Task, *, now: dt.datetime | None = None) -> None:
