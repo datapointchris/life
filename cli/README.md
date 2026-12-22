@@ -6,7 +6,7 @@ lists by group. It is the agent and power-user surface, driven by Claude via
 Bash or by a person at the terminal.
 
 It is a per-machine developer tool, not one of the deployed containers. The bash
-ops/deploy tool lives at `../ops/lifeops` — a different concern in a different
+ops tool lives at `../ops/lifeops` — a different concern in a different
 language; the two share no code.
 
 ## What it covers

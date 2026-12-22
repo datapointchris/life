@@ -17,7 +17,7 @@ Both share one PostgreSQL database, which also holds the API's job queue. Docker
 them behind Traefik, which terminates TLS and routes by host.
 
 `cli/` is a separate Go module building `life`, a REST client over the same API.
-`ops/lifeops` is the bash tool that drives local environments and deploys.
+`ops/lifeops` is the bash tool that drives the dev and test environments.
 It and the scripts it calls run on bash 3.2, the version macOS ships, so they
 use no bash-4 constructs such as `mapfile` or `declare -A`.
 
