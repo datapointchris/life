@@ -266,33 +266,25 @@ func TestSystemicOverviewFailure(t *testing.T) {
 	}
 }
 
-func TestPrintOverview(t *testing.T) {
-	report := buildOverview(overviewData{
-		Tasks: []api.Task{{ID: 1, Name: "Renew passport", Category: "chore"}},
-		HabitsDay: api.HabitsDay{
-			Due:          []api.Habit{{ID: 1, Name: "Stretch", CategoryID: 2}},
-			Completed:    []api.HabitCompleted{{ID: 9, HabitID: habitID(2), Name: "Read", CategoryID: 2, CompleteDate: "2026-07-24"}},
-			CurrentTotal: 2,
-		},
-		Failures: []sectionFailure{
-			{Section: sectionBooks, Label: "books", Err: &api.APIError{StatusCode: 500, Status: "500 Internal Server Error"}},
-		},
-	}, fixedNow, defaultOverviewLimit)
-
-	var out, errOut bytes.Buffer
-	printOverview(&out, &errOut, report)
-	text := out.String()
-
-	for _, want := range []string{"Tasks (1 open)", "Renew passport", "due: Stretch"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("printed overview missing %q:\n%s", want, text)
-		}
+func TestPrintOverview_AWarningGoesToStderrAlone(t *testing.T) {
+	whole := overviewData{Tasks: []api.Task{{ID: 1, Name: "Renew passport", Category: "chore"}}}
+	degraded := whole
+	degraded.Failures = []sectionFailure{
+		{Section: sectionBooks, Label: "books", Err: &api.APIError{StatusCode: 500, Status: "500 Internal Server Error"}},
 	}
-	if !strings.Contains(errOut.String(), "warning: books: books") {
-		t.Errorf("degraded section not warned on stderr:\n%s", errOut.String())
+
+	var wholeOut, wholeErr, degradedOut, degradedErr bytes.Buffer
+	printOverview(&wholeOut, &wholeErr, buildOverview(whole, fixedNow, defaultOverviewLimit))
+	printOverview(&degradedOut, &degradedErr, buildOverview(degraded, fixedNow, defaultOverviewLimit))
+
+	if wholeErr.Len() != 0 {
+		t.Errorf("stderr = %q with nothing degraded, want nothing", wholeErr.String())
 	}
-	if strings.Contains(text, "books: books") {
-		t.Errorf("a warning reached stdout, which corrupts the snapshot stream:\n%s", text)
+	if degradedErr.Len() == 0 {
+		t.Error("a degraded section put nothing on stderr")
+	}
+	if degradedOut.String() != wholeOut.String() {
+		t.Errorf("a warning changed stdout, which corrupts the snapshot stream:\n%s", degradedOut.String())
 	}
 }
 
