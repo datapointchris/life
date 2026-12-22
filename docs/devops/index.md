@@ -2,7 +2,7 @@
 
 ## Documentation
 
-- [New Database](new_database.md) — creating the schemas by hand, then the first alembic autogenerate
+- [New Database](new_database.md) — initializing an empty database, whose schemas and tables the migrations create
 - [pg_cron](pg_cron.md) — the Postgres job scheduler, kept for reference and unused
 
 [Production on k3s](../production-on-k3s.md) is how production runs.

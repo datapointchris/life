@@ -1,16 +1,31 @@
 # Setup a New Postgres Database
 
-## Schemas
+The migrations in `life/alembic/versions/` create every schema and table, so an
+empty database needs no schema made by hand and no new revision.
 
-SQLAlchemy cannot create the schemas, neither can alembic, have to create them manually first time
-`create-schemas.py` to add the schemas
+## Dev
 
-## Alembic
+`./ops/lifeops dev start` initializes the database it starts. On a stack that is
+already running, this does the same:
 
-Run in `life`
+```bash
+./ops/lifeops dev db init
+```
 
-Create the initial tables from the SQLAlchemy models (purpose of --autogenerate)
-`alembic revision --autogenerate -m 'init_tables'`
+It migrates the database to head, then inserts the person's `users` row where the
+table is empty.
 
-Run the upgrade to actually create the tables
-`alembic upgrade head`
+## Any other empty database
+
+Create the database, point the `POSTGRES_*` settings at it, and run the same
+initialization from the root of the checkout:
+
+```bash
+uv run python -m life.database.initialization
+```
+
+To run the migrations alone, run `uv run alembic upgrade head` from `life/`, where
+`alembic.ini` is. That leaves the `users` table empty, and the API refuses to start
+until it holds a row.
+
+[Alembic Migrations](../alembic.md) covers changing the schema afterwards.
