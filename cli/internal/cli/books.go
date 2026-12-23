@@ -216,11 +216,8 @@ func newBooksCreateCommand() *cobra.Command {
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			f := cmd.Flags()
-			if !f.Changed("title") || !f.Changed("author") {
-				return goclikit.UsageError(fmt.Errorf("--title and --author are required"))
-			}
-			if len(v.tags) == 0 {
-				return goclikit.UsageError(fmt.Errorf("at least one --tag is required"))
+			if err := requireFlags(cmd, "title", "author", "tag"); err != nil {
+				return err
 			}
 			if err := checkBookVocabulary(f, &v.ownership, &v.progress); err != nil {
 				return err
@@ -375,9 +372,9 @@ func newBooksDeleteCommand() *cobra.Command {
 // addBookFlags registers the shared create/edit flags on cmd.
 func addBookFlags(cmd *cobra.Command, v *bookFlagVars) {
 	f := cmd.Flags()
-	f.StringVar(&v.title, "title", "", "Book title")
-	f.StringVar(&v.author, "author", "", "Author")
-	f.StringArrayVar(&v.tags, "tag", nil, "Tag (repeatable; at least one on create)")
+	f.StringVar(&v.title, "title", "", "Book title (required on create)")
+	f.StringVar(&v.author, "author", "", "Author (required on create)")
+	f.StringArrayVar(&v.tags, "tag", nil, "Tag (repeatable; at least one required on create)")
 	f.StringVar(&v.isbn, "isbn", "", "ISBN")
 	f.StringVar(&v.goodreadsURL, "goodreads-url", "", "Goodreads URL")
 	f.IntVar(&v.priority, "priority", 0, "Reading priority")

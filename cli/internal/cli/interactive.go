@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
+	"github.com/datapointchris/goclikit"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
@@ -102,6 +104,16 @@ func missingFlags(answers prompt.Answers, keys ...string) []string {
 		}
 	}
 	return missing
+}
+
+// requireFlags refuses a command line that leaves any of keys unset or empty,
+// naming every one of them at once. A command that offers no form uses it.
+func requireFlags(cmd *cobra.Command, keys ...string) error {
+	missing := missingFlags(flagAnswers(cmd, keys...), keys...)
+	if len(missing) == 0 {
+		return nil
+	}
+	return goclikit.UsageError(fmt.Errorf("missing required flags: %s", strings.Join(missing, ", ")))
 }
 
 // validateAnswers applies each field's Validate to every value that answered it,
