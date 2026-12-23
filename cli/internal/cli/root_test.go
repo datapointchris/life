@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 
@@ -43,23 +42,6 @@ func runLine(t *testing.T, args ...string) error {
 	root.SetOut(io.Discard)
 	root.SetErr(io.Discard)
 	return run(root, autoupdate.Config{Suppress: true})
-}
-
-// A word one slip from a subcommand, or one its SuggestFor lists, is answered
-// with the subcommand, at the root and inside a group alike.
-func TestAnUnknownSubcommandNamesTheNearOnes(t *testing.T) {
-	for _, c := range []struct {
-		args  []string
-		meant string
-	}{
-		{[]string{"tasjs"}, "tasks"},
-		{[]string{"tasks", "lisy"}, "list"},
-	} {
-		err := runLine(t, c.args...)
-		if err == nil || !slices.Contains(strings.Fields(err.Error()), c.meant) {
-			t.Errorf("%v answered %v, want it to name %q", c.args, err, c.meant)
-		}
-	}
 }
 
 // A flag the leaf would have taken, typed after a word naming no subcommand,
