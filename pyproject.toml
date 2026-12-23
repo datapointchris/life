@@ -31,7 +31,7 @@ dependencies = [
   "pendulum>=3.0.0",
   "polars>=0.20.31",
   "psutil>=7.0.0",
-  "psycopg>=3.1.19",
+  "psycopg[binary]>=3.1.19",
   "pyarrow>=16.1.0",
   "pydantic>=2.7.1",
   # Verifies the RFC 9068 access tokens Authelia issues to the life CLI and to
