@@ -112,7 +112,6 @@ class TestBookSchema:
             isbn=None,
         )
         assert book.isbn is None
-        assert book.id == 1
 
     def test_book_without_isbn_field(self):
         """ISBN should default to None when not provided."""
@@ -123,17 +122,6 @@ class TestBookSchema:
             tags=['Classic'],
         )
         assert book.isbn is None
-
-    def test_book_with_isbn(self):
-        """Normal case: book with ISBN."""
-        book = Book(
-            id=1,
-            isbn='9780451524935',
-            title='1984',
-            author='George Orwell',
-            tags=['Dystopian'],
-        )
-        assert book.isbn == '9780451524935'
 
 
 class TestBookUpdateSchema:

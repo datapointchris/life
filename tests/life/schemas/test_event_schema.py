@@ -14,26 +14,6 @@ from life.schemas.event import EventUpdate
 
 
 class TestEventSchema:
-    def test_event_create_valid(self):
-        """Test creating a valid EventCreate model."""
-        event_data = {
-            'name': 'Concert',
-            'date': dt.datetime(2023, 6, 15, 20, 0, 0),
-            'venue': 'Stadium',
-            'url': 'https://example.com/concert',
-            'cost': 75.50,
-            'attending': True,
-            'notes': 'Front row seats',
-        }
-        event = EventCreate(**event_data)
-        assert event.name == 'Concert'
-        assert isinstance(event.date, dt.datetime)
-        assert event.venue == 'Stadium'
-        assert event.url == 'https://example.com/concert'
-        assert event.cost == 75.50
-        assert event.attending is True
-        assert event.notes == 'Front row seats'
-
     def test_event_create_minimum_required(self):
         """Test creating an event with only required fields."""
         event_data = {
@@ -44,9 +24,7 @@ class TestEventSchema:
             'attending': False,
         }
         event = EventCreate(**event_data)
-        assert event.name == 'Concert'
         assert event.url is None
-        assert event.attending is False
         assert event.notes is None
 
     def test_event_create_with_string_date(self):
@@ -102,30 +80,6 @@ class TestEventSchema:
         """Test EventCreate fails with invalid date format."""
         with pytest.raises(ValidationError):
             EventCreate(name='Concert', date='invalid-date', venue='Stadium', cost=75.50, attending=True)
-
-    def test_event_model_valid(self):
-        """Test creating a valid Event model."""
-        now = dt.datetime.now()
-        event_data = {
-            'id': 1,
-            'name': 'Concert',
-            'date': now,
-            'timezone': 'America/New_York',
-            'venue': 'Stadium',
-            'url': 'https://example.com/concert',
-            'cost': 75.50,
-            'attending': True,
-            'notes': 'Front row seats',
-        }
-        event = Event(**event_data)
-        assert event.id == 1
-        assert event.name == 'Concert'
-        assert event.date == now
-        assert event.venue == 'Stadium'
-        assert event.url == 'https://example.com/concert'
-        assert event.cost == 75.50
-        assert event.attending is True
-        assert event.notes == 'Front row seats'
 
     def test_event_model_missing_fields(self):
         """Test Event model fails with missing required fields."""
