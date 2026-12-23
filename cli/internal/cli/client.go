@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/datapointchris/goclikit"
 	"github.com/datapointchris/goclilogin"
@@ -70,17 +71,20 @@ func errTokenCommandFailed(d goclilogin.Deployment, err error) error {
 
 // handleAPIError maps an error from a resource command to a message and exit
 // code: not-logged-in, a token endpoint that refused the refresh, and 401 all
-// point at `life auth login` (exit 1); everything else is a runtime error (exit 1
-// via Execute). A service client is never pointed at a login, because none
-// exists for it. Returns the error to return from RunE.
+// point at `life auth login` (exit 1); no answer from the API is worded by
+// unansweredError (exit 4, or 1 for a write that may have landed); everything
+// else is a runtime error (exit 1 via Execute). A service client is never
+// pointed at a login, because none exists for it. Returns the error to return
+// from RunE.
 func handleAPIError(err error) error {
 	if errors.Is(err, errNeedsLogin) {
 		return fmt.Errorf("not logged in — run `life auth login`")
 	}
 	var apiErr *api.APIError
-	// A handed token's remedy is whatever handed it, so it names the command.
 	// The file is read without --api, so reporting an error sends nothing.
-	if d, _ := config.Load(context.Background(), ""); d.HandsTokens() {
+	d, _ := config.Load(context.Background(), "")
+	// A handed token's remedy is whatever handed it, so it names the command.
+	if d.HandsTokens() {
 		var failed *goclilogin.TokenCommandError
 		switch {
 		case errors.As(err, &failed):
@@ -93,7 +97,6 @@ func handleAPIError(err error) error {
 	}
 	// A service has no login to renew, so it is pointed at its id and secret.
 	if config.IsService() {
-		d, _ := config.Load(context.Background(), "")
 		switch {
 		case goclilogin.IsSessionRejected(err):
 			return fmt.Errorf("%s refused service client %s — check client_id in %s, and %s", d.Issuer.Value, d.ClientID.Value, d.Path, config.ClientSecretEnv)
@@ -115,7 +118,52 @@ func handleAPIError(err error) error {
 	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusConflict && apiErr.Message != "" {
 		return refusal{apiErr}
 	}
-	return err
+	return unansweredError(err, d)
+}
+
+// noAnswerError is a failure that the same command run later can outlast
+// without doing anything twice. It exits 4.
+type noAnswerError struct{ error }
+
+func (n noAnswerError) Unwrap() error { return n.error }
+
+// unansweredError words err where the API gave no answer, naming its address
+// and what chose that address, and returns any other err as it came. A write
+// that may have landed stays exit 1, so nothing that retries on 4 repeats it.
+func unansweredError(err error, d goclilogin.Deployment) error {
+	address, chosenBy := d.API.Value, "api in "+d.Path
+	if apiOverride != "" {
+		address, chosenBy = apiOverride, "--api"
+	}
+	var worded error
+	var method string
+	var mayHaveLanded bool
+	var lost *api.Unanswered
+	var broken *api.APIError
+	switch {
+	case errors.As(err, &lost):
+		cause := lost.Err
+		// A *url.Error repeats the address in front of the cause.
+		var request *url.Error
+		if errors.As(cause, &request) {
+			cause = request.Err
+		}
+		worded = fmt.Errorf("no answer from the life API at %s (%s): %w", address, chosenBy, cause)
+		method, mayHaveLanded = lost.Method, lost.MayHaveLanded()
+	case errors.As(err, &broken) && broken.NoAnswer():
+		worded = fmt.Errorf("the life API at %s (%s) could not answer: %w", address, chosenBy, broken)
+		method, mayHaveLanded = broken.Method, broken.MayHaveLanded()
+	case api.NeverAnswered(err):
+		// The login provider, or the API's own metadata, went silent before any
+		// request was sent. The error names which one.
+		return noAnswerError{err}
+	default:
+		return err
+	}
+	if mayHaveLanded {
+		return fmt.Errorf("%w; the %s was sent, so it may have been carried out — check before running it again", worded, method)
+	}
+	return noAnswerError{worded}
 }
 
 // refusal is a 409 the API explained. Its sentence is the whole error, printed

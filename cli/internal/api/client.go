@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"strings"
 	"time"
 )
@@ -54,6 +55,7 @@ func New(baseURL string, httpClient *http.Client) *Client {
 // error message so callers can branch on StatusCode (401 → re-login, 404 → not
 // found) and surface the server's message.
 type APIError struct {
+	Method     string
 	StatusCode int
 	Status     string
 	Message    string
@@ -85,8 +87,9 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 // send issues an HTTP request to path with an optional JSON body, and decodes a
 // 2xx JSON body into out. A nil body sends no payload; a nil out discards the
 // response body (for 204 No Content and similar). A non-2xx response becomes an
-// *APIError regardless of out. A ctx with no deadline gets requestTimeout, which
-// covers reading the body too.
+// *APIError regardless of out, and an answer that never came whole an
+// *Unanswered. A ctx with no deadline gets requestTimeout, which covers reading
+// the body too.
 func (c *Client) send(ctx context.Context, method, path string, body, out any) error {
 	if _, bounded := ctx.Deadline(); !bounded {
 		var cancel context.CancelFunc
@@ -103,6 +106,13 @@ func (c *Client) send(ctx context.Context, method, path string, body, out any) e
 		reader = bytes.NewReader(encoded)
 	}
 
+	// The transport fetches a token before it asks for a connection, so a failure
+	// with asked unset came from the login provider and never reached the API.
+	var asked, connected bool
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GetConn: func(string) { asked = true },
+		GotConn: func(httptrace.GotConnInfo) { connected = true },
+	})
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+prefix+path, reader)
 	if err != nil {
 		return err
@@ -113,31 +123,45 @@ func (c *Client) send(ctx context.Context, method, path string, body, out any) e
 	}
 
 	resp, err := c.http.Do(req)
-	if err != nil {
+	switch {
+	case err != nil && !asked:
+		return fmt.Errorf("get a token for the life API: %w", err)
+	case err != nil && NeverAnswered(err):
+		return &Unanswered{BaseURL: c.baseURL, Method: method, Sent: connected, Err: err}
+	case err != nil:
 		return fmt.Errorf("reach life API at %s: %w", c.baseURL, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return decodeAPIError(resp)
+		return decodeAPIError(method, resp)
 	}
 	if out == nil {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return nil
 	}
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-		return fmt.Errorf("decode API response: %w", err)
+	// Read whole before decoding, because the decoder reports a connection cut
+	// partway and a body that is not whole JSON as the same error.
+	answer, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return &Unanswered{BaseURL: c.baseURL, Method: method, Sent: true, Err: fmt.Errorf("reading the answer: %w", err)}
+	}
+	if err := json.NewDecoder(bytes.NewReader(answer)).Decode(out); err != nil {
+		// Not wrapped, because the decoder's io.EOF for an empty body would read as
+		// a connection that was cut, and this answer came whole.
+		return fmt.Errorf("decode API response: %v", err)
 	}
 	return nil
 }
 
-// decodeAPIError builds an *APIError from a non-2xx response, best-effort
-// decoding the error envelope. The API writes errors as
+// decodeAPIError builds an *APIError from a non-2xx response to method,
+// best-effort decoding the error envelope. method is the one the command sent,
+// because a redirect can turn a write's last hop into a GET. The API writes errors as
 // {"error": "<status phrase>", "message": "<reason>"}, and the reason is always
 // a string; a body that is not that shape (a proxy error page, an Authelia
 // redirect) still yields a usable status-only error.
-func decodeAPIError(resp *http.Response) error {
-	apiErr := &APIError{StatusCode: resp.StatusCode, Status: resp.Status}
+func decodeAPIError(method string, resp *http.Response) error {
+	apiErr := &APIError{Method: method, StatusCode: resp.StatusCode, Status: resp.Status}
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<10))
 
 	var envelope struct {

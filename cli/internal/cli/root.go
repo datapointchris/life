@@ -99,7 +99,11 @@ func NewRootCommand() *cobra.Command {
 			"The noun comes first and the verb last: `life books list` becomes\n" +
 			"`life books edit`. Every read verb takes --json. Run any partial command\n" +
 			"bare to see what comes next. Authenticate once with `life auth login <url>`;\n" +
-			"`life auth status` shows where life is pointed.",
+			"`life auth status` shows where life is pointed.\n" +
+			"\n" +
+			"A command exits 2 for a mistake in what was typed, 4 where no answer came, so\n" +
+			"the same command may work later, and 1 for any other failure. A change that was\n" +
+			"sent and never answered exits 1, because running it again could make it twice.",
 		Example: "  life overview\n" +
 			"  life tasks list --limit 5\n" +
 			"  life habits complete 5\n" +
@@ -200,8 +204,8 @@ func run(root *cobra.Command, config autoupdate.Config) error {
 var textFlags = []string{"description", "notes", "instructions", "review", "summary", "body", "candidate-json"}
 
 // exitCodeFor maps a command error to a process exit code: 0 success, 2 for a
-// usage mistake (bad flag/args), an explicit exitCode's own value, else 1 for a
-// runtime failure. Pure so it can be unit-tested without running the tree.
+// usage mistake (bad flag/args), 4 where no answer came, an explicit exitCode's
+// own value, else 1 for a runtime failure. Pure so it can be unit-tested without running the tree.
 func exitCodeFor(err error) int {
 	if err == nil {
 		return 0
@@ -214,6 +218,10 @@ func exitCodeFor(err error) int {
 	// before any RunE runs, or by the command that refused it.
 	if errors.Is(err, goclikit.ErrUsage) {
 		return 2
+	}
+	var none noAnswerError
+	if errors.As(err, &none) {
+		return 4
 	}
 	return 1
 }

@@ -3,7 +3,10 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -60,6 +63,58 @@ func TestHandleAPIError_AConflictIsTheAPIsSentence(t *testing.T) {
 	var apiErr *api.APIError
 	if !errors.As(got, &apiErr) || apiErr.StatusCode != http.StatusConflict {
 		t.Errorf("got %#v, want the status still reachable", got)
+	}
+}
+
+// Exit 4 tells a script that the same command run later can work, so it is
+// spent only where a rerun cannot make a change twice.
+func TestExitFourIsNoAnswerThatIsSafeToRunAgain(t *testing.T) {
+	idp := serviceIDP(t).URL
+	const down = "http://127.0.0.1:9"
+	serve := func(answer http.HandlerFunc) string {
+		srv := httptest.NewServer(answer)
+		t.Cleanup(srv.Close)
+		return srv.URL
+	}
+	status := func(code int) string {
+		return serve(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(code) })
+	}
+	hangsUp := serve(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
+	cutShort := serve(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		_, _ = w.Write([]byte(`[`))
+	})
+	untrusted := httptest.NewTLSServer(http.NotFoundHandler())
+	untrusted.Config.ErrorLog = log.New(io.Discard, "", 0)
+	t.Cleanup(untrusted.Close)
+
+	read := []string{"tasks", "list"}
+	write := []string{"tasks", "complete", "1"}
+	for _, c := range []struct {
+		name string
+		idp  string
+		api  string
+		args []string
+		want int
+	}{
+		{"a read that reached nothing", idp, down, read, 4},
+		{"a write that reached nothing", idp, down, write, 4},
+		{"a write with the login provider down", down, down, write, 4},
+		{"a read that was hung up on", idp, hangsUp, read, 4},
+		{"a write that was hung up on", idp, hangsUp, write, 1},
+		{"a read cut short", idp, cutShort, read, 4},
+		{"a read answered 503", idp, status(http.StatusServiceUnavailable), read, 4},
+		{"a write answered 503", idp, status(http.StatusServiceUnavailable), write, 1},
+		{"a write answered 429", idp, status(http.StatusTooManyRequests), write, 4},
+		{"a read answered with an empty body", idp, status(http.StatusOK), read, 1},
+		{"a read answered 400", idp, status(http.StatusBadRequest), read, 1},
+		{"a certificate that does not verify", idp, untrusted.URL, read, 1},
+		{"every overview read reaching nothing", idp, down, []string{"overview"}, 4},
+	} {
+		asService(t, c.idp, c.api, serviceSecret)
+		if _, err := runService(t, c.args...); exitCodeFor(err) != c.want {
+			t.Errorf("%s exits %d, want %d: %v", c.name, exitCodeFor(err), c.want, err)
+		}
 	}
 }
 

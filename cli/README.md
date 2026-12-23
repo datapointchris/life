@@ -167,7 +167,9 @@ Contract notes for consumers (a terminal dashboard is the first):
 - `warnings` is always an array, each entry keyed by `section`, so one dead
   endpoint degrades one lane instead of the whole snapshot. A rejected session or
   a total failure is *not* a warning — it fails the command, because a partial
-  payload would misrepresent an unauthenticated state as an empty one.
+  payload would misrepresent an unauthenticated state as an empty one. Exit 4
+  means that no answer came and a later run may work. `life --help` says what
+  every exit code means.
 - "Done today" matches a completion to its habit by `habit_id`, so a habit
   renamed after being completed stays done. A completion with no `habit_id`
   falls back to name and category.
