@@ -48,6 +48,26 @@ func checkBookVocabulary(f *pflag.FlagSet, ownership, progress *string) error {
 	return nil
 }
 
+// checkBookDates refuses a date flag that is not a YYYY-MM-DD day. `books
+// create` and `books edit` each call it before building a client, so a mistyped
+// date is a usage error on both with the API unreachable.
+func checkBookDates(f *pflag.FlagSet, v bookFlagVars) error {
+	for _, flag := range []struct{ name, value string }{
+		{"purchase-date", v.purchaseDate},
+		{"sell-date", v.sellDate},
+		{"read-start", v.readStart},
+		{"read-finish", v.readFinish},
+	} {
+		if !f.Changed(flag.name) {
+			continue
+		}
+		if err := validateDate(flag.value); err != nil {
+			return goclikit.UsageError(fmt.Errorf("--%s: %w", flag.name, err))
+		}
+	}
+	return nil
+}
+
 // bookFlagVars holds the flag targets shared by `books create` and `books edit`.
 type bookFlagVars struct {
 	title, author, isbn, goodreadsURL             string
@@ -222,6 +242,9 @@ func newBooksCreateCommand() *cobra.Command {
 			if err := checkBookVocabulary(f, &v.ownership, &v.progress); err != nil {
 				return err
 			}
+			if err := checkBookDates(f, v); err != nil {
+				return err
+			}
 			in := api.BookCreateInput{Title: v.title, Author: v.author, Tags: v.tags}
 			in.ISBN = strFlag(f, "isbn", &v.isbn)
 			in.GoodreadsURL = strFlag(f, "goodreads-url", &v.goodreadsURL)
@@ -266,11 +289,13 @@ func newBooksEditCommand() *cobra.Command {
 		asJSON bool
 	)
 	cmd := &cobra.Command{
-		Use:     "edit <book-id> [flags]",
-		Short:   "Change fields on an existing book",
-		Long:    "Update only the fields whose flags you pass.",
-		Example: "  life books edit 140 --progress reading --read-start 2026-07-01",
-		Args:    cobra.ExactArgs(1),
+		Use:   "edit <book-id> [flags]",
+		Short: "Change fields on an existing book",
+		Long: "Update only the fields whose flags you pass. --progress and --read-finish are\n" +
+			"separate fields, so marking a book finished takes both.",
+		Example: "  life books edit 140 --progress reading --read-start 2026-07-01\n" +
+			"  life books edit 140 --progress read --read-finish 2026-07-20",
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseIntArg("book id", args[0])
 			if err != nil {
@@ -278,6 +303,9 @@ func newBooksEditCommand() *cobra.Command {
 			}
 			f := cmd.Flags()
 			if err := checkBookVocabulary(f, &v.ownership, &v.progress); err != nil {
+				return err
+			}
+			if err := checkBookDates(f, v); err != nil {
 				return err
 			}
 			in := api.BookUpdateInput{}
@@ -377,20 +405,20 @@ func addBookFlags(cmd *cobra.Command, v *bookFlagVars) {
 	f.StringArrayVar(&v.tags, "tag", nil, "Tag (repeatable; at least one required on create)")
 	f.StringVar(&v.isbn, "isbn", "", "ISBN")
 	f.StringVar(&v.goodreadsURL, "goodreads-url", "", "Goodreads URL")
-	f.IntVar(&v.priority, "priority", 0, "Reading priority")
-	f.IntVar(&v.rating, "rating", 0, "Rating")
+	f.IntVar(&v.priority, "priority", 0, "Reading priority; the lowest number is read first")
+	f.IntVar(&v.rating, "rating", 0, "Rating, from 1 to 10")
 	f.StringVar(&v.location, "location", "", "Physical/shelf location")
 	f.StringVar(&v.notes, "notes", "", "Notes")
 	f.StringVar(&v.ownership, "ownership", "", "Ownership: "+bookOwnershipValues)
 	f.StringVar(&v.progress, "progress", "", "Reading progress: "+bookProgressValues)
 	f.StringVar(&v.review, "review", "", "Review text")
 	f.StringVar(&v.rejectReason, "reject-reason", "", "Reason for rejecting the book")
-	f.StringVar(&v.purchaseDate, "purchase-date", "", "Purchase date")
+	f.StringVar(&v.purchaseDate, "purchase-date", "", "Day bought, YYYY-MM-DD")
 	f.Float64Var(&v.purchasePrice, "purchase-price", 0, "Purchase price")
-	f.StringVar(&v.sellDate, "sell-date", "", "Sell date")
+	f.StringVar(&v.sellDate, "sell-date", "", "Day sold, YYYY-MM-DD")
 	f.Float64Var(&v.sellPrice, "sell-price", 0, "Sell price")
-	f.StringVar(&v.readStart, "read-start", "", "Reading start date")
-	f.StringVar(&v.readFinish, "read-finish", "", "Reading finish date")
+	f.StringVar(&v.readStart, "read-start", "", "Day reading started, YYYY-MM-DD")
+	f.StringVar(&v.readFinish, "read-finish", "", "Day reading finished, YYYY-MM-DD")
 }
 
 // isEmptyBookUpdate reports whether no fields were set on a partial update.
