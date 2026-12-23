@@ -128,12 +128,14 @@ container. Set to a stack's origin, a host run drives that stack instead:
 means the vue image tag no longer matches `@playwright/test` in the lockfile.
 `tests/playwright-image-version.bats` fails on that before e2e does.
 
-Hitting the Vue container's port directly bypasses the proxy. CORS and the auth
-middleware live in the proxy, so a test that passes there can still fail in a
-browser.
+The web container's port is the proxy. Its Vite dev server sends the API's paths
+to the API and adds the edge secret, so a request there runs as the person. The
+api port skips that proxy, so a resource route there answers only a bearer
+token. CORS and the check of who is asking live in the API, behind both ports.
 
-E2E is smoke-level by design. Each page keeps a CORS check, a page load, sidebar
-navigation and one CRUD roundtrip. Interaction-heavy cases live in the component
+E2E is smoke-level by design. A page's specs keep to a check that its API calls
+succeed through the proxy, a page load, sidebar navigation and one CRUD
+roundtrip. Interaction-heavy cases live in the component
 tests under `web/src/views/__tests__/`. An E2E file whose page has a component
 test names that test in a comment.
 
