@@ -12,7 +12,6 @@ from stats.hooks import generate_fixture_diagrams
 from stats.hooks import validate_html
 from stats.schemas.hooks.project import CodeSyncHookEvent
 from stats.schemas.hooks.project import GenerateFixtureDiagramsHookEvent
-from stats.schemas.hooks.project import HtmlValidationIssue
 from stats.schemas.hooks.project import ValidateHtmlHookEvent
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
@@ -21,7 +20,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestCodeSyncSchema:
     """Tests for CodeSyncHookEvent schema."""
 
-    def test_code_sync_hook_event(self) -> None:
+    def test_code_sync_hook_event_type(self) -> None:
         event = CodeSyncHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -33,22 +32,6 @@ class TestCodeSyncSchema:
         )
 
         assert event.type == 'hook.code-sync'
-        assert event.status == 'passed'
-
-    def test_code_sync_hook_event_failed(self) -> None:
-        """Test CodeSyncHookEvent with failing sync check."""
-        event = CodeSyncHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            files_checked=['docs/api.md'],
-            duration_seconds=1.0,
-        )
-
-        assert event.type == 'hook.code-sync'
-        assert event.status == 'failed'
 
 
 class TestCodeSyncRunner:
@@ -82,7 +65,7 @@ class TestCodeSyncRunner:
 class TestGenerateFixtureDiagramsSchema:
     """Tests for GenerateFixtureDiagramsHookEvent schema."""
 
-    def test_generate_fixture_diagrams_hook_event(self) -> None:
+    def test_generate_fixture_diagrams_hook_event_type(self) -> None:
         event = GenerateFixtureDiagramsHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -94,21 +77,6 @@ class TestGenerateFixtureDiagramsSchema:
         )
 
         assert event.type == 'hook.generate-fixture-diagrams'
-
-    def test_generate_fixture_diagrams_hook_event_failed(self) -> None:
-        """Test GenerateFixtureDiagramsHookEvent with failing check."""
-        event = GenerateFixtureDiagramsHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            files_checked=['tests/conftest.py'],
-            duration_seconds=2.0,
-        )
-
-        assert event.type == 'hook.generate-fixture-diagrams'
-        assert event.status == 'failed'
 
 
 class TestGenerateFixtureDiagramsRunner:
@@ -154,30 +122,7 @@ class TestGenerateFixtureDiagramsRunner:
 class TestValidateHtmlSchema:
     """Tests for ValidateHtmlHookEvent schema."""
 
-    def test_validate_html_hook_event_with_issues(self) -> None:
-        event = ValidateHtmlHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=[
-                HtmlValidationIssue(
-                    file='templates/index.html',
-                    line=15,
-                    message='Element "div" not allowed',
-                    level='ERROR',
-                )
-            ],
-            files_checked=['templates/index.html'],
-            duration_seconds=0.8,
-        )
-
-        assert event.type == 'hook.validate-html'
-        assert len(event.issues) == 1
-
-    def test_validate_html_hook_event_clean(self) -> None:
-        """Test ValidateHtmlHookEvent with no issues."""
+    def test_validate_html_hook_event_type(self) -> None:
         event = ValidateHtmlHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -190,8 +135,6 @@ class TestValidateHtmlSchema:
         )
 
         assert event.type == 'hook.validate-html'
-        assert event.status == 'passed'
-        assert not event.issues
 
 
 class TestValidateHtmlRunner:

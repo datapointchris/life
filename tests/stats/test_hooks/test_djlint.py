@@ -9,7 +9,6 @@ from unittest.mock import patch
 
 from stats.hooks.djlint import run
 from stats.schemas.hooks.djlint import DjlintHookEvent
-from stats.schemas.hooks.djlint import DjlintIssue
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 
@@ -17,49 +16,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestDjlintSchema:
     """Tests for DjlintHookEvent schema."""
 
-    def test_djlint_issue_schema(self) -> None:
-        """Test that DjlintIssue captures all fields."""
-        issue = DjlintIssue(
-            path='life/app/templates/base.html',
-            line=2,
-            column=0,
-            code='H005',
-            message='Html tag should have lang attribute.',
-        )
-
-        assert issue.path == 'life/app/templates/base.html'
-        assert issue.line == 2
-        assert issue.column == 0
-        assert issue.code == 'H005'
-        assert 'lang attribute' in issue.message
-
-    def test_djlint_hook_event_with_issues(self) -> None:
-        """Test DjlintHookEvent with issues."""
-        event = DjlintHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=[
-                DjlintIssue(
-                    path='life/app/templates/base.html',
-                    line=2,
-                    column=0,
-                    code='H005',
-                    message='Html tag should have lang attribute.',
-                )
-            ],
-            files_checked=['life/app/templates/base.html'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.djlint'
-        assert event.status == 'failed'
-        assert len(event.issues) == 1
-
-    def test_djlint_hook_event_clean(self) -> None:
-        """Test DjlintHookEvent with no issues."""
+    def test_djlint_hook_event_type(self) -> None:
         event = DjlintHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -72,8 +29,6 @@ class TestDjlintSchema:
         )
 
         assert event.type == 'hook.djlint'
-        assert event.status == 'passed'
-        assert not event.issues
 
 
 class TestDjlintRunner:

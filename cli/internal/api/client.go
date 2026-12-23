@@ -14,11 +14,24 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // prefix is where the API serves every resource route on its host; a path
 // passed to get or send is below it.
 const prefix = "/api/v1"
+
+// Every request carries a deadline, because an API that accepts a connection
+// and never answers would otherwise hold the command until it is killed. Both
+// values match what the web app allows the same API.
+const (
+	// requestTimeout bounds a request whose caller set no deadline of its own.
+	requestTimeout = 30 * time.Second
+
+	// slowRequestTimeout bounds a route that waits on something outside the
+	// API before it answers: a model's reply, or a page read from its own site.
+	slowRequestTimeout = 180 * time.Second
+)
 
 // Client talks to the life API at baseURL. The http.Client is expected to
 // inject the Authorization: Bearer header itself (via an oauth2 token-source
@@ -72,8 +85,15 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 // send issues an HTTP request to path with an optional JSON body, and decodes a
 // 2xx JSON body into out. A nil body sends no payload; a nil out discards the
 // response body (for 204 No Content and similar). A non-2xx response becomes an
-// *APIError regardless of out.
+// *APIError regardless of out. A ctx with no deadline gets requestTimeout, which
+// covers reading the body too.
 func (c *Client) send(ctx context.Context, method, path string, body, out any) error {
+	if _, bounded := ctx.Deadline(); !bounded {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, requestTimeout)
+		defer cancel()
+	}
+
 	var reader io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)

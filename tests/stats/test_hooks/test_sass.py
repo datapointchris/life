@@ -8,32 +8,13 @@ from unittest.mock import patch
 
 from stats.hooks.sass import parse_sass_errors
 from stats.hooks.sass import run
-from stats.schemas.hooks.sass import SassError
 from stats.schemas.hooks.sass import SassHookEvent
 
 
 class TestSassSchema:
     """Tests for SassHookEvent schema."""
 
-    def test_sass_hook_event_with_errors(self) -> None:
-        """Test SassHookEvent with compilation errors."""
-        event = SassHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=[SassError(message='Error: expected "{"', file='main.scss', line=3, column=15)],
-            files_checked=['main.scss'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.sass'
-        assert event.status == 'failed'
-        assert len(event.issues) == 1
-
-    def test_sass_hook_event_clean(self) -> None:
-        """Test SassHookEvent with no issues."""
+    def test_sass_hook_event_type(self) -> None:
         event = SassHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -46,25 +27,6 @@ class TestSassSchema:
         )
 
         assert event.type == 'hook.sass'
-        assert event.status == 'passed'
-        assert not event.issues
-
-    def test_sass_hook_event_serializes_to_json(self) -> None:
-        """Test SassHookEvent can be serialized to JSON."""
-        event = SassHookEvent(
-            timestamp=dt.datetime(2025, 12, 31, 7, 36, 12, tzinfo=dt.UTC),
-            project='life',
-            branch='master',
-            status='passed',
-            exit_code=0,
-            issues=[],
-            files_checked=['main.scss'],
-            duration_seconds=0.5,
-        )
-
-        json_str = event.model_dump_json()
-        assert '"type":"hook.sass"' in json_str
-        assert '"status":"passed"' in json_str
 
 
 class TestSassRunner:

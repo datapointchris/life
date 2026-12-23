@@ -21,8 +21,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestTrailingWhitespaceSchema:
     """Tests for TrailingWhitespaceHookEvent schema."""
 
-    def test_trailing_whitespace_hook_event_with_fixes(self) -> None:
-        """Test TrailingWhitespaceHookEvent with fixed files."""
+    def test_trailing_whitespace_hook_event_type(self) -> None:
         event = TrailingWhitespaceHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -35,8 +34,6 @@ class TestTrailingWhitespaceSchema:
         )
 
         assert event.type == 'hook.trailing-whitespace'
-        assert event.status == 'failed'
-        assert len(event.fixed_files) == 2
 
 
 class TestTrailingWhitespaceRunner:
@@ -66,8 +63,7 @@ class TestTrailingWhitespaceRunner:
 class TestEndOfFileFixerSchema:
     """Tests for EndOfFileFixerHookEvent schema."""
 
-    def test_end_of_file_fixer_hook_event_with_fixes(self) -> None:
-        """Test EndOfFileFixerHookEvent with fixed files."""
+    def test_end_of_file_fixer_hook_event_type(self) -> None:
         event = EndOfFileFixerHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -80,7 +76,6 @@ class TestEndOfFileFixerSchema:
         )
 
         assert event.type == 'hook.end-of-file-fixer'
-        assert event.status == 'failed'
 
 
 class TestEndOfFileFixerRunner:

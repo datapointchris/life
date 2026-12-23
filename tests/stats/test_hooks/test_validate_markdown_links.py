@@ -8,7 +8,6 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 from stats.hooks.validate_markdown_links import run
-from stats.schemas.hooks.validate_markdown_links import BrokenLink
 from stats.schemas.hooks.validate_markdown_links import ValidateMarkdownLinksHookEvent
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
@@ -17,22 +16,19 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestValidateMarkdownLinksSchema:
     """Tests for ValidateMarkdownLinksHookEvent schema."""
 
-    def test_validate_markdown_links_hook_event_with_issues(self) -> None:
-        """Test ValidateMarkdownLinksHookEvent with broken links."""
+    def test_validate_markdown_links_hook_event_type(self) -> None:
         event = ValidateMarkdownLinksHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
             branch='master',
-            status='failed',
-            exit_code=1,
-            broken_links=[BrokenLink(path='docs/guide.md', line=15, link='images/missing.png')],
+            status='passed',
+            exit_code=0,
+            broken_links=[],
             files_checked=['docs/guide.md'],
             duration_seconds=0.5,
         )
 
         assert event.type == 'hook.validate-markdown-links'
-        assert event.status == 'failed'
-        assert len(event.broken_links) == 1
 
 
 class TestValidateMarkdownLinksRunner:

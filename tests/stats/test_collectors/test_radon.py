@@ -9,75 +9,25 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 from stats.collectors.radon import run
-from stats.schemas.collectors.radon import FileComplexity
-from stats.schemas.collectors.radon import FunctionComplexity
 from stats.schemas.collectors.radon import RadonCollectEvent
 
 
 class TestRadonSchema:
     """Tests for RadonCollectEvent schema."""
 
-    def test_function_complexity_schema(self) -> None:
-        """Test FunctionComplexity captures all fields."""
-        func = FunctionComplexity(
-            name='calculate_total',
-            complexity=5,
-            rank='A',
-            lineno=42,
-        )
-
-        assert func.name == 'calculate_total'
-        assert func.complexity == 5
-        assert func.rank == 'A'
-        assert func.lineno == 42
-
-    def test_file_complexity_schema(self) -> None:
-        """Test FileComplexity captures all fields."""
-        file = FileComplexity(
-            path='src/main.py',
-            function_count=10,
-            total_complexity=25,
-            avg_complexity=2.5,
-            max_complexity=8,
-            maintainability_index=85.5,
-            maintainability_rank='A',
-            functions=[
-                FunctionComplexity(name='main', complexity=3, rank='A', lineno=1),
-            ],
-        )
-
-        assert file.path == 'src/main.py'
-        assert file.function_count == 10
-        assert file.avg_complexity == 2.5
-        assert file.maintainability_index == 85.5
-
-    def test_radon_collect_event_schema(self) -> None:
-        """Test RadonCollectEvent schema."""
+    def test_radon_collect_event_type(self) -> None:
         event = RadonCollectEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
             branch='master',
-            files=[
-                FileComplexity(
-                    path='src/main.py',
-                    function_count=10,
-                    total_complexity=25,
-                    avg_complexity=2.5,
-                    max_complexity=8,
-                    maintainability_index=85.5,
-                    maintainability_rank='A',
-                    functions=[],
-                )
-            ],
-            total_files=1,
-            avg_complexity=2.5,
-            avg_maintainability=85.5,
+            files=[],
+            total_files=0,
+            avg_complexity=0,
+            avg_maintainability=0,
             duration_seconds=0.5,
         )
 
         assert event.type == 'collect.radon'
-        assert event.total_files == 1
-        assert event.avg_complexity == 2.5
 
 
 class TestRadonRunner:

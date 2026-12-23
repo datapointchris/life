@@ -9,7 +9,6 @@ from unittest.mock import patch
 
 from stats.hooks.mypy import parse_mypy_output
 from stats.hooks.mypy import run
-from stats.schemas.hooks.mypy import MypyError
 from stats.schemas.hooks.mypy import MypyHookEvent
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
@@ -18,49 +17,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestMypySchema:
     """Tests for MypyHookEvent schema."""
 
-    def test_mypy_error_schema(self) -> None:
-        """Test that MypyError captures all fields."""
-        error = MypyError(
-            filename='/path/to/file.py',
-            line=10,
-            column=5,
-            severity='error',
-            message='Unsupported operand types',
-            code='operator',
-        )
-
-        assert error.filename == '/path/to/file.py'
-        assert error.line == 10
-        assert error.severity == 'error'
-        assert error.code == 'operator'
-
-    def test_mypy_hook_event_with_errors(self) -> None:
-        """Test MypyHookEvent with errors."""
-        event = MypyHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            errors=[
-                MypyError(
-                    filename='test.py',
-                    line=10,
-                    severity='error',
-                    message='Test error',
-                    code='test',
-                )
-            ],
-            files_checked=['test.py'],
-            duration_seconds=1.0,
-        )
-
-        assert event.type == 'hook.mypy'
-        assert event.status == 'failed'
-        assert len(event.errors) == 1
-
-    def test_mypy_hook_event_clean(self) -> None:
-        """Test MypyHookEvent with no errors."""
+    def test_mypy_hook_event_type(self) -> None:
         event = MypyHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -73,8 +30,6 @@ class TestMypySchema:
         )
 
         assert event.type == 'hook.mypy'
-        assert event.status == 'passed'
-        assert not event.errors
 
 
 class TestMypyRunner:

@@ -554,7 +554,7 @@ export const useHabitsStore = defineStore('habits', () => {
     loading.value = true
     error.value = null
     try {
-      await Promise.all([fetchHabits(), fetchCategories(), fetchCompleted()])
+      await Promise.all([fetchHabits(), fetchCategories()])
     } catch {
       // errors already set by individual fetchers
     } finally {

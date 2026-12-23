@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 // staticTokenClient mimics the oauth2 client the CLI injects: an http.Client
@@ -47,6 +48,52 @@ func TestListTasks_DecodesAndAuthenticates(t *testing.T) {
 	}
 	if len(tasks) != 1 || tasks[0].Name != "Renew registration" || tasks[0].Notes != nil {
 		t.Errorf("tasks = %+v", tasks)
+	}
+}
+
+// deadlineRecorder answers nothing and keeps the time each request was given.
+type deadlineRecorder struct{ remaining time.Duration }
+
+func (d *deadlineRecorder) RoundTrip(req *http.Request) (*http.Response, error) {
+	d.remaining = 0
+	if deadline, ok := req.Context().Deadline(); ok {
+		d.remaining = time.Until(deadline)
+	}
+	return nil, errors.New("no answer")
+}
+
+func TestEveryRequestCarriesADeadline(t *testing.T) {
+	recorder := &deadlineRecorder{}
+	client := New("http://api.example", &http.Client{Transport: recorder})
+	short, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	for _, c := range []struct {
+		name string
+		call func() error
+		want time.Duration
+	}{
+		{"a plain read", func() error { _, err := client.GetTask(context.Background(), 1); return err }, requestTimeout},
+		{"a caller's own deadline", func() error { _, err := client.GetTask(short, 1); return err }, time.Second},
+		{"a recipe suggestion", func() error {
+			_, err := client.AISuggestRecipes(context.Background(), []string{"leek"}, nil, 1)
+			return err
+		}, slowRequestTimeout},
+		{"a recipe import", func() error {
+			_, err := client.AIImportFromURL(context.Background(), "https://example.com", "auto")
+			return err
+		}, slowRequestTimeout},
+		{"an article saved from its URL", func() error {
+			_, err := client.CreateArticleFromURL(context.Background(), ArticleCreateFromURLInput{})
+			return err
+		}, slowRequestTimeout},
+	} {
+		if err := c.call(); err == nil {
+			t.Errorf("%s: want the transport's error", c.name)
+		}
+		if recorder.remaining > c.want || recorder.remaining < c.want/2 {
+			t.Errorf("%s was given %s, want about %s", c.name, recorder.remaining, c.want)
+		}
 	}
 }
 

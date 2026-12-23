@@ -167,6 +167,8 @@ func (c *Client) SearchArticles(ctx context.Context, q string) ([]Article, error
 // CreateArticleFromURL creates an article by fetching a URL and saving it under
 // the page's title (POST /articles/create-from-url). A held URL is a 409.
 func (c *Client) CreateArticleFromURL(ctx context.Context, in ArticleCreateFromURLInput) (Article, error) {
+	ctx, cancel := context.WithTimeout(ctx, slowRequestTimeout)
+	defer cancel()
 	var article Article
 	if err := c.send(ctx, http.MethodPost, "/articles/create-from-url", in, &article); err != nil {
 		return Article{}, err

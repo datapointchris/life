@@ -42,8 +42,9 @@ const (
 	// printListCap bounds the human view only, independently of the JSON caps.
 	printListCap = 5
 
-	// overviewTimeout bounds the whole fan-out: the injected oauth2 client sets no
-	// timeout of its own, so without this a hung handshake hangs the command.
+	// overviewTimeout bounds the whole fan-out, in place of the longer deadline
+	// the API client gives a request that carries none. A dashboard waits on this
+	// command.
 	overviewTimeout = 15 * time.Second
 
 	// articleReadWindow is how far back read_last_30_days counts. The window is in

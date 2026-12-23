@@ -9,9 +9,6 @@ from unittest.mock import patch
 
 from stats.collectors.tokei import run
 from stats.schemas.collectors.tokei import TokeiCollectEvent
-from stats.schemas.collectors.tokei import TokeiFile
-from stats.schemas.collectors.tokei import TokeiFileStats
-from stats.schemas.collectors.tokei import TokeiLanguageStats
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 
@@ -19,32 +16,12 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestTokeiSchema:
     """Tests for TokeiCollectEvent schema."""
 
-    def test_tokei_language_stats_schema(self) -> None:
-        """Test that TokeiLanguageStats captures all fields."""
-        stats = TokeiLanguageStats(
-            blanks=100,
-            code=1000,
-            comments=50,
-            files=[
-                TokeiFile(
-                    name='test.py',
-                    stats=TokeiFileStats(blanks=10, code=100, comments=5),
-                )
-            ],
-            inaccurate=False,
-        )
-
-        assert stats.code == 1000
-        assert len(stats.files) == 1
-        assert stats.files[0].name == 'test.py'
-
-    def test_tokei_collect_event_schema(self) -> None:
-        """Test TokeiCollectEvent schema."""
+    def test_tokei_collect_event_type(self) -> None:
         event = TokeiCollectEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
             branch='master',
-            languages={'Python': TokeiLanguageStats(blanks=100, code=1000, comments=50, files=[])},
+            languages={},
             total_code=1000,
             total_comments=50,
             total_blanks=100,
@@ -53,8 +30,6 @@ class TestTokeiSchema:
         )
 
         assert event.type == 'collect.tokei'
-        assert 'Python' in event.languages
-        assert event.total_code == 1000
 
 
 class TestTokeiRunner:

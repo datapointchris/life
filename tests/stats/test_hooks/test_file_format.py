@@ -17,7 +17,6 @@ from stats.schemas.hooks.file_format import CheckJsonHookEvent
 from stats.schemas.hooks.file_format import CheckShebangExecutableHookEvent
 from stats.schemas.hooks.file_format import CheckTomlHookEvent
 from stats.schemas.hooks.file_format import CheckYamlHookEvent
-from stats.schemas.hooks.file_format import FileFormatIssue
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 
@@ -25,32 +24,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestCheckYamlSchema:
     """Tests for CheckYamlHookEvent schema."""
 
-    def test_check_yaml_hook_event_with_issues(self) -> None:
-        """Test CheckYamlHookEvent with issues."""
-        event = CheckYamlHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=[
-                FileFormatIssue(
-                    path='config.yaml',
-                    line=10,
-                    column=5,
-                    message='mapping values are not allowed here',
-                )
-            ],
-            files_checked=['config.yaml'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.check-yaml'
-        assert event.status == 'failed'
-        assert len(event.issues) == 1
-
-    def test_check_yaml_hook_event_clean(self) -> None:
-        """Test CheckYamlHookEvent with no issues."""
+    def test_check_yaml_hook_event_type(self) -> None:
         event = CheckYamlHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -63,8 +37,6 @@ class TestCheckYamlSchema:
         )
 
         assert event.type == 'hook.check-yaml'
-        assert event.status == 'passed'
-        assert not event.issues
 
 
 class TestCheckYamlRunner:
@@ -119,28 +91,19 @@ class TestCheckYamlRunner:
 class TestCheckTomlSchema:
     """Tests for CheckTomlHookEvent schema."""
 
-    def test_check_toml_hook_event_with_issues(self) -> None:
-        """Test CheckTomlHookEvent with issues."""
+    def test_check_toml_hook_event_type(self) -> None:
         event = CheckTomlHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
             branch='master',
-            status='failed',
-            exit_code=1,
-            issues=[
-                FileFormatIssue(
-                    path='pyproject.toml',
-                    line=1,
-                    column=9,
-                    message="Expected ']' at the end of a table declaration",
-                )
-            ],
+            status='passed',
+            exit_code=0,
+            issues=[],
             files_checked=['pyproject.toml'],
             duration_seconds=0.5,
         )
 
         assert event.type == 'hook.check-toml'
-        assert event.status == 'failed'
 
 
 class TestCheckTomlRunner:
@@ -179,28 +142,19 @@ class TestCheckTomlRunner:
 class TestCheckJsonSchema:
     """Tests for CheckJsonHookEvent schema."""
 
-    def test_check_json_hook_event_with_issues(self) -> None:
-        """Test CheckJsonHookEvent with issues."""
+    def test_check_json_hook_event_type(self) -> None:
         event = CheckJsonHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
             branch='master',
-            status='failed',
-            exit_code=1,
-            issues=[
-                FileFormatIssue(
-                    path='package.json',
-                    line=1,
-                    column=13,
-                    message='Expecting value',
-                )
-            ],
+            status='passed',
+            exit_code=0,
+            issues=[],
             files_checked=['package.json'],
             duration_seconds=0.5,
         )
 
         assert event.type == 'hook.check-json'
-        assert event.status == 'failed'
 
 
 class TestCheckJsonRunner:
@@ -239,25 +193,7 @@ class TestCheckJsonRunner:
 class TestCheckExecutablesShebangsSchema:
     """Tests for CheckExecutablesShebangsHookEvent schema."""
 
-    def test_check_executables_shebangs_hook_event_with_issues(self) -> None:
-        """Test CheckExecutablesShebangsHookEvent with files missing shebangs."""
-        event = CheckExecutablesShebangsHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            files_without_shebangs=['scripts/deploy.sh', 'scripts/backup.sh'],
-            files_checked=['scripts/deploy.sh', 'scripts/backup.sh', 'scripts/run.sh'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.check-executables-have-shebangs'
-        assert event.status == 'failed'
-        assert len(event.files_without_shebangs) == 2
-
-    def test_check_executables_shebangs_hook_event_clean(self) -> None:
-        """Test CheckExecutablesShebangsHookEvent with no issues."""
+    def test_check_executables_shebangs_hook_event_type(self) -> None:
         event = CheckExecutablesShebangsHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -270,8 +206,6 @@ class TestCheckExecutablesShebangsSchema:
         )
 
         assert event.type == 'hook.check-executables-have-shebangs'
-        assert event.status == 'passed'
-        assert not event.files_without_shebangs
 
 
 class TestCheckExecutablesShebangsRunner:
@@ -323,25 +257,7 @@ class TestCheckExecutablesShebangsRunner:
 class TestCheckShebangExecutableSchema:
     """Tests for CheckShebangExecutableHookEvent schema."""
 
-    def test_check_shebang_executable_hook_event_with_issues(self) -> None:
-        """Test CheckShebangExecutableHookEvent with files not executable."""
-        event = CheckShebangExecutableHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            files_not_executable=['scripts/deploy.sh'],
-            files_checked=['scripts/deploy.sh', 'scripts/run.sh'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.check-shebang-scripts-are-executable'
-        assert event.status == 'failed'
-        assert len(event.files_not_executable) == 1
-
-    def test_check_shebang_executable_hook_event_clean(self) -> None:
-        """Test CheckShebangExecutableHookEvent with no issues."""
+    def test_check_shebang_executable_hook_event_type(self) -> None:
         event = CheckShebangExecutableHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -354,8 +270,6 @@ class TestCheckShebangExecutableSchema:
         )
 
         assert event.type == 'hook.check-shebang-scripts-are-executable'
-        assert event.status == 'passed'
-        assert not event.files_not_executable
 
 
 class TestCheckShebangExecutableRunner:

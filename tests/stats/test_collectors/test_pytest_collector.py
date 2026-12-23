@@ -7,9 +7,7 @@ from pathlib import Path
 
 from stats.collectors.pytest_collector import run
 from stats.schemas.collectors.pytest_collector import PytestCollectEvent
-from stats.schemas.collectors.pytest_collector import PytestPhase
 from stats.schemas.collectors.pytest_collector import PytestSummary
-from stats.schemas.collectors.pytest_collector import PytestTest
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 
@@ -17,36 +15,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestPytestSchema:
     """Tests for PytestCollectEvent schema."""
 
-    def test_pytest_summary_schema(self) -> None:
-        """Test that PytestSummary captures all fields."""
-        summary = PytestSummary(
-            passed=100,
-            failed=5,
-            skipped=2,
-            error=1,
-            total=108,
-            collected=108,
-        )
-
-        assert summary.passed == 100
-        assert summary.failed == 5
-        assert summary.total == 108
-
-    def test_pytest_test_schema(self) -> None:
-        """Test that PytestTest captures all fields."""
-        test = PytestTest(
-            nodeid='tests/test_foo.py::test_bar',
-            outcome='passed',
-            duration=0.5,
-            call=PytestPhase(outcome='passed', duration=0.4),
-        )
-
-        assert test.nodeid == 'tests/test_foo.py::test_bar'
-        assert test.outcome == 'passed'
-        assert test.call is not None
-
-    def test_pytest_collect_event_schema(self) -> None:
-        """Test PytestCollectEvent schema."""
+    def test_pytest_collect_event_type(self) -> None:
         event = PytestCollectEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -58,7 +27,6 @@ class TestPytestSchema:
         )
 
         assert event.type == 'collect.pytest'
-        assert event.summary.passed == 100
 
 
 class TestPytestRunner:

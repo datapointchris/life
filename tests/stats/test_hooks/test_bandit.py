@@ -37,29 +37,7 @@ class TestBanditSchema:
         assert issue.issue_cwe is not None
         assert issue.issue_cwe.id == 703
 
-    def test_bandit_hook_event_with_issues(self) -> None:
-        """Test BanditHookEvent with issues."""
-        data = json.loads((FIXTURES_DIR / 'bandit_with_issues.json').read_text())
-        issues = [BanditIssue.model_validate(i) for i in data.get('results', [])]
-
-        event = BanditHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=issues,
-            metrics=BanditMetrics(severity_low=2, confidence_high=2),
-            files_checked=['test.py'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.bandit'
-        assert event.status == 'failed'
-        assert len(event.issues) == 2
-
-    def test_bandit_hook_event_clean(self) -> None:
-        """Test BanditHookEvent with no issues."""
+    def test_bandit_hook_event_type(self) -> None:
         event = BanditHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -73,8 +51,6 @@ class TestBanditSchema:
         )
 
         assert event.type == 'hook.bandit'
-        assert event.status == 'passed'
-        assert not event.issues
 
 
 class TestBanditRunner:

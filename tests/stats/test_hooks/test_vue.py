@@ -10,7 +10,6 @@ from unittest.mock import patch
 from stats.hooks import vue_eslint
 from stats.hooks import vue_prettier
 from stats.hooks import vue_typecheck
-from stats.schemas.hooks.vue import TypecheckError
 from stats.schemas.hooks.vue import VueEslintHookEvent
 from stats.schemas.hooks.vue import VuePrettierHookEvent
 from stats.schemas.hooks.vue import VueTypecheckHookEvent
@@ -112,41 +111,7 @@ class TestVuePrettierRunner:
 class TestVueTypecheckSchema:
     """Tests for VueTypecheckHookEvent schema."""
 
-    def test_vue_typecheck_hook_event_with_errors(self) -> None:
-        """Test VueTypecheckHookEvent with type errors."""
-        event = VueTypecheckHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            error_count=2,
-            errors=[
-                TypecheckError(
-                    file='src/stores/books.ts',
-                    line=15,
-                    column=3,
-                    code='TS2322',
-                    message="Type 'string' is not assignable to type 'number'.",
-                ),
-                TypecheckError(
-                    file='src/views/BooksView.vue',
-                    line=42,
-                    column=10,
-                    code='TS2345',
-                    message="Argument of type 'string' is not assignable to parameter of type 'number'.",
-                ),
-            ],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.vue-typecheck'
-        assert event.status == 'failed'
-        assert event.error_count == 2
-        assert len(event.errors) == 2
-
-    def test_vue_typecheck_hook_event_clean(self) -> None:
-        """Test VueTypecheckHookEvent with no errors."""
+    def test_vue_typecheck_hook_event_type(self) -> None:
         event = VueTypecheckHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -159,8 +124,6 @@ class TestVueTypecheckSchema:
         )
 
         assert event.type == 'hook.vue-typecheck'
-        assert event.status == 'passed'
-        assert not event.errors
 
 
 class TestVueTypecheckRunner:

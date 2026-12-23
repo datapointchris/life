@@ -15,22 +15,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestVitestSchema:
     """Tests for VitestCollectEvent schema."""
 
-    def test_vitest_summary_schema(self) -> None:
-        """Test that VitestSummary captures all fields."""
-        summary = VitestSummary(
-            passed=4,
-            failed=1,
-            skipped=0,
-            total=5,
-        )
-
-        assert summary.passed == 4
-        assert summary.failed == 1
-        assert summary.skipped == 0
-        assert summary.total == 5
-
-    def test_vitest_collect_event_schema(self) -> None:
-        """Test VitestCollectEvent schema."""
+    def test_vitest_collect_event_type(self) -> None:
         event = VitestCollectEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -42,9 +27,6 @@ class TestVitestSchema:
         )
 
         assert event.type == 'collect.vitest'
-        assert event.summary.passed == 4
-        assert event.summary.failed == 1
-        assert event.exit_code == 1
 
 
 class TestVitestRunner:

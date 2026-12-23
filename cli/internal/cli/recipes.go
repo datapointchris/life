@@ -222,8 +222,8 @@ func newRecipesCreateCommand() *cobra.Command {
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			f := cmd.Flags()
-			if name == "" || instructions == "" {
-				return goclikit.UsageError(fmt.Errorf("--name and --instructions are required"))
+			if err := requireFlags(cmd, "name", "instructions"); err != nil {
+				return err
 			}
 			ingredients, err := parseIngredientsJSON(ingredientsJSON)
 			if err != nil {
@@ -265,8 +265,8 @@ func newRecipesCreateCommand() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&name, "name", "", "Recipe name")
-	cmd.Flags().StringVar(&instructions, "instructions", "", "Instructions (markdown)")
+	cmd.Flags().StringVar(&name, "name", "", "Recipe name (required)")
+	cmd.Flags().StringVar(&instructions, "instructions", "", "Instructions, in markdown (required)")
 	cmd.Flags().StringVar(&ingredientsJSON, "ingredients-json", "", "JSON array of ingredient objects")
 	cmd.Flags().IntVar(&servings, "servings", 4, "Number of servings")
 	addRecipeScalarFlags(cmd, &description, &sourceURL, &sourceName, &prepTime, &cookTime, &totalTime, &difficulty, &cuisine, &mealType, &tags, &notes, &rating)

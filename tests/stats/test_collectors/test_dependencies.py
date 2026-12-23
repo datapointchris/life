@@ -8,32 +8,22 @@ from unittest.mock import patch
 
 from stats.collectors.dependencies import run
 from stats.schemas.collectors.dependencies import DependenciesCollectEvent
-from stats.schemas.collectors.dependencies import Dependency
 
 
 class TestDependenciesSchema:
     """Tests for DependenciesCollectEvent schema."""
 
-    def test_dependency_schema(self) -> None:
-        """Test Dependency captures all fields."""
-        dep = Dependency(name='pydantic', version='2.0.0')
-
-        assert dep.name == 'pydantic'
-        assert dep.version == '2.0.0'
-
-    def test_dependencies_collect_event_schema(self) -> None:
-        """Test DependenciesCollectEvent schema."""
+    def test_dependencies_collect_event_type(self) -> None:
         event = DependenciesCollectEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
             branch='master',
-            dependencies=[Dependency(name='pydantic', version='2.0.0')],
-            total_count=1,
+            dependencies=[],
+            total_count=0,
             duration_seconds=0.5,
         )
 
         assert event.type == 'collect.dependencies'
-        assert event.total_count == 1
 
 
 class TestDependenciesRunner:

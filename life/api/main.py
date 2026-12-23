@@ -8,7 +8,6 @@ from http import HTTPStatus
 from typing import Any
 
 import structlog
-from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import FastAPI
 from fastapi import status
@@ -202,29 +201,32 @@ def create_api(settings: Settings) -> FastAPI:
     # A scoped client gets past this only on a route `client_scopes.SCOPE_ROUTES` lists for one of its scopes.
     deps = [Depends(caller)]
 
-    v1 = APIRouter(prefix=API_PREFIX)
-    v1.include_router(endpoints.admin.router, prefix='/admin', dependencies=deps)
-    v1.include_router(endpoints.articles.router, prefix='/articles', dependencies=deps)
-    v1.include_router(endpoints.autofun.router, prefix='/autofun', dependencies=deps)
-    v1.include_router(endpoints.autotasks.router, prefix='/autotasks', dependencies=deps)
-    v1.include_router(endpoints.books.router, prefix='/books', dependencies=deps)
-    v1.include_router(endpoints.coffee.shops_router, prefix='/coffee/shops', dependencies=deps)
-    v1.include_router(endpoints.coffee.beans_router, prefix='/coffee/beans', dependencies=deps)
-    v1.include_router(endpoints.box_packing.router, prefix='/box-packing', dependencies=deps)
-    v1.include_router(endpoints.countdowns.router, prefix='/countdowns', dependencies=deps)
-    v1.include_router(endpoints.durations.router, prefix='/durations', dependencies=deps)
-    v1.include_router(endpoints.patterns.router, prefix='/patterns', dependencies=deps)
-    v1.include_router(endpoints.events.router, prefix='/events', dependencies=deps)
-    v1.include_router(endpoints.habits.router, prefix='/habits', dependencies=deps)
-    v1.include_router(endpoints.money_wasted.router, prefix='/money-wasted', dependencies=deps)
-    v1.include_router(endpoints.recipes.router, prefix='/recipes', dependencies=deps)
-    v1.include_router(endpoints.server.router, prefix='/server', dependencies=deps)
-    v1.include_router(endpoints.shopping.router, prefix='/shopping', dependencies=deps)
-    v1.include_router(endpoints.strains.router, prefix='/strains', dependencies=deps)
-    v1.include_router(endpoints.tasks.router, prefix='/tasks', dependencies=deps)
-    v1.include_router(endpoints.users.router, prefix='/users', dependencies=deps)
     api.include_router(endpoints.home.router, include_in_schema=False)
-    api.include_router(v1)
+    # Each router goes straight onto the app. FastAPI builds every route again at each
+    # router it passes through, so one router holding them all would build each route twice.
+    for prefix, router in (
+        ('/admin', endpoints.admin.router),
+        ('/articles', endpoints.articles.router),
+        ('/autofun', endpoints.autofun.router),
+        ('/autotasks', endpoints.autotasks.router),
+        ('/books', endpoints.books.router),
+        ('/coffee/shops', endpoints.coffee.shops_router),
+        ('/coffee/beans', endpoints.coffee.beans_router),
+        ('/box-packing', endpoints.box_packing.router),
+        ('/countdowns', endpoints.countdowns.router),
+        ('/durations', endpoints.durations.router),
+        ('/patterns', endpoints.patterns.router),
+        ('/events', endpoints.events.router),
+        ('/habits', endpoints.habits.router),
+        ('/money-wasted', endpoints.money_wasted.router),
+        ('/recipes', endpoints.recipes.router),
+        ('/server', endpoints.server.router),
+        ('/shopping', endpoints.shopping.router),
+        ('/strains', endpoints.strains.router),
+        ('/tasks', endpoints.tasks.router),
+        ('/users', endpoints.users.router),
+    ):
+        api.include_router(router, prefix=f'{API_PREFIX}{prefix}', dependencies=deps)
     api.add_api_route(
         '/api/{rest:retired}', retired_path, methods=['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'], include_in_schema=False
     )

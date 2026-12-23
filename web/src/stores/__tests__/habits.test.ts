@@ -710,16 +710,13 @@ describe('useHabitsStore', () => {
 
   // --- fetchManageData ---
 
-  it('fetches manage data (all habits, categories, completed)', async () => {
-    mockApi.get
-      .mockResolvedValueOnce({ data: testHabits })
-      .mockResolvedValueOnce({ data: [testCategory, testCategoryImportant] })
-      .mockResolvedValueOnce({ data: testCompleted })
+  it('fetches manage data (all habits and categories)', async () => {
+    mockApi.get.mockResolvedValueOnce({ data: testHabits }).mockResolvedValueOnce({ data: [testCategory, testCategoryImportant] })
 
     const store = useHabitsStore()
     await store.fetchManageData()
 
-    expect(mockApi.get).toHaveBeenCalledTimes(3)
+    expect(mockApi.get).toHaveBeenCalledTimes(2)
     expect(store.loading).toBe(false)
   })
 })

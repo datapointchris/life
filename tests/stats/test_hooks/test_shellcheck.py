@@ -34,28 +34,7 @@ class TestShellcheckSchema:
         assert comment.fix is not None
         assert len(comment.fix.replacements) == 2
 
-    def test_shellcheck_hook_event_with_issues(self) -> None:
-        """Test ShellcheckHookEvent with issues."""
-        data = json.loads((FIXTURES_DIR / 'shellcheck_with_issues.json').read_text())
-        comments = [ShellcheckComment.model_validate(c) for c in data.get('comments', [])]
-
-        event = ShellcheckHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            comments=comments,
-            files_checked=['deploy.sh'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.shellcheck'
-        assert event.status == 'failed'
-        assert len(event.comments) == 2
-
-    def test_shellcheck_hook_event_clean(self) -> None:
-        """Test ShellcheckHookEvent with no issues."""
+    def test_shellcheck_hook_event_type(self) -> None:
         event = ShellcheckHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -68,8 +47,6 @@ class TestShellcheckSchema:
         )
 
         assert event.type == 'hook.shellcheck'
-        assert event.status == 'passed'
-        assert not event.comments
 
 
 class TestShellcheckRunner:

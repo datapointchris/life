@@ -265,6 +265,8 @@ func (c *Client) MarkRecipeMade(ctx context.Context, id int) (Recipe, error) {
 // candidates matching the have-list (POST /recipes/ai-suggest). Nothing is
 // saved — feed a candidate to AISaveRecipe to persist. Slow (web search).
 func (c *Client) AISuggestRecipes(ctx context.Context, have []string, want *string, count int) (RecipeSuggestionResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, slowRequestTimeout)
+	defer cancel()
 	body := map[string]any{"have": have, "count": count}
 	if want != nil {
 		body["want"] = *want
@@ -290,6 +292,8 @@ func (c *Client) AISaveRecipe(ctx context.Context, candidate json.RawMessage) (R
 // without saving (POST /recipes/import-from-url). hint is auto/recipe/
 // technique/both.
 func (c *Client) AIImportFromURL(ctx context.Context, importURL, hint string) (UrlImportResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, slowRequestTimeout)
+	defer cancel()
 	body := map[string]any{"url": importURL, "hint": hint}
 	var resp UrlImportResponse
 	if err := c.send(ctx, http.MethodPost, "/recipes/import-from-url", body, &resp); err != nil {
