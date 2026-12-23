@@ -102,7 +102,7 @@ A bulk article import stores the enqueuing request's `traceparent` and `baggage`
 | --- | --- | --- |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | The collector's OTLP/HTTP base URL. Unset turns tracing off. |
 | `OTEL_SERVICE_NAME` | `unknown_service` | The spans' `service.name`. Production sets `life-api`. |
-| `OTEL_RESOURCE_ATTRIBUTES` | unset | Extra resource attributes. Production adds the environment and the deploy color. |
+| `OTEL_RESOURCE_ATTRIBUTES` | unset | Extra resource attributes. Production adds the environment and the node's name. |
 
 Every other `OTEL_*` variable the SDK reads still applies, and overrides the distro's defaults.
 
