@@ -11,7 +11,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/datapointchris/goclilogin"
@@ -247,13 +246,9 @@ func TestService_OverviewSendsOnlyRoutesTheRequestedScopeReaches(t *testing.T) {
 		}
 	}
 
-	// The overview sends its reads at once, so the handler runs concurrently.
-	var mu sync.Mutex
 	var sent []string
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
 		sent = append(sent, r.Method+" "+r.URL.Path)
-		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`null`))
 	}))
