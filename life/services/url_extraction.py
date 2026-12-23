@@ -295,6 +295,22 @@ def title_from_file_name(url: str) -> str | None:
     return ' '.join(words) or None
 
 
+def pdf_title(reader: PdfReader, url: str) -> str | None:
+    """The title in the PDF's own metadata, else one made from its file name."""
+    metadata_title = reader.metadata.title if reader.metadata is not None else None
+    if isinstance(metadata_title, str) and metadata_title.strip():
+        return metadata_title.strip()
+    return title_from_file_name(url)
+
+
+def read_pdf_title(content: bytes, url: str) -> str | None:
+    """A PDF's title alone. No page's text is extracted, which on a long PDF takes most of the read."""
+    try:
+        return pdf_title(PdfReader(io.BytesIO(content)), url)
+    except PyPdfError as e:
+        raise PageIsUnreadablePdf(url, str(e)) from e
+
+
 def read_pdf(content: bytes, url: str) -> tuple[str | None, str]:
     """A PDF's title and its text, one paragraph per page.
 
@@ -304,10 +320,9 @@ def read_pdf(content: bytes, url: str) -> tuple[str | None, str]:
     try:
         reader = PdfReader(io.BytesIO(content))
         pages = [' '.join((page.extract_text() or '').split()) for page in reader.pages]
-        metadata_title = reader.metadata.title if reader.metadata is not None else None
+        title = pdf_title(reader, url)
     except PyPdfError as e:
         raise PageIsUnreadablePdf(url, str(e)) from e
-    title = metadata_title.strip() if isinstance(metadata_title, str) and metadata_title.strip() else title_from_file_name(url)
     return title, '\n\n'.join(page for page in pages if page)
 
 
@@ -346,7 +361,7 @@ def read_article_title(url: str) -> str:
     if is_youtube_url(url):
         return read_youtube_details(url).title or url
     page, soup = fetch_article(url)
-    title = read_pdf(page.content, page.url)[0] if soup is None else get_page_title(soup)
+    title = read_pdf_title(page.content, page.url) if soup is None else get_page_title(soup)
     return title or page.url
 
 
