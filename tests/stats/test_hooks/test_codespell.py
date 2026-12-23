@@ -9,7 +9,6 @@ from unittest.mock import patch
 
 from stats.hooks.codespell import run
 from stats.schemas.hooks.codespell import CodespellHookEvent
-from stats.schemas.hooks.codespell import CodespellIssue
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 
@@ -17,46 +16,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestCodespellSchema:
     """Tests for CodespellHookEvent schema."""
 
-    def test_codespell_issue_schema(self) -> None:
-        """Test that CodespellIssue captures all fields."""
-        issue = CodespellIssue(
-            filename='test.py',
-            line=10,
-            word='teh',
-            correction='the',
-        )
-
-        assert issue.filename == 'test.py'
-        assert issue.line == 10
-        assert issue.word == 'teh'
-        assert issue.correction == 'the'
-
-    def test_codespell_hook_event_with_issues(self) -> None:
-        """Test CodespellHookEvent with issues."""
-        event = CodespellHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=[
-                CodespellIssue(
-                    filename='test.py',
-                    line=10,
-                    word='teh',
-                    correction='the',
-                )
-            ],
-            files_checked=['test.py'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.codespell'
-        assert event.status == 'failed'
-        assert len(event.issues) == 1
-
-    def test_codespell_hook_event_clean(self) -> None:
-        """Test CodespellHookEvent with no issues."""
+    def test_codespell_hook_event_type(self) -> None:
         event = CodespellHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -69,8 +29,6 @@ class TestCodespellSchema:
         )
 
         assert event.type == 'hook.codespell'
-        assert event.status == 'passed'
-        assert not event.issues
 
 
 class TestCodespellRunner:

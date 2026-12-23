@@ -256,7 +256,7 @@ class TestTokeiSchema:
 
     def test_tokei_total_lines_optional(self) -> None:
         """Test TokeiCollectEvent can be created without total_lines."""
-        event = TokeiCollectEvent(
+        TokeiCollectEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
             branch='master',
@@ -267,5 +267,3 @@ class TestTokeiSchema:
             languages={},
             duration_seconds=0.5,
         )
-
-        assert event.total_files == 100

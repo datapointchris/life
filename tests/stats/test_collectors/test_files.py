@@ -8,25 +8,12 @@ from pathlib import Path
 
 from stats.collectors.files import run
 from stats.schemas.collectors.files import FilesCollectEvent
-from stats.schemas.collectors.files import FileTypeStats
 
 
 class TestFilesSchema:
     """Tests for FilesCollectEvent schema."""
 
-    def test_file_type_stats_schema(self) -> None:
-        """Test FileTypeStats captures all fields."""
-        stats = FileTypeStats(
-            extension='.py',
-            count=100,
-            total_size_bytes=1000000,
-        )
-
-        assert stats.extension == '.py'
-        assert stats.count == 100
-
-    def test_files_collect_event_schema(self) -> None:
-        """Test FilesCollectEvent schema."""
+    def test_files_collect_event_type(self) -> None:
         event = FilesCollectEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',

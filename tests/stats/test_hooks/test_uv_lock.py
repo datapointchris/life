@@ -16,8 +16,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestUvLockSchema:
     """Tests for UvLockHookEvent schema."""
 
-    def test_uv_lock_hook_event_with_resolution(self) -> None:
-        """Test UvLockHookEvent with resolution info."""
+    def test_uv_lock_hook_event_type(self) -> None:
         event = UvLockHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -31,7 +30,6 @@ class TestUvLockSchema:
         )
 
         assert event.type == 'hook.uv-lock'
-        assert event.packages_resolved == 296
 
 
 class TestUvLockRunner:

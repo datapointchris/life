@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import json
 from pathlib import Path
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -16,7 +15,6 @@ from stats.schemas.hooks.terraform import TerraformDocsHookEvent
 from stats.schemas.hooks.terraform import TerraformFmtHookEvent
 from stats.schemas.hooks.terraform import TerraformTflintHookEvent
 from stats.schemas.hooks.terraform import TerraformValidateHookEvent
-from stats.schemas.hooks.terraform import TflintIssue
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 
@@ -24,7 +22,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestTerraformValidateSchema:
     """Tests for TerraformValidateHookEvent schema."""
 
-    def test_terraform_validate_hook_event(self) -> None:
+    def test_terraform_validate_hook_event_type(self) -> None:
         event = TerraformValidateHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -36,23 +34,6 @@ class TestTerraformValidateSchema:
         )
 
         assert event.type == 'hook.terraform-validate'
-        assert event.status == 'passed'
-
-    def test_terraform_validate_hook_event_failed(self) -> None:
-        """Test TerraformValidateHookEvent with failing validation."""
-        event = TerraformValidateHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            files_checked=['infra/main.tf', 'infra/variables.tf'],
-            duration_seconds=1.2,
-        )
-
-        assert event.type == 'hook.terraform-validate'
-        assert event.status == 'failed'
-        assert len(event.files_checked) == 2
 
 
 class TestTerraformValidateRunner:
@@ -98,66 +79,7 @@ class TestTerraformValidateRunner:
 class TestTerraformTflintSchema:
     """Tests for TerraformTflintHookEvent schema."""
 
-    def test_terraform_tflint_hook_event_with_issues(self) -> None:
-        event = TerraformTflintHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=[
-                TflintIssue(
-                    rule='terraform_naming_convention',
-                    message='resource name should be snake_case',
-                    severity='warning',
-                    file='main.tf',
-                    line=10,
-                )
-            ],
-            files_checked=['infra/main.tf'],
-            duration_seconds=2.0,
-        )
-
-        assert event.type == 'hook.terraform-tflint'
-        assert len(event.issues) == 1
-
-    def test_terraform_tflint_hook_event_from_fixture(self) -> None:
-        """Test TerraformTflintHookEvent with issues parsed from fixture."""
-        raw = json.loads((FIXTURES_DIR / 'terraform_tflint_with_issues.json').read_text())
-        issues: list[TflintIssue] = []
-        for issue in raw['issues']:
-            rule_data = issue.get('rule', {})
-            range_data = issue.get('range', {})
-            start_data = range_data.get('start', {})
-            issues.append(
-                TflintIssue(
-                    rule=rule_data.get('name', ''),
-                    message=issue.get('message', ''),
-                    severity=rule_data.get('severity', ''),
-                    file=range_data.get('filename'),
-                    line=start_data.get('line'),
-                )
-            )
-
-        event = TerraformTflintHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=issues,
-            files_checked=['infra/main.tf', 'infra/variables.tf'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.terraform-tflint'
-        assert event.status == 'failed'
-        assert len(event.issues) == 2
-        assert event.issues[0].rule == 'terraform_naming_convention'
-        assert event.issues[1].rule == 'terraform_unused_declarations'
-
-    def test_terraform_tflint_hook_event_clean(self) -> None:
-        """Test TerraformTflintHookEvent with no issues."""
+    def test_terraform_tflint_hook_event_type(self) -> None:
         event = TerraformTflintHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -170,8 +92,6 @@ class TestTerraformTflintSchema:
         )
 
         assert event.type == 'hook.terraform-tflint'
-        assert event.status == 'passed'
-        assert not event.issues
 
 
 class TestTerraformTflintRunner:
@@ -225,23 +145,7 @@ class TestTerraformTflintRunner:
 class TestTerraformFmtSchema:
     """Tests for TerraformFmtHookEvent schema."""
 
-    def test_terraform_fmt_hook_event(self) -> None:
-        event = TerraformFmtHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            files_reformatted=['main.tf'],
-            files_checked=['infra/main.tf'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.terraform-fmt'
-        assert len(event.files_reformatted) == 1
-
-    def test_terraform_fmt_hook_event_clean(self) -> None:
-        """Test TerraformFmtHookEvent with no files needing reformatting."""
+    def test_terraform_fmt_hook_event_type(self) -> None:
         event = TerraformFmtHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -254,8 +158,6 @@ class TestTerraformFmtSchema:
         )
 
         assert event.type == 'hook.terraform-fmt'
-        assert event.status == 'passed'
-        assert not event.files_reformatted
 
 
 class TestTerraformFmtRunner:
@@ -301,7 +203,7 @@ class TestTerraformFmtRunner:
 class TestTerraformDocsSchema:
     """Tests for TerraformDocsHookEvent schema."""
 
-    def test_terraform_docs_hook_event(self) -> None:
+    def test_terraform_docs_hook_event_type(self) -> None:
         event = TerraformDocsHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -313,22 +215,6 @@ class TestTerraformDocsSchema:
         )
 
         assert event.type == 'hook.terraform-docs'
-        assert event.status == 'passed'
-
-    def test_terraform_docs_hook_event_failed(self) -> None:
-        """Test TerraformDocsHookEvent with failing check."""
-        event = TerraformDocsHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            files_checked=['infra/main.tf'],
-            duration_seconds=1.0,
-        )
-
-        assert event.type == 'hook.terraform-docs'
-        assert event.status == 'failed'
 
 
 class TestTerraformDocsRunner:

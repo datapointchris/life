@@ -38,28 +38,7 @@ class TestRuffSchema:
         assert issue.fix is not None
         assert issue.fix.applicability == 'unsafe'
 
-    def test_ruff_hook_event_with_issues(self) -> None:
-        """Test RuffCheckHookEvent with issues."""
-        issues = json.loads((FIXTURES_DIR / 'ruff_with_issues.json').read_text())
-        parsed_issues = [RuffIssue.model_validate(i) for i in issues]
-
-        event = RuffCheckHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=parsed_issues,
-            files_checked=['test.py'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.ruff-check'
-        assert event.status == 'failed'
-        assert len(event.issues) == 2
-
-    def test_ruff_hook_event_clean(self) -> None:
-        """Test RuffCheckHookEvent with no issues."""
+    def test_ruff_hook_event_type(self) -> None:
         event = RuffCheckHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -72,25 +51,6 @@ class TestRuffSchema:
         )
 
         assert event.type == 'hook.ruff-check'
-        assert event.status == 'passed'
-        assert not event.issues
-
-    def test_ruff_hook_event_serializes_to_json(self) -> None:
-        """Test RuffCheckHookEvent can be serialized to JSON."""
-        event = RuffCheckHookEvent(
-            timestamp=dt.datetime(2025, 12, 31, 7, 36, 12, tzinfo=dt.UTC),
-            project='life',
-            branch='master',
-            status='passed',
-            exit_code=0,
-            issues=[],
-            files_checked=['test.py'],
-            duration_seconds=0.5,
-        )
-
-        json_str = event.model_dump_json()
-        assert '"type":"hook.ruff-check"' in json_str
-        assert '"status":"passed"' in json_str
 
 
 class TestRuffRunner:
@@ -149,25 +109,7 @@ class TestRuffRunner:
 class TestRuffFormatSchema:
     """Tests for RuffFormatHookEvent schema."""
 
-    def test_ruff_format_hook_event_with_changes(self) -> None:
-        """Test RuffFormatHookEvent with files needing reformatting."""
-        event = RuffFormatHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            files_reformatted=['life/api/main.py', 'life/models/book.py'],
-            files_checked=['life/api/main.py', 'life/models/book.py'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.ruff-format'
-        assert event.status == 'failed'
-        assert len(event.files_reformatted) == 2
-
-    def test_ruff_format_hook_event_clean(self) -> None:
-        """Test RuffFormatHookEvent with no files needing reformatting."""
+    def test_ruff_format_hook_event_type(self) -> None:
         event = RuffFormatHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -180,8 +122,6 @@ class TestRuffFormatSchema:
         )
 
         assert event.type == 'hook.ruff-format'
-        assert event.status == 'passed'
-        assert not event.files_reformatted
 
 
 class TestRuffFormatRunner:

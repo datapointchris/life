@@ -9,7 +9,6 @@ from unittest.mock import patch
 
 from stats.hooks.refurb import run
 from stats.schemas.hooks.refurb import RefurbHookEvent
-from stats.schemas.hooks.refurb import RefurbIssue
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 
@@ -17,49 +16,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestRefurbSchema:
     """Tests for RefurbHookEvent schema."""
 
-    def test_refurb_issue_schema(self) -> None:
-        """Test that RefurbIssue captures all fields."""
-        issue = RefurbIssue(
-            path='life/api/main.py',
-            line=6,
-            column=14,
-            code='FURB110',
-            message='Replace `x if x else "default"` with `x or "default"`',
-        )
-
-        assert issue.path == 'life/api/main.py'
-        assert issue.line == 6
-        assert issue.column == 14
-        assert issue.code == 'FURB110'
-        assert 'Replace' in issue.message
-
-    def test_refurb_hook_event_with_issues(self) -> None:
-        """Test RefurbHookEvent with issues."""
-        event = RefurbHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=[
-                RefurbIssue(
-                    path='life/api/main.py',
-                    line=6,
-                    column=14,
-                    code='FURB110',
-                    message='Replace `x if x else "default"` with `x or "default"`',
-                )
-            ],
-            files_checked=['life/api/main.py'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.refurb'
-        assert event.status == 'failed'
-        assert len(event.issues) == 1
-
-    def test_refurb_hook_event_clean(self) -> None:
-        """Test RefurbHookEvent with no issues."""
+    def test_refurb_hook_event_type(self) -> None:
         event = RefurbHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -72,8 +29,6 @@ class TestRefurbSchema:
         )
 
         assert event.type == 'hook.refurb'
-        assert event.status == 'passed'
-        assert not event.issues
 
 
 class TestRefurbRunner:

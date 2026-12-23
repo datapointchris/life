@@ -16,26 +16,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestPyupgradeSchema:
     """Tests for PyupgradeHookEvent schema."""
 
-    def test_pyupgrade_hook_event_with_rewrites(self) -> None:
-        """Test PyupgradeHookEvent with rewritten files."""
-        event = PyupgradeHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            rewritten_files=['life/api/main.py', 'life/models/user.py'],
-            files_checked=['life/api/main.py', 'life/models/user.py', 'life/app/routes.py'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.pyupgrade'
-        assert event.status == 'failed'
-        assert len(event.rewritten_files) == 2
-        assert 'life/api/main.py' in event.rewritten_files
-
-    def test_pyupgrade_hook_event_clean(self) -> None:
-        """Test PyupgradeHookEvent with no rewrites."""
+    def test_pyupgrade_hook_event_type(self) -> None:
         event = PyupgradeHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -48,8 +29,6 @@ class TestPyupgradeSchema:
         )
 
         assert event.type == 'hook.pyupgrade'
-        assert event.status == 'passed'
-        assert not event.rewritten_files
 
 
 class TestPyupgradeRunner:

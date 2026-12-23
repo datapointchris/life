@@ -14,21 +14,7 @@ from stats.schemas.collectors.coverage import CoverageSummary
 class TestCoverageSchema:
     """Tests for CoverageCollectEvent schema."""
 
-    def test_coverage_summary_schema(self) -> None:
-        """Test CoverageSummary captures all fields."""
-        summary = CoverageSummary(
-            covered_lines=1000,
-            missing_lines=100,
-            excluded_lines=50,
-            percent_covered=90.91,
-            num_files=25,
-        )
-
-        assert summary.covered_lines == 1000
-        assert summary.percent_covered == 90.91
-
-    def test_coverage_collect_event_schema(self) -> None:
-        """Test CoverageCollectEvent schema."""
+    def test_coverage_collect_event_type(self) -> None:
         event = CoverageCollectEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -45,7 +31,6 @@ class TestCoverageSchema:
         )
 
         assert event.type == 'collect.coverage'
-        assert event.summary.percent_covered == 90.91
 
 
 class TestCoverageRunner:

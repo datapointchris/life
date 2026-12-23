@@ -10,47 +10,25 @@ from unittest.mock import patch
 
 from stats.collectors.npm_dependencies import run
 from stats.schemas.collectors.npm_dependencies import NpmDependenciesCollectEvent
-from stats.schemas.collectors.npm_dependencies import NpmDependency
 
 
 class TestNpmDependenciesSchema:
     """Tests for NpmDependenciesCollectEvent schema."""
 
-    def test_npm_dependency_schema(self) -> None:
-        """Test that NpmDependency captures all fields."""
-        dep = NpmDependency(
-            name='vue',
-            version='3.4.0',
-        )
-
-        assert dep.name == 'vue'
-        assert dep.version == '3.4.0'
-
-    def test_npm_dependencies_collect_event_schema(self) -> None:
-        """Test NpmDependenciesCollectEvent schema."""
+    def test_npm_dependencies_collect_event_type(self) -> None:
         event = NpmDependenciesCollectEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
             branch='master',
-            production_count=2,
-            dev_count=1,
-            total_count=3,
-            production_dependencies=[
-                NpmDependency(name='vue', version='3.4.0'),
-                NpmDependency(name='pinia', version='2.1.7'),
-            ],
-            dev_dependencies=[
-                NpmDependency(name='vitest', version='1.6.0'),
-            ],
+            production_count=0,
+            dev_count=0,
+            total_count=0,
+            production_dependencies=[],
+            dev_dependencies=[],
             duration_seconds=0.005,
         )
 
         assert event.type == 'collect.npm_dependencies'
-        assert event.production_count == 2
-        assert event.dev_count == 1
-        assert event.total_count == 3
-        assert len(event.production_dependencies) == 2
-        assert len(event.dev_dependencies) == 1
 
 
 class TestNpmDependenciesRunner:

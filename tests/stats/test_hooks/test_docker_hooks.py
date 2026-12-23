@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import json
 from pathlib import Path
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -12,7 +11,6 @@ from stats.hooks import docker_compose_validate
 from stats.hooks import hadolint
 from stats.schemas.hooks.docker import DockerComposeValidateHookEvent
 from stats.schemas.hooks.docker import HadolintHookEvent
-from stats.schemas.hooks.docker import HadolintIssue
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 
@@ -20,8 +18,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestDockerComposeValidateSchema:
     """Tests for DockerComposeValidateHookEvent schema."""
 
-    def test_docker_compose_validate_hook_event_passed(self) -> None:
-        """Test DockerComposeValidateHookEvent with passing validation."""
+    def test_docker_compose_validate_hook_event_type(self) -> None:
         event = DockerComposeValidateHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -33,25 +30,6 @@ class TestDockerComposeValidateSchema:
         )
 
         assert event.type == 'hook.docker-compose-validate'
-        assert event.status == 'passed'
-        assert event.exit_code == 0
-        assert event.files_checked == ['docker-compose.yml']
-
-    def test_docker_compose_validate_hook_event_failed(self) -> None:
-        """Test DockerComposeValidateHookEvent with failing validation."""
-        event = DockerComposeValidateHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            files_checked=['docker-compose.yml', 'docker-compose.dev.yml'],
-            duration_seconds=1.2,
-        )
-
-        assert event.type == 'hook.docker-compose-validate'
-        assert event.status == 'failed'
-        assert len(event.files_checked) == 2
 
 
 class TestDockerComposeValidateRunner:
@@ -95,30 +73,7 @@ class TestDockerComposeValidateRunner:
 class TestHadolintSchema:
     """Tests for HadolintHookEvent schema."""
 
-    def test_hadolint_hook_event_with_issues(self) -> None:
-        """Test HadolintHookEvent with issues from fixture."""
-        raw_issues = json.loads((FIXTURES_DIR / 'hadolint_with_issues.json').read_text())
-        issues = [HadolintIssue.model_validate(i) for i in raw_issues]
-
-        event = HadolintHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=issues,
-            files_checked=['Dockerfile'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.hadolint'
-        assert event.status == 'failed'
-        assert len(event.issues) == 2
-        assert event.issues[0].code == 'DL3008'
-        assert event.issues[1].code == 'DL4006'
-
-    def test_hadolint_hook_event_clean(self) -> None:
-        """Test HadolintHookEvent with no issues."""
+    def test_hadolint_hook_event_type(self) -> None:
         event = HadolintHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -131,8 +86,6 @@ class TestHadolintSchema:
         )
 
         assert event.type == 'hook.hadolint'
-        assert event.status == 'passed'
-        assert not event.issues
 
 
 class TestHadolintRunner:

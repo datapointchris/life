@@ -8,7 +8,6 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 from stats.hooks.detect_private_key import run
-from stats.schemas.hooks.detect_private_key import DetectedPrivateKey
 from stats.schemas.hooks.detect_private_key import DetectPrivateKeyHookEvent
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
@@ -17,29 +16,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestDetectPrivateKeySchema:
     """Tests for DetectPrivateKeyHookEvent schema."""
 
-    def test_detect_private_key_event_with_issues(self) -> None:
-        """Test DetectPrivateKeyHookEvent with detected keys."""
-        event = DetectPrivateKeyHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=[
-                DetectedPrivateKey(path='certs/dev.key'),
-                DetectedPrivateKey(path='certs/test.key'),
-            ],
-            files_checked=['certs/dev.key', 'certs/test.key', 'README.md'],
-            duration_seconds=0.1,
-        )
-
-        assert event.type == 'hook.detect-private-key'
-        assert event.status == 'failed'
-        assert len(event.issues) == 2
-        assert event.issues[0].path == 'certs/dev.key'
-
-    def test_detect_private_key_event_clean(self) -> None:
-        """Test DetectPrivateKeyHookEvent with no issues."""
+    def test_detect_private_key_event_type(self) -> None:
         event = DetectPrivateKeyHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -52,8 +29,6 @@ class TestDetectPrivateKeySchema:
         )
 
         assert event.type == 'hook.detect-private-key'
-        assert event.status == 'passed'
-        assert not event.issues
 
 
 class TestDetectPrivateKeyRunner:

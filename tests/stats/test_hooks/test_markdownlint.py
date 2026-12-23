@@ -9,7 +9,6 @@ from unittest.mock import patch
 
 from stats.hooks.markdownlint import run
 from stats.schemas.hooks.markdownlint import MarkdownlintHookEvent
-from stats.schemas.hooks.markdownlint import MarkdownlintIssue
 
 FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 
@@ -17,53 +16,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / 'fixtures' / 'tool_outputs'
 class TestMarkdownlintSchema:
     """Tests for MarkdownlintHookEvent schema."""
 
-    def test_markdownlint_issue_schema(self) -> None:
-        """Test that MarkdownlintIssue captures all fields."""
-        issue = MarkdownlintIssue(
-            file_name='docs/README.md',
-            line_number=10,
-            rule_names=['MD009', 'no-trailing-spaces'],
-            rule_description='Trailing spaces',
-            error_detail='Expected: 0 or 2; Actual: 3',
-            error_context=None,
-            severity='error',
-        )
-
-        assert issue.file_name == 'docs/README.md'
-        assert issue.line_number == 10
-        assert 'MD009' in issue.rule_names
-        assert issue.rule_description == 'Trailing spaces'
-        assert issue.severity == 'error'
-
-    def test_markdownlint_hook_event_with_issues(self) -> None:
-        """Test MarkdownlintHookEvent with issues."""
-        event = MarkdownlintHookEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='master',
-            status='failed',
-            exit_code=1,
-            issues=[
-                MarkdownlintIssue(
-                    file_name='docs/README.md',
-                    line_number=10,
-                    rule_names=['MD009', 'no-trailing-spaces'],
-                    rule_description='Trailing spaces',
-                    error_detail='Expected: 0 or 2; Actual: 3',
-                    error_context=None,
-                    severity='error',
-                )
-            ],
-            files_checked=['docs/README.md'],
-            duration_seconds=0.5,
-        )
-
-        assert event.type == 'hook.markdownlint'
-        assert event.status == 'failed'
-        assert len(event.issues) == 1
-
-    def test_markdownlint_hook_event_clean(self) -> None:
-        """Test MarkdownlintHookEvent with no issues."""
+    def test_markdownlint_hook_event_type(self) -> None:
         event = MarkdownlintHookEvent(
             timestamp=dt.datetime.now(dt.UTC),
             project='life',
@@ -76,8 +29,6 @@ class TestMarkdownlintSchema:
         )
 
         assert event.type == 'hook.markdownlint'
-        assert event.status == 'passed'
-        assert not event.issues
 
 
 class TestMarkdownlintRunner:

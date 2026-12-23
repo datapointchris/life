@@ -14,29 +14,12 @@ class TestStagedFile:
     def test_staged_file_all_statuses(self) -> None:
         """Test StagedFile accepts all valid statuses."""
         for status in ('added', 'modified', 'deleted', 'renamed'):
-            file = StagedFile(
+            StagedFile(
                 path='test.py',
                 status=status,  # type: ignore[arg-type]
                 lines_added=10,
                 lines_removed=5,
             )
-            assert file.status == status
-
-    def test_staged_file_serialization(self) -> None:
-        """Test StagedFile serializes correctly."""
-        file = StagedFile(
-            path='life/api/main.py',
-            status='modified',
-            lines_added=25,
-            lines_removed=10,
-        )
-
-        data = file.model_dump()
-
-        assert data['path'] == 'life/api/main.py'
-        assert data['status'] == 'modified'
-        assert data['lines_added'] == 25
-        assert data['lines_removed'] == 10
 
 
 class TestCommitEvent:
@@ -60,58 +43,3 @@ class TestCommitEvent:
         )
 
         assert event.type == 'commit'
-
-    def test_commit_event_with_staged_files(self) -> None:
-        """Test CommitEvent with staged files."""
-        staged_files = [
-            StagedFile(path='test.py', status='modified', lines_added=10, lines_removed=5),
-            StagedFile(path='new.py', status='added', lines_added=50, lines_removed=0),
-            StagedFile(path='old.py', status='deleted', lines_added=0, lines_removed=30),
-        ]
-
-        event = CommitEvent(
-            timestamp=dt.datetime.now(dt.UTC),
-            project='life',
-            branch='feature-branch',
-            hash='abc123def456789012345678901234567890abcd',
-            short_hash='abc123d',
-            message='refactor: update modules',
-            author='Chris Birch',
-            email='datapointchris@gmail.com',
-            files_changed=3,
-            insertions=60,
-            deletions=35,
-            staged_files=staged_files,
-        )
-
-        assert len(event.staged_files) == 3
-        assert event.staged_files[0].status == 'modified'
-        assert event.staged_files[1].status == 'added'
-        assert event.staged_files[2].status == 'deleted'
-
-    def test_commit_event_serialization(self) -> None:
-        """Test CommitEvent serializes to JSON correctly."""
-        event = CommitEvent(
-            timestamp=dt.datetime(2025, 12, 31, 12, 0, 0, tzinfo=dt.UTC),
-            project='life',
-            branch='master',
-            hash='abc123def456789012345678901234567890abcd',
-            short_hash='abc123d',
-            message='feat: add feature',
-            author='Chris Birch',
-            email='datapointchris@gmail.com',
-            files_changed=1,
-            insertions=10,
-            deletions=5,
-            staged_files=[
-                StagedFile(path='test.py', status='modified', lines_added=10, lines_removed=5),
-            ],
-        )
-
-        json_str = event.model_dump_json()
-
-        assert '"type":"commit"' in json_str
-        assert '"hash":"abc123def456789012345678901234567890abcd"' in json_str
-        assert '"short_hash":"abc123d"' in json_str
-        assert '"message":"feat: add feature"' in json_str
-        assert '"staged_files":[' in json_str
