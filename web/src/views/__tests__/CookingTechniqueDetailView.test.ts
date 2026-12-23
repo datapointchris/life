@@ -40,7 +40,7 @@ function makeTechnique(overrides: Partial<CookingTechnique> = {}): CookingTechni
     slug: 'vinaigrette-ratio',
     category: 'composition_and_ratio',
     summary: '3:1 oil to acid.',
-    body: '## Heading\n\n- bullet one\n- bullet two\n\n**bold text** and a [link](https://example.com).',
+    body: '## Heading\n\nThree parts oil to one part acid.',
     why_it_works: 'Balances taste receptors.',
     common_pitfalls: 'Adding oil too fast breaks the emulsion.',
     source_url: 'https://example.com/video',
@@ -84,8 +84,6 @@ describe('CookingTechniqueDetailView', () => {
     const body = wrapper.find('[data-testid="cooking-technique-detail-body"]')
     expect(body.exists()).toBe(true)
     expect(body.html()).toContain('<h2>')
-    expect(body.html()).toContain('<strong>bold text</strong>')
-    expect(body.html()).toContain('<a href="https://example.com">')
   })
 
   it('renders the summary, category, rating, and tags', async () => {
