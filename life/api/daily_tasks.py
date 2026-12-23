@@ -10,9 +10,9 @@ A failed run is not retried. The next 01:00, or Run now, queues a new row.
 
 import datetime as dt
 import random
-from collections import defaultdict
 
 import structlog
+from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -47,22 +47,17 @@ def run_autotasks(session: Session, job: models.Job) -> None:
     # Read on every run, so a zone changed in settings applies from the next one.
     zone = person_calendar_zone(session)
     today = dt.datetime.now(zone).date()
-    open_copies: dict[int, int] = defaultdict(int)
-    last_closed_at: dict[int, dt.datetime] = {}
-    copies = session.scalars(select(models.Task).where(models.Task.autotask_id.is_not(None))).all()
-    for task in copies:
-        template_id = task.autotask_id
-        if template_id is None:
-            continue
-        closed_at = task.complete_date or task.drop_date
-        if closed_at is None:
-            open_copies[template_id] += 1
-        elif template_id not in last_closed_at or closed_at > last_closed_at[template_id]:
-            last_closed_at[template_id] = closed_at
+    closed_at = func.coalesce(models.Task.complete_date, models.Task.drop_date)
+    copies = session.execute(
+        select(models.Task.autotask_id, func.count().filter(closed_at.is_(None)), func.max(closed_at))
+        .where(models.Task.autotask_id.is_not(None))
+        .group_by(models.Task.autotask_id)
+    )
+    open_and_last_closed = {template_id: (open_copies, last_closed_at) for template_id, open_copies, last_closed_at in copies}
     for autotask in session.scalars(select(models.AutoTask)).all():
-        if not autotask.is_due_on(today, zone, last_closed_at=last_closed_at.get(autotask.id)):
+        concurrent, last_closed_at = open_and_last_closed.get(autotask.id, (0, None))
+        if not autotask.is_due_on(today, zone, last_closed_at=last_closed_at):
             continue
-        concurrent = open_copies[autotask.id]
         limit = open_copy_limit(autotask)
         if concurrent >= limit:
             logger.info('autotask_skipped_open_copies', autotask_name=autotask.name, concurrent=concurrent, limit=limit)
