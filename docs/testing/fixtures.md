@@ -35,10 +35,6 @@ def setup_test_environment():
     logger.warning('')
 ```
 
-## Module Fixtures
-
-Module fixtures run once per test module:
-
 ### `truncate_tables`
 
 - **Scope**: Session
@@ -63,6 +59,10 @@ There are two separate sets of users, each serving a different purpose:
 | **Test login users** | `testloginregular@testuser.com`, `testloginadmin@testadmin.com` | `get_test_login_users()` in `tests/utils/database.py` | Pytest-specific users for the API auth fixtures |
 
 Default users are re-inserted after truncation, so the API container always has valid users. Test login users are inserted by the `insert_users_for_login` fixture. Both sets must be accounted for in tests that assert user counts.
+
+## Module Fixtures
+
+Module fixtures run once per test module:
 
 ### Test Client Fixtures (Module Scope)
 

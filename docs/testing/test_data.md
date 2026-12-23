@@ -120,7 +120,7 @@ def get_test_login_users() -> list[dict]:
 
 These users are:
 
-1. Inserted at the module level via the `insert_users_for_login` fixture
+1. Inserted once per test session via the `insert_users_for_login` fixture
 2. Preserved when deleting user test data
 3. Available for authentication in tests
 
