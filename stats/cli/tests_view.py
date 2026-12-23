@@ -17,6 +17,7 @@ from stats.cli.charts import horizontal_bars
 from stats.cli.charts import vertical_bars
 from stats.cli.data import aggregate_slowest_tests
 from stats.cli.data import detect_flaky_tests
+from stats.cli.data import load_events
 from stats.cli.data import load_snapshot
 from stats.cli.data import merge_test_history
 from stats.cli.data import merge_test_trends
@@ -94,9 +95,9 @@ def render_current_results(con: Console, snap: dict) -> None:
     con.print()
 
 
-def render_trends(con: Console, events_path: str) -> None:
+def render_trends(con: Console, pytest_events: list[dict], vitest_events: list[dict]) -> None:
     """Render test suite trends table (by day)."""
-    trends = merge_test_trends(events_path, days=7)
+    trends = merge_test_trends(pytest_events, vitest_events, days=7)
     if not trends:
         return
 
@@ -123,9 +124,9 @@ def render_trends(con: Console, events_path: str) -> None:
     con.print()
 
 
-def render_history_chart(con: Console, events_path: str) -> None:
+def render_history_chart(con: Console, pytest_events: list[dict], vitest_events: list[dict]) -> None:
     """Render the test suite history as a dual-series vertical bar chart."""
-    history = merge_test_history(events_path, limit=25)
+    history = merge_test_history(pytest_events, vitest_events, limit=25)
     if not history:
         return
 
@@ -187,10 +188,10 @@ def render_tests_per_dir(con: Console, events_path: str) -> None:
     con.print()
 
 
-def render_flaky_tests(con: Console, events_path: str) -> None:
+def render_flaky_tests(con: Console, pytest_events: list[dict]) -> None:
     """Render flaky test detection results."""
     con.print('[bold blue]Flaky Tests (failed in some runs)[/bold blue]')
-    flaky = detect_flaky_tests(events_path)
+    flaky = detect_flaky_tests(pytest_events)
     if flaky:
         for f in flaky:
             short_name = f['test'].split('::')[-1]
@@ -272,12 +273,15 @@ def render(events_path: str, data_dir: str, snapshot_file: str | None = None, *,
         con.print('[yellow]No stats snapshots found.[/yellow]')
         return
 
+    pytest_events = load_events(events_path, event_type='collect.pytest')
+    vitest_events = load_events(events_path, event_type='collect.vitest')
+
     render_current_results(con, snap)
-    render_trends(con, events_path)
-    render_history_chart(con, events_path)
+    render_trends(con, pytest_events, vitest_events)
+    render_history_chart(con, pytest_events, vitest_events)
     render_slowest_files(con, events_path)
     render_tests_per_dir(con, events_path)
-    render_flaky_tests(con, events_path)
+    render_flaky_tests(con, pytest_events)
     render_slowest_from_snapshot(con, snap, 'tests', 'Slowest Python Tests (latest run)', 'python')
     render_test_suite_details(con, snap, 'frontend_tests', 'Frontend Test Details (Vitest)', 'frontend')
     render_test_suite_details(con, snap, 'e2e_tests', 'E2E Test Details (Playwright)')

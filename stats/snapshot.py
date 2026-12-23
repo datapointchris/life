@@ -11,10 +11,13 @@ import datetime as dt
 import json
 import re
 import sys
+from collections.abc import Iterator
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
 from stats.config import load_config
+from stats.event_log import lines_newest_first
 
 
 def parse_size_to_mb(size_str: str) -> float:
@@ -36,37 +39,22 @@ def parse_size_to_mb(size_str: str) -> float:
     return round(value / (1024 * 1024), 1)
 
 
-def read_events_backwards(events_path: str, limit: int = 5000) -> list[dict]:
-    """Read events from JSONL file, most recent first.
+def read_events_backwards(events_path: str, limit: int = 5000) -> Iterator[dict]:
+    """Yield events from the JSONL file, most recent first, each read only when asked for.
 
     Args:
         events_path: Path to events.jsonl file
-        limit: Maximum number of events to read
-
-    Returns:
-        List of events, most recent first
+        limit: Maximum number of lines to read, so a search for an event the
+            log never held stops there
     """
-    path = Path(events_path)
-    if not path.exists():
-        return []
-
-    events = []
-    with path.open('r') as f:
-        lines = f.readlines()
-
-    for line in reversed(lines[-limit:]):
-        line = line.strip()
-        if not line:
-            continue
+    for line in islice(lines_newest_first(events_path), limit):
         try:
-            events.append(json.loads(line))
+            yield json.loads(line)
         except json.JSONDecodeError:
             continue
 
-    return events
 
-
-def find_latest_commit_events(events: list[dict]) -> tuple[dict | None, list[dict], list[dict]]:
+def find_latest_commit_events(events: Iterator[dict]) -> tuple[dict | None, list[dict], list[dict]]:
     """Find the latest commit and its associated collector/hook events.
 
     Events are read most-recent-first. Post-commit collectors (tokei,
@@ -77,26 +65,25 @@ def find_latest_commit_events(events: list[dict]) -> tuple[dict | None, list[dic
     DURING pre-commit hooks, so they appear BEFORE the commit in the file.
     Reading backwards, they're on the far side of the commit event —
     phase 2 continues past the commit to collect these, stopping at the
-    next commit or after a gap with no more relevant events.
+    next commit.
 
     Args:
-        events: List of events (most recent first)
+        events: Events, most recent first. Taken up to and including the
+            commit before the latest, so the caller can read on from there.
 
     Returns:
         Tuple of (commit_event, collector_events, hook_events)
     """
     commit_event = None
-    collector_events = []
-    hook_events = []
+    collector_events: list[dict] = []
+    hook_events: list[dict] = []
 
     # Phase 1: collect post-commit events until we hit the commit
-    commit_idx = 0
-    for i, event in enumerate(events):
+    for event in events:
         event_type = event.get('type', '')
 
         if event_type == 'commit':
             commit_event = event
-            commit_idx = i
             break
 
         if event_type.startswith('collect.'):
@@ -109,7 +96,7 @@ def find_latest_commit_events(events: list[dict]) -> tuple[dict | None, list[dic
 
     # Phase 2: continue past the commit to find pre-commit test/hook events,
     # stopping at the previous commit (which belongs to an earlier snapshot)
-    for event in events[commit_idx + 1 :]:
+    for event in events:
         event_type = event.get('type', '')
 
         if event_type == 'commit':
@@ -468,7 +455,7 @@ def write_snapshot(snapshot: dict, output_dir: str) -> Path:
 
 
 def fill_missing_collectors(
-    events: list[dict],
+    earlier_events: Iterator[dict],
     collector_events: list[dict],
     required_types: set[str],
 ) -> list[dict]:
@@ -476,11 +463,11 @@ def fill_missing_collectors(
 
     Not every test suite runs on every commit — pytest skips Vue-only
     changes, vitest skips Python-only changes. Rather than showing zeros,
-    scan backwards through all events and use the most recent result for
-    each suite that didn't run in the latest commit cycle.
+    read on backwards and use the most recent result for each suite that
+    didn't run in the latest commit cycle.
 
     Args:
-        events: Full event list (most recent first).
+        earlier_events: Events before the latest commit's own (most recent first).
         collector_events: Events already found for the latest commit.
         required_types: Collector event types that should always be present.
 
@@ -493,7 +480,7 @@ def fill_missing_collectors(
     if not missing:
         return collector_events
 
-    for event in events:
+    for event in earlier_events:
         event_type = event.get('type', '')
         if event_type in missing:
             collector_events.append(event)
@@ -531,14 +518,10 @@ def generate_snapshot(events_path: str | None = None, output_dir: str | None = N
         output_dir = config['data_dir']
 
     events = read_events_backwards(events_path)
-    if not events:
-        print('No events found in events.jsonl')
-        return None
-
     commit_event, collector_events, hook_events = find_latest_commit_events(events)
 
     if not commit_event:
-        print('No commit events found')
+        print('No commit events found in events.jsonl')
         return None
 
     collector_events = fill_missing_collectors(events, collector_events, BACKFILL_COLLECTOR_TYPES)

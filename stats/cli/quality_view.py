@@ -1,6 +1,6 @@
 """Render code quality metrics as Rich tables.
 
-The issue matrix comes from one pass over the events file.
+Both tables come from one pass over the events file.
 
 Usage from bash dispatch:
     python -m stats.cli.quality_view "$STATS_EVENTS_FILE"
@@ -16,6 +16,7 @@ from rich.table import Table
 from stats.cli.data import QUALITY_TOOLS
 from stats.cli.data import aggregate_hook_issues
 from stats.cli.data import hook_run_summary
+from stats.cli.data import load_events
 from stats.cli.data import sum_issues_in_window
 from stats.config import load_config
 
@@ -27,9 +28,9 @@ def issue_cell(count: int) -> str:
     return f'[yellow]{count}[/yellow]'
 
 
-def render_issue_matrix(con: Console, events_path: str) -> None:
+def render_issue_matrix(con: Console, hook_events: list[dict]) -> None:
     """Render the tool × time window issue matrix."""
-    issues = aggregate_hook_issues(events_path)
+    issues = aggregate_hook_issues(hook_events)
 
     table = Table(
         show_header=True,
@@ -62,9 +63,9 @@ def render_issue_matrix(con: Console, events_path: str) -> None:
     con.print(table)
 
 
-def render_hook_runs(con: Console, events_path: str) -> None:
+def render_hook_runs(con: Console, hook_events: list[dict]) -> None:
     """Render hook run counts and failure rates with delta arrows."""
-    runs = hook_run_summary(events_path)
+    runs = hook_run_summary(hook_events)
     if not runs:
         return
 
@@ -126,8 +127,9 @@ def render(events_path: str, *, console: Console | None = None) -> None:
     con.print('[bold green]Code Quality - Pre-commit Hook Results[/bold green]')
     con.print()
 
-    render_issue_matrix(con, events_path)
-    render_hook_runs(con, events_path)
+    hook_events = load_events(events_path, type_prefix='hook.')
+    render_issue_matrix(con, hook_events)
+    render_hook_runs(con, hook_events)
 
     con.print()
     con.print('[dim]Note: Issues shown are from all pre-commit runs (including failed commits)[/dim]')

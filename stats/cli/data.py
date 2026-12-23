@@ -10,11 +10,14 @@ import datetime as dt
 import json
 from pathlib import Path
 
+from stats.event_log import lines_newest_first
+
 
 def load_events(
     events_path: str | Path,
     *,
     event_type: str | None = None,
+    type_prefix: str | None = None,
     since: str | None = None,
     limit: int | None = None,
 ) -> list[dict]:
@@ -28,6 +31,8 @@ def load_events(
         events_path: Path to events.jsonl.
         event_type: If set, only include events whose ``type`` field
             matches exactly (e.g. ``"collect.pytest"``).
+        type_prefix: If set, only include events whose ``type`` field
+            starts with it (e.g. ``"hook."``).
         since: ISO-8601 date or datetime string.  Events before this
             timestamp are skipped.  Compared lexicographically against
             the raw ``timestamp`` field for speed.
@@ -42,7 +47,9 @@ def load_events(
 
     # Pre-build a substring for fast grep-style line filtering.
     # This avoids json.loads on lines that can't possibly match.
-    type_needle = f'"type":"{event_type}"' if event_type else None
+    type_needles = [f'"type":"{event_type}"'] if event_type else []
+    if type_prefix:
+        type_needles.append(f'"type":"{type_prefix}')
 
     results: list[dict] = []
     with path.open() as f:
@@ -52,7 +59,7 @@ def load_events(
                 continue
 
             # Fast substring pre-filter (same idea as grep piped to jq)
-            if type_needle and type_needle not in line:
+            if any(needle not in line for needle in type_needles):
                 continue
 
             try:
@@ -61,6 +68,9 @@ def load_events(
                 continue
 
             if event_type and event.get('type') != event_type:
+                continue
+
+            if type_prefix and not event.get('type', '').startswith(type_prefix):
                 continue
 
             if since and event.get('timestamp', '') < since:
@@ -82,8 +92,7 @@ def load_events_reversed(
     """Load events from the end of a JSONL file, most recent first.
 
     Useful for queries that only need the latest N events without
-    scanning the entire file.  Uses the same reverse-read strategy
-    as ``stats.snapshot.read_events_backwards``.
+    scanning the entire file.
 
     Args:
         events_path: Path to events.jsonl.
@@ -93,64 +102,25 @@ def load_events_reversed(
     Returns:
         List of event dicts, most recent first.
     """
-    path = Path(events_path)
-    if not path.exists():
-        return []
-
     type_needle = f'"type":"{event_type}"' if event_type else None
 
-    # Read file backwards in chunks
     results: list[dict] = []
-    chunk_size = 64 * 1024
-    file_size = path.stat().st_size
-    if file_size == 0:
-        return []
+    for line in lines_newest_first(events_path):
+        if len(results) >= limit:
+            break
 
-    with path.open('rb') as f:
-        remainder = b''
-        position = file_size
+        if type_needle and type_needle not in line:
+            continue
 
-        while position > 0 and len(results) < limit:
-            read_size = min(chunk_size, position)
-            position -= read_size
-            f.seek(position)
-            chunk = f.read(read_size) + remainder
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
 
-            lines = chunk.split(b'\n')
-            # First element may be a partial line — save for next chunk
-            remainder = lines[0]
+        if event_type and event.get('type') != event_type:
+            continue
 
-            # Process complete lines in reverse order
-            for raw_line in reversed(lines[1:]):
-                decoded = raw_line.decode('utf-8', errors='replace').strip()
-                if not decoded:
-                    continue
-
-                if type_needle and type_needle not in decoded:
-                    continue
-
-                try:
-                    event = json.loads(decoded)
-                except json.JSONDecodeError:
-                    continue
-
-                if event_type and event.get('type') != event_type:
-                    continue
-
-                results.append(event)
-                if len(results) >= limit:
-                    break
-
-        # Handle the very first line of the file
-        if len(results) < limit and remainder:
-            decoded = remainder.decode('utf-8', errors='replace').strip()
-            if decoded and (not type_needle or type_needle in decoded):
-                try:
-                    event = json.loads(decoded)
-                    if not event_type or event.get('type') == event_type:
-                        results.append(event)
-                except json.JSONDecodeError:
-                    pass
+        results.append(event)
 
     return results
 
@@ -280,22 +250,15 @@ def issue_count(event: dict, tool: str) -> int:
     return len(value) if isinstance(value, list) else 0
 
 
-def aggregate_hook_issues(events_path: str | Path) -> dict[str, dict[str, int]]:
-    """Aggregate issue counts per tool per date from all hook events.
+def aggregate_hook_issues(hook_events: list[dict]) -> dict[str, dict[str, int]]:
+    """Aggregate issue counts per tool per date from every recorded hook event.
 
-    Scans the events file once and builds a nested dict:
-    ``{tool_name: {date_str: total_issues}}``. Every time window then sums
-    from that dict, so no window reads the file again.
+    Builds a nested dict: ``{tool_name: {date_str: total_issues}}``. Every
+    time window then sums from that dict.
     """
-    all_hooks = load_events(events_path, event_type=None)
-
     result: dict[str, dict[str, int]] = {}
-    for event in all_hooks:
-        event_type = event.get('type', '')
-        if not event_type.startswith('hook.'):
-            continue
-
-        tool = event_type.removeprefix('hook.')
+    for event in hook_events:
+        tool = event['type'].removeprefix('hook.')
         date_key = event.get('timestamp', '')[:10]
         if not date_key:
             continue
@@ -321,22 +284,17 @@ def sum_issues_in_window(tool_dates: dict[str, int], days: int | None = None) ->
     return sum(count for date_str, count in tool_dates.items() if date_str >= cutoff)
 
 
-def hook_run_summary(events_path: str | Path) -> list[dict]:
+def hook_run_summary(hook_events: list[dict]) -> list[dict]:
     """Compute hook run counts and failure rates across time periods.
 
     Returns a list of dicts with keys: label, days, runs, failed, pct.
     """
-    all_hooks = load_events(events_path, event_type=None)
-
-    # Collect all hook events with date + status
-    hook_events: list[tuple[str, bool]] = []
-    for event in all_hooks:
-        if not event.get('type', '').startswith('hook.'):
-            continue
+    hook_runs: list[tuple[str, bool]] = []
+    for event in hook_events:
         date_key = event.get('timestamp', '')[:10]
         is_failed = event.get('status') == 'failed'
         if date_key:
-            hook_events.append((date_key, is_failed))
+            hook_runs.append((date_key, is_failed))
 
     periods = [
         ('Today', 1),
@@ -350,8 +308,8 @@ def hook_run_summary(events_path: str | Path) -> list[dict]:
     results = []
     for label, days in periods:
         cutoff = date_range(days)
-        runs = sum(1 for d, _ in hook_events if d >= cutoff)
-        failed = sum(1 for d, f in hook_events if d >= cutoff and f)
+        runs = sum(1 for d, _ in hook_runs if d >= cutoff)
+        failed = sum(1 for d, f in hook_runs if d >= cutoff and f)
         pct = round(failed * 100 / runs, 1) if runs > 0 else 0.0
         results.append({'label': label, 'days': days, 'runs': runs, 'failed': failed, 'pct': pct})
 
@@ -397,7 +355,7 @@ def aggregate_test_type_by_day(events: list[dict]) -> dict[str, dict]:
     return result
 
 
-def merge_test_trends(events_path: str | Path, days: int = 7) -> list[dict]:
+def merge_test_trends(pytest_events: list[dict], vitest_events: list[dict], days: int = 7) -> list[dict]:
     """Merge pytest + vitest daily trends into combined rows.
 
     Every pytest day is kept, and a vitest day on the same date adds to it.
@@ -406,9 +364,6 @@ def merge_test_trends(events_path: str | Path, days: int = 7) -> list[dict]:
         List of dicts with keys: date, tests, duration, failed, passed,
         pass_pct — sorted by date descending, limited to ``days`` entries.
     """
-    pytest_events = load_events(events_path, event_type='collect.pytest')
-    vitest_events = load_events(events_path, event_type='collect.vitest')
-
     pytest_by_day = aggregate_test_type_by_day(pytest_events)
     vitest_by_day = aggregate_test_type_by_day(vitest_events)
 
@@ -437,7 +392,7 @@ def merge_test_trends(events_path: str | Path, days: int = 7) -> list[dict]:
     return list(reversed(merged[-days:]))
 
 
-def merge_test_history(events_path: str | Path, limit: int = 25) -> list[dict]:
+def merge_test_history(pytest_events: list[dict], vitest_events: list[dict], limit: int = 25) -> list[dict]:
     """Merge pytest + vitest events by timestamp proximity for the history chart.
 
     For each pytest run, finds a vitest event on the same date and adds
@@ -447,9 +402,6 @@ def merge_test_history(events_path: str | Path, limit: int = 25) -> list[dict]:
         List of dicts with keys: duration, tests — oldest first,
         limited to the last ``limit`` entries.
     """
-    pytest_events = load_events(events_path, event_type='collect.pytest')
-    vitest_events = load_events(events_path, event_type='collect.vitest')
-
     # Build date→first vitest event lookup
     vitest_by_date: dict[str, dict] = {}
     for e in vitest_events:
@@ -560,17 +512,15 @@ def tests_per_directory(events_path: str | Path, top_n: int = 10) -> list[dict]:
     return [{'dir': d, 'count': c} for d, c in sorted_dirs[:top_n]]
 
 
-def detect_flaky_tests(events_path: str | Path, top_n: int = 5) -> list[dict]:
-    """Find tests that have failed in some runs across all recorded events.
+def detect_flaky_tests(pytest_events: list[dict], top_n: int = 5) -> list[dict]:
+    """Find tests that have failed in some of the pytest runs given.
 
     Returns:
         List of dicts with keys: test, failures — sorted by failure
         count descending.
     """
-    all_pytest = load_events(events_path, event_type='collect.pytest')
-
     failure_counts: dict[str, int] = {}
-    for event in all_pytest:
+    for event in pytest_events:
         for t in event.get('tests', []):
             if t.get('outcome') == 'failed':
                 nodeid = t.get('nodeid', '')
