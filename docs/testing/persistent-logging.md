@@ -2,7 +2,7 @@
 
 ## Overview
 
-The test stack uses the same stdout-only logging architecture as development and production. All logs go to stdout, and Docker handles persistence via its json-file logging driver. This provides consistent behavior across all environments.
+The test stack's API logs as it does in development and production. Every line goes to stderr, and Docker handles persistence via its json-file logging driver.
 
 The stack's logs are the e2e suite's. pytest runs the API in-process, so its logs are in its own output, which `./ops/lifeops test run` keeps in `.test-reports/pytest-output.log`.
 
@@ -135,7 +135,7 @@ LOG_LEVEL=INFO ./ops/lifeops testing restart
 
 | Aspect | Development | Testing |
 | --- | --- | --- |
-| Log destination | stdout | stdout |
+| API log destination | stderr | stderr |
 | Persistence | Docker json-file | Docker json-file |
 | CLI command | `dev logs` | `testing logs` |
 | Watch loop | Yes | Yes |
