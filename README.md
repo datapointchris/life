@@ -48,9 +48,9 @@ cd web && npm test           # TypeScript build check plus unit tests
 
 Each pytest session starts and discards its own Postgres, unless
 `TEST_DATABASE_URL` names a server to use instead. The e2e
-suite runs inside a compose project named after the checkout, which publishes
-no ports. So two checkouts run either suite at once without touching each
-other or the dev stack.
+suite runs inside a compose project named after the checkout, whose web and api
+ports Docker picks on 127.0.0.1. So two checkouts run either suite at once
+without touching each other or the dev stack.
 
 ## Documentation
 

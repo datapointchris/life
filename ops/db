@@ -11,8 +11,8 @@ function db-env-vars() {
   # Map environment name to host-accessible connection params.
   # .env has POSTGRES_HOST=postgres (Docker-internal), which doesn't resolve
   # from the host. python-dotenv won't override existing env vars, so exporting
-  # here takes precedence over .env values. The test stack publishes no ports,
-  # so its commands run inside its api container instead.
+  # here takes precedence over .env values. The test stack's Postgres publishes
+  # no port, so its commands run inside its api container instead.
   local env="$1"
   case "$env" in
     development)

@@ -38,9 +38,9 @@ rm life/alembic/versions/*.py
 
 # 3. Drop every schema in this checkout's test-stack database
 #    drop_all_tables issues `DROP SCHEMA ... CASCADE` for every non-system
-#    schema via live introspection and recreates `public`. The stack publishes
-#    no ports, so both steps run inside its api container, which mounts the
-#    checkout at /app. `testing start` prints the container's name under `shell`.
+#    schema via live introspection and recreates `public`. The stack's
+#    Postgres publishes no port, so both steps run inside its api container,
+#    which mounts the checkout at /app. `testing start` prints the container's name under `shell`.
 ./ops/lifeops testing start
 api=life-test-<directory>-<hash>-api
 docker exec "$api" python -c "
