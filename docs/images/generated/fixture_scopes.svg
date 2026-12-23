@@ -33,7 +33,7 @@
 <title>module</title>
 <polygon fill="#f0fff0" stroke="#90ee90" points="79.38,-190.5 3.38,-190.5 3.38,-151 79.38,-151 79.38,-190.5"/>
 <text xml:space="preserve" text-anchor="middle" x="41.38" y="-173.2" font-family="Times,serif" font-size="14.00">Module</text>
-<text xml:space="preserve" text-anchor="middle" x="41.38" y="-157.45" font-family="Times,serif" font-size="14.00">(9 fixtures)</text>
+<text xml:space="preserve" text-anchor="middle" x="41.38" y="-157.45" font-family="Times,serif" font-size="14.00">(8 fixtures)</text>
 </g>
 <!-- package&#45;&gt;module -->
 <g id="edge2" class="edge">
@@ -59,7 +59,7 @@
 <title>function</title>
 <polygon fill="#fff0f5" stroke="#ffb6c1" points="82.75,-39.5 0,-39.5 0,0 82.75,0 82.75,-39.5"/>
 <text xml:space="preserve" text-anchor="middle" x="41.38" y="-22.2" font-family="Times,serif" font-size="14.00">Function</text>
-<text xml:space="preserve" text-anchor="middle" x="41.38" y="-6.45" font-family="Times,serif" font-size="14.00">(51 fixtures)</text>
+<text xml:space="preserve" text-anchor="middle" x="41.38" y="-6.45" font-family="Times,serif" font-size="14.00">(53 fixtures)</text>
 </g>
 <!-- class&#45;&gt;function -->
 <g id="edge4" class="edge">
