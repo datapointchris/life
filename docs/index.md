@@ -4,7 +4,7 @@ Welcome to the Life application documentation.
 
 ## 🚀 Getting Started
 
-- **[Quick Start Guide](quick-start.md)** - Get running in under 5 minutes with modern Traefik deployment and browser-trusted HTTPS
+- **[Quick Start Guide](quick-start.md)** - Start the dev stack on 127.0.0.1, with no reverse proxy or certificates
 
 ## Architecture
 

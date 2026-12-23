@@ -42,10 +42,10 @@ life traefik logs dev      → Use: lifeops dev logs
 life traefik health dev    → Use: lifeops dev health
 
 # CORRECT (current commands)
-lifeops dev start             # Starts dev with Traefik + HTTPS
+lifeops dev start             # Starts dev and prints its addresses
 lifeops dev stop              # Stops dev environment
 lifeops dev restart           # Restarts dev environment
-lifeops dev status            # Shows status + HTTPS URLs
+lifeops dev status            # Shows containers and addresses
 lifeops dev logs              # Shows service logs
 lifeops dev health            # Runs health checks
 ```
@@ -73,7 +73,7 @@ lifeops testing start    # Testing environment
 
 - ✅ **No confusion**: Only one command per operation
 - ✅ **Consistent patterns**: Same structure across all environments
-- ✅ **Hidden complexity**: Users don't need to know about Traefik implementation
+- ✅ **Hidden complexity**: Users don't need to know the Compose command behind a verb
 - ✅ **Professional UX**: Follows industry-standard CLI design patterns
 
 ### 3. Documentation References to Old Commands

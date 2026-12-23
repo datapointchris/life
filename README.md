@@ -13,8 +13,8 @@ through a REST API, a browser UI and a command-line client.
 | API | FastAPI | REST backend, Authelia ForwardAuth and OIDC auth, and the job queue that runs the daily autotasks and autofun |
 | Web | Vue 3 + TypeScript, served by Caddy | Every page, and the proxy that passes the API's paths to the API |
 
-Both share one PostgreSQL database, which also holds the API's job queue. Docker Compose runs
-them behind Traefik, which terminates TLS and routes by host.
+Both share one PostgreSQL database, which also holds the API's job queue. In dev and
+test, Docker Compose runs them on 127.0.0.1 over plain HTTP. Production runs them on Kubernetes.
 
 `cli/` is a separate Go module building `life`, a REST client over the same API.
 `ops/lifeops` is the bash tool that drives the dev and test environments.
