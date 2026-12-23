@@ -17,7 +17,7 @@ def cached_engine(db_uri: str, echo: bool) -> Engine:
         db_uri,
         echo=echo,
         pool_pre_ping=True,
-        pool_recycle=5,
+        pool_recycle=1800,
         connect_args={
             'keepalives': 1,
             'keepalives_idle': 30,
