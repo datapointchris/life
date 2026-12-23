@@ -113,8 +113,9 @@ life requests it.
 
 The login flow, the keychain store and the refresh are
 [goclilogin](https://github.com/datapointchris/goclilogin), shared with the
-other product CLIs. Tokens live in the OS keychain, never on disk, and refresh
-automatically. That refresh takes a machine-wide lock, because Authelia revokes
+other product CLIs. Tokens live in the OS keychain. A host with no keyring keeps
+them in a mode-600 file under `$XDG_STATE_HOME/life`, or `~/.local/state/life`
+where that is unset. They refresh automatically. That refresh takes a machine-wide lock, because Authelia revokes
 the whole grant when two processes replay the same rotated refresh token — the
 library's README carries the mechanism.
 
