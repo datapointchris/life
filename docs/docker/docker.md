@@ -31,9 +31,8 @@ copies `/app` out of `production-builder`. That leaves `uv` itself, the build
 caches and the dev dependencies behind. It creates the `ichrisbirch` user at
 uid 10300 and runs as it.
 
-`development` and `testing` run as root. Both bind-mount the source tree from
-the host and run `uv` against it at runtime. Only a root process can write into
-a host-owned mount.
+`development` and `testing` run as root. Compose bind-mounts the source tree
+into both, and root can write into it whichever host user owns it.
 
 ## One image runs the one Python service
 
@@ -101,8 +100,8 @@ every `lifeops` `up` passes `--renew-anon-volumes`, and a rebuild picks up
 dependency changes.
 
 Do not replace that anonymous volume with a named one. A named volume survives
-rebuilds, so a stale virtualenv outlives the image that was supposed to fix it,
-and the API sits in `health: starting` while `uv` resyncs at runtime.
+rebuilds, so a stale virtualenv outlives the image that was supposed to fix it.
+Nothing resyncs it at startup, so the API runs without the rebuilt dependencies.
 
 ## Building
 

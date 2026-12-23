@@ -69,10 +69,10 @@ is an anonymous volume that Docker seeds from the image layer. Every `lifeops`
 `up` passes `--renew-anon-volumes`, because compose otherwise hands a recreated
 container the volume of the one it replaces.
 
-A named volume for `.venv` or for the uv cache breaks both properties. The
-stale virtualenv outlives the image meant to replace it, and `uv` resyncs at
-runtime while the health check times out. Do not reintroduce one in the test,
-dev or CI compose files.
+A named volume for `.venv` survives a rebuild, so the stale virtualenv outlives
+the image meant to replace it. Nothing resyncs it at startup, so an API that
+imports a newly added package never reads healthy. Do not reintroduce a named
+volume for `.venv` or for the uv cache in the test, dev or CI compose files.
 
 Step 2 of the ladder is the fix when this happens anyway.
 

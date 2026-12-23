@@ -123,8 +123,8 @@ commands a workstation runs, so the project is named the same way.
 
 Do not add a named volume for `.venv` or the uv cache to any of these files.
 Named volumes survive rebuilds, so a stale virtualenv outlives the image meant
-to replace it, and the API hangs in `health: starting` while `uv` resyncs. The
-anonymous `/app/.venv` volume is what keeps dev, test and CI behaving alike.
+to replace it, and the API runs without the rebuilt dependencies. The anonymous
+`/app/.venv` volume is what keeps dev, test and CI behaving alike.
 
 ## When a change is not taking effect
 

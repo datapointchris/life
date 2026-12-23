@@ -59,7 +59,7 @@ differently.
 `base`, `development`, `testing`, `production-builder`, `production` — so a
 build always passes `--target`. Dependencies are installed with `uv`. The
 `production` stage runs as a non-root user. `development` and `testing` run as
-root, because both bind-mount the source tree and run `uv` against it.
+root, because Compose bind-mounts the source tree, which a host user owns.
 
 `web/Dockerfile` builds `life-web` for production only. Node builds the bundle,
 and Caddy serves it on port 8080 beside a proxy that passes the API's paths to
