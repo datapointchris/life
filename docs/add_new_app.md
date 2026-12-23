@@ -14,7 +14,6 @@ For this document example we will be creating a new app called `Widgets`
 
 ### 1. SQLAlchemy Model
 
-:material-import: Import new models into `life/alembic/env.py`
 :material-import: Import new models into `life/models/__init__.py`
 
 ```python

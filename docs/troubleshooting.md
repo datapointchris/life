@@ -49,11 +49,3 @@
 !!! success "Solution"
     Make sure that the `id` is being passed correctly for routes like `/endpoint/{id}`
     The error will not say `id` is not found, it will give a 405 error because the url is not correct
-
----
-
-!!! failure "Error"
-    `PATCH` endpoint giving: 422 Unprocessable Content: {"error":"Unprocessable Content","message":"id: Field required","errors":[{"type":"missing","loc":["body","id"],"msg":"Field required"
-
-!!! success "Solution"
-    `PATCH` endpoints require the ID in the endpoint, but *also* the ID must be passed in the payload for the model so it can update the record in the DB by ID.
