@@ -182,7 +182,7 @@ func newRecipesSearchCommand() *cobra.Command {
 			if asJSON {
 				return encodeJSON(cmd.OutOrStdout(), results)
 			}
-			printIngredientSearchTable(cmd.OutOrStdout(), results)
+			printIngredientSearchTable(cmd.OutOrStdout(), results, match)
 			return nil
 		},
 	}
@@ -744,10 +744,15 @@ func printRecipesTable(out io.Writer, recipes []api.Recipe) {
 	_ = tw.Flush()
 }
 
-func printIngredientSearchTable(out io.Writer, results []api.RecipeIngredientSearchResult) {
+func printIngredientSearchTable(out io.Writer, results []api.RecipeIngredientSearchResult, match string) {
 	if len(results) == 0 {
 		_, _ = fmt.Fprintln(out, "No matching recipes.")
 		return
+	}
+	if match == "all" {
+		_, _ = fmt.Fprintln(out, "--match all: each recipe contains every ingredient given.")
+	} else {
+		_, _ = fmt.Fprintln(out, "--match any: each recipe contains at least one ingredient given, most first.")
 	}
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "ID\tMATCHED\tNAME")
