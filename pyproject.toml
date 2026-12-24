@@ -27,13 +27,13 @@ dependencies = [
   # pydantic/httpx2 under BSD-3. The name alone reads as one, which is why it is
   # said here.
   "httpx2>=2.13.0",
-  "pandas>=2.2.2",
-  "pendulum>=3.0.0",
+  "pandas>=2.3.3",
+  "pendulum>=3.2.0",
   "polars>=0.20.31",
   "psutil>=7.0.0",
   "psycopg[binary]>=3.1.19",
-  "pyarrow>=16.1.0",
-  "pydantic>=2.7.1",
+  "pyarrow>=22.0.0",
+  "pydantic>=2.12.0",
   # Verifies the RFC 9068 access tokens Authelia issues to the life CLI and to
   # life's service clients, and answers a bad bearer 401 as a FastAPI dependency.
   "pyapiauth[fastapi]>=0.1.1",
@@ -44,9 +44,9 @@ dependencies = [
   "python-multipart>=0.0.9",
   "pyyaml>=6.0.1",
   "sqlalchemy-json>=0.7.0",
-  "sqlalchemy>=2.0.29",
+  "sqlalchemy>=2.0.45",
   "strenum>=0.4.15",
-  "structlog>=24.0.0",
+  "structlog>=24.2.0",
   # Finds the main text of an arbitrary saved page — the article body without
   # navigation, share rows or related-post cards — across site layouts no
   # per-site rule could enumerate.
