@@ -1,5 +1,4 @@
 import datetime as dt
-from zoneinfo import ZoneInfo
 
 import structlog
 from fastapi import APIRouter
@@ -13,6 +12,7 @@ from life import schemas
 from life.api.endpoints.auth import DbSession
 from life.api.exceptions import NotFoundException
 from life.api.request_zone import RequestZone
+from life.api.request_zone import today_in
 from life.api.time_window import TimeWindowQuery
 from life.services import habit_checklist
 from life.services import habit_day
@@ -22,10 +22,6 @@ from life.services.time_window import apply_time_window
 
 logger = structlog.get_logger()
 router = APIRouter()
-
-
-def today_in(zone: str) -> dt.date:
-    return dt.datetime.now(ZoneInfo(zone)).date()
 
 
 @router.post('', response_model=schemas.Habit, status_code=status.HTTP_201_CREATED)
@@ -118,28 +114,7 @@ def read_day(session: DbSession, zone: RequestZone, date: dt.date | None = None)
     Declared above `/{id}/`: FastAPI matches in declaration order, so below it
     `day` would be parsed as a habit id.
     """
-    day = date if date is not None else today_in(zone)
-
-    # `placement` ties every completion carrying no `habit_id`, and `list.sort`
-    # is stable, so an unordered SELECT would leave their order to the planner.
-    # Newest first is what `/habits/completed` already answers.
-    current = list(session.scalars(select(models.Habit).filter(models.Habit.is_current.is_(True)).order_by(models.Habit.id)).all())
-    completed = list(
-        session.scalars(
-            select(models.HabitCompleted).filter(models.HabitCompleted.complete_date == day).order_by(models.HabitCompleted.id.desc())
-        ).all()
-    )
-
-    due = sorted(habit_day.still_due(current, completed), key=lambda h: habit_day.placement(h.id))
-    completed.sort(key=lambda c: habit_day.placement(c.habit_id))
-    return schemas.HabitsDay(
-        date=day,
-        timezone=zone,
-        due=due,
-        completed=completed,
-        current_total=len(current),
-        checklists=habit_checklist.checklists(session, current, day),
-    )
+    return habit_day.board(session, date if date is not None else today_in(zone), zone)
 
 
 @router.get('/{id}/items', response_model=list[schemas.HabitChecklistItem], status_code=status.HTTP_200_OK)

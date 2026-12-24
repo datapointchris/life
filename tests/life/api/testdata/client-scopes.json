@@ -14,15 +14,7 @@
     "GET /api/v1/habits/completed"
   ],
   "life.overview.read": [
-    "GET /api/v1/articles",
-    "GET /api/v1/articles/current",
-    "GET /api/v1/books",
-    "GET /api/v1/books/search",
-    "GET /api/v1/books/{id}",
-    "GET /api/v1/countdowns",
-    "GET /api/v1/events",
-    "GET /api/v1/habits/day",
-    "GET /api/v1/tasks"
+    "GET /api/v1/overview"
   ],
   "life.tasks.read": [
     "GET /api/v1/tasks"

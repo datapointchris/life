@@ -6,7 +6,42 @@ differently, and one that does disagrees with the others without anything
 failing.
 """
 
+import datetime as dt
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from life import models
+from life import schemas
+from life.services import habit_checklist
+
+
+def board(session: Session, day: dt.date, zone: str) -> schemas.HabitsDay:
+    """`day`'s board: the current habits still due, those done, and each one's checklist.
+
+    `zone` is echoed back beside the day it resolved, so a caller that sent
+    neither can see which day it got.
+    """
+    # `placement` ties every completion carrying no `habit_id`, and `list.sort`
+    # is stable, so an unordered SELECT would leave their order to the planner.
+    # Newest first is what `/habits/completed` already answers.
+    current = list(session.scalars(select(models.Habit).filter(models.Habit.is_current.is_(True)).order_by(models.Habit.id)).all())
+    completed = list(
+        session.scalars(
+            select(models.HabitCompleted).filter(models.HabitCompleted.complete_date == day).order_by(models.HabitCompleted.id.desc())
+        ).all()
+    )
+
+    due = sorted(still_due(current, completed), key=lambda h: placement(h.id))
+    completed.sort(key=lambda c: placement(c.habit_id))
+    return schemas.HabitsDay(
+        date=day,
+        timezone=zone,
+        due=due,
+        completed=completed,
+        current_total=len(current),
+        checklists=habit_checklist.checklists(session, current, day),
+    )
 
 
 def habit_key(name: str, category_id: int) -> str:

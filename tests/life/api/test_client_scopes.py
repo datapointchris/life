@@ -18,7 +18,6 @@ from tests.factories import BookFactory
 from tests.util import show_status_and_response
 
 OVERVIEW = 'life.overview.read'
-HABITS = 'life.habits.read'
 TASKS = 'life.tasks.read'
 ARTICLES = 'life.articles.read'
 BOOKS = 'life.books.read'
@@ -30,14 +29,11 @@ SCOPES_DOCUMENT = Path(__file__).parent / 'testdata' / 'client-scopes.json'
 # creates.
 SCOPED_URLS = {
     f'{API_PREFIX}/articles': f'/articles?{SINCE}',
-    f'{API_PREFIX}/articles/current': '/articles/current',
     f'{API_PREFIX}/books': f'/books?{SINCE}',
     f'{API_PREFIX}/books/search': '/books/search?q=Test',
     f'{API_PREFIX}/books/{{id}}': '/books/{book_id}',
-    f'{API_PREFIX}/countdowns': '/countdowns',
-    f'{API_PREFIX}/events': '/events?when=upcoming',
     f'{API_PREFIX}/habits/completed': f'/habits/completed?{SINCE}',
-    f'{API_PREFIX}/habits/day': '/habits/day',
+    f'{API_PREFIX}/overview': '/overview?timezone=America/New_York',
     f'{API_PREFIX}/tasks': f'/tasks?status=completed&{SINCE}',
 }
 # The URL and body of each write any scope lists.
@@ -86,9 +82,7 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_service, scope, 
         (OVERVIEW, 'GET', '/habits'),
         (OVERVIEW, 'GET', '/recipes'),
         (OVERVIEW, 'GET', '/users/me'),
-        (HABITS, 'GET', '/habits/day'),
         (TASKS, 'GET', '/tasks/completed'),
-        (ARTICLES, 'GET', '/articles/current'),
         (ARTICLES, 'POST', '/articles'),
         (BOOKS, 'GET', '/articles'),
         (BOOKS, 'PATCH', '/books/1'),
@@ -98,9 +92,7 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_service, scope, 
         'overview-unlisted-read-on-a-scoped-router',
         'overview-unscoped-router',
         'overview-current-user',
-        'habits-a-read-only-overview-lists',
         'tasks-unlisted-read-on-a-scoped-router',
-        'articles-a-read-only-overview-lists',
         'articles-read-cannot-write',
         'books-another-scopes-route',
         'books-read-cannot-write',

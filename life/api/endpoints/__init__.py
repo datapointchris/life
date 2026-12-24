@@ -12,6 +12,7 @@ from life.api.endpoints import events
 from life.api.endpoints import habits
 from life.api.endpoints import home
 from life.api.endpoints import money_wasted
+from life.api.endpoints import overview
 from life.api.endpoints import patterns
 from life.api.endpoints import recipes
 from life.api.endpoints import server
@@ -35,6 +36,7 @@ __all__ = [
     'habits',
     'home',
     'money_wasted',
+    'overview',
     'patterns',
     'recipes',
     'server',

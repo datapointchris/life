@@ -148,9 +148,9 @@ listed route takes `CurrentCaller`, because a scoped client reaches it, and
 
 **A read scope lists the routes one CLI command reads.** A service computing
 the same view over HTTP holds the scope named for that command, so its comment
-in `SCOPE_ROUTES` names the command. `life overview` has no route of its own. It
-fans out to every list a lane draws from, so `life.overview.read` lists each of
-them and renders every lane alone.
+in `SCOPE_ROUTES` names the command. `life overview` reads `GET /api/v1/overview`.
+The server composes every lane there, so `life.overview.read` lists that one
+route.
 
 **A write scope lists the one create a service saves through.**
 `life.articles.write` reaches `POST /api/v1/articles`. A body naming a

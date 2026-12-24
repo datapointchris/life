@@ -26,19 +26,8 @@ BOOKS_READ = frozenset(
 )
 
 SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
-    # Every read `life overview` fans out to, for a service computing the same lanes: the tasks,
-    # articles and books lists, and the reads only the overview makes.
-    'life.overview.read': TASKS_READ
-    | ARTICLES_READ
-    | BOOKS_READ
-    | frozenset(
-        {
-            ('GET', f'{API_PREFIX}/articles/current'),
-            ('GET', f'{API_PREFIX}/countdowns'),
-            ('GET', f'{API_PREFIX}/events'),
-            ('GET', f'{API_PREFIX}/habits/day'),
-        }
-    ),
+    # The read `life overview` makes, for a service drawing the same lanes.
+    'life.overview.read': frozenset({('GET', f'{API_PREFIX}/overview')}),
     # The read `life habits completed` makes, `--since` and `--until` included.
     'life.habits.read': frozenset({('GET', f'{API_PREFIX}/habits/completed')}),
     'life.tasks.read': TASKS_READ,

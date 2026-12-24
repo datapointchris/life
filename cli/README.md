@@ -138,14 +138,13 @@ Client id is per (machine × app): `life-cli-<shorthostname>`.
 
 ## `life overview` — the cross-cutting snapshot
 
-Every other command is `life <resource> <verb>`. `overview` is the composition
-that crosses every app, fetched concurrently and returned as one payload, so a
-dashboard needs a single call instead of one per app. `life overview --help` names
-its sections.
+Every other command is `life <resource> <verb>`. `overview` crosses every app.
+The API composes it at `GET /api/v1/overview`, and the command makes that one
+read. doit's service reads the same route for its dashboard's life lanes.
+`life overview --help` names its sections.
 
-Its `habits` section and `life habits today` answer the same question through one
-split, so the two agree on which habits are outstanding. They differ in reach:
-`overview` caps each section and `habits today` returns the whole board.
+Its `habits` section and `life habits today` read the same board, so the two
+agree on which habits are outstanding. Neither caps it.
 
 ```bash
 life overview                 # the human glance
@@ -157,17 +156,18 @@ life overview --limit 3       # a tighter per-section cap
 error. What it counts differs by command: a list read caps rows and omitting the
 flag returns every one of them, except `shopping history`, whose purchase log
 only grows and so comes back capped at its newest rows. `overview` caps each
-section separately. Each `--help` names its own unit and default.
+section but habits separately. Each `--help` names its own unit and default.
 
 Contract notes for consumers (a terminal dashboard is the first):
 
 - `schema_version` is the compatibility signal. Additive changes do not bump it;
-  read fields defensively and it stays stable.
+  read fields defensively and it stays stable. The command refuses a version
+  newer than it reads.
 - Every capped section reports its pre-cap `total`, so a consumer knows the real
   size of a pile without a second call.
-- `warnings` is always an array, each entry keyed by `section`, so one dead
-  endpoint degrades one lane instead of the whole snapshot. A rejected session or
-  a total failure is *not* a warning — it fails the command, because a partial
+- `warnings` is always an array, each entry keyed by `section`. The API composes
+  every section in one database session, so a failed read fails the request and
+  the array is empty. A failed request fails the command, because a partial
   payload would misrepresent an unauthenticated state as an empty one. Exit 4
   means that no answer came and a later run may work. `life --help` says what
   every exit code means.

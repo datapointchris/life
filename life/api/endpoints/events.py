@@ -1,28 +1,23 @@
-import datetime as dt
 from typing import Annotated
-from typing import Literal
-from zoneinfo import ZoneInfo
 
 import structlog
 from fastapi import APIRouter
 from fastapi import Query
 from fastapi import Response
 from fastapi import status
-from sqlalchemy import select
 
 from life import models
 from life import schemas
 from life.api.endpoints.auth import DbSession
 from life.api.exceptions import NotFoundException
 from life.api.request_zone import RequestZone
+from life.services.event_scope import EventScope
+from life.services.event_scope import select_events
 from life.services.row_limit import RowLimit
 from life.services.row_limit import apply_row_limit
 
 logger = structlog.get_logger()
 router = APIRouter()
-
-
-EventScope = Literal['upcoming', 'past', 'all']
 
 
 @router.get('', response_model=list[schemas.Event], status_code=status.HTTP_200_OK)
@@ -40,20 +35,7 @@ def read_many(
     ] = 'upcoming',
     limit: RowLimit = None,
 ):
-    # Filtering and ordering resolve the reading against each event's own zone.
-    # `date` alone is a wall clock somewhere else, so comparing it puts a 09:00 in
-    # Tokyo after an 08:00 in New York, thirteen hours the wrong way.
-    resolved = models.Event.date.op('AT TIME ZONE')(models.Event.timezone)
-    request_zone = ZoneInfo(zone)
-    today_opens = dt.datetime.combine(dt.datetime.now(request_zone).date(), dt.time.min, tzinfo=request_zone)
-    query = select(models.Event)
-    if when == 'upcoming':
-        query = query.where(resolved >= today_opens).order_by(resolved.asc())
-    elif when == 'past':
-        query = query.where(resolved < today_opens).order_by(resolved.desc())
-    else:
-        query = query.order_by(resolved.asc())
-    return list(session.scalars(apply_row_limit(query, limit)).all())
+    return list(session.scalars(apply_row_limit(select_events(when, zone), limit)).all())
 
 
 @router.post('', response_model=schemas.Event, status_code=status.HTTP_201_CREATED)

@@ -27,7 +27,7 @@ const product = "life"
 // machine logs in again.
 const keyringService = "life-cli"
 
-// The scope a service client requests, the one listing every read `life
+// The scope a service client requests, the one listing the read `life
 // overview` makes. Authelia grants only the scopes a request names, so a
 // request naming none gets a token the API refuses. It refuses the whole
 // request when one names a scope the client does not hold.

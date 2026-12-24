@@ -147,8 +147,8 @@ func TestEveryLimitFlagIsDeclaredByTheFactory(t *testing.T) {
 }
 
 // Every --limit refuses a negative, at the parser rather than in RunE. Past it,
-// -1 reaches capItems as a slice bound and the API as a query parameter, and
-// both answer at exit 0.
+// -1 reaches the API as a query parameter, which answers a 422 where a usage
+// error belongs.
 func TestEveryLimitFlagRefusesANegative(t *testing.T) {
 	for path, flag := range limitCommands(t) {
 		t.Run(path, func(t *testing.T) {

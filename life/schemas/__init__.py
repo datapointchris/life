@@ -63,6 +63,7 @@ from life.schemas.habitday import HabitsDay
 from life.schemas.money_wasted import MoneyWasted
 from life.schemas.money_wasted import MoneyWastedCreate
 from life.schemas.money_wasted import MoneyWastedUpdate
+from life.schemas.overview import Overview
 from life.schemas.pattern import Pattern
 from life.schemas.pattern import PatternCreate
 from life.schemas.pattern import PatternUpdate
@@ -182,6 +183,7 @@ __all__ = [
     'MoneyWasted',
     'MoneyWastedCreate',
     'MoneyWastedUpdate',
+    'Overview',
     'Pattern',
     'PatternCreate',
     'PatternUpdate',

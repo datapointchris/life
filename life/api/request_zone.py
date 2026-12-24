@@ -7,7 +7,9 @@ which is their `timezone` preference, or UTC before the web app has set one. A
 scoped client has no preference, so it gets UTC unless it names a zone.
 """
 
+import datetime as dt
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends
 from fastapi import Query
@@ -28,3 +30,7 @@ def request_zone(
 
 
 RequestZone = Annotated[str, Depends(request_zone)]
+
+
+def today_in(zone: str) -> dt.date:
+    return dt.datetime.now(ZoneInfo(zone)).date()
