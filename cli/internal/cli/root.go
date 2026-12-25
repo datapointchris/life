@@ -159,7 +159,6 @@ func NewRootCommand() *cobra.Command {
 	)...)
 	root.AddCommand(inGroup(groupLibrary,
 		withAPIFlag(newBooksCommand()),
-		newArticlesCommand(),
 		withAPIFlag(newRecipesCommand()),
 		withAPIFlag(newCookingTechniquesCommand()),
 		withAPIFlag(newStrainsCommand()),

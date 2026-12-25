@@ -190,7 +190,6 @@ var resourceExempt = map[string]bool{
 	"config":   true,
 	"update":   true,
 	"overview": true,
-	"articles": true,
 }
 
 // A resource added without hints is the way this regresses: the code keeps

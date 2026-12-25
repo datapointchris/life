@@ -1,5 +1,3 @@
-from life.models.article import Article
-from life.models.article_import_batch import ArticleImportBatch
 from life.models.autofun import AutoFun
 from life.models.autofun import AutoFunActiveTask
 from life.models.autotask import AutoTask
@@ -52,8 +50,6 @@ from life.models.task import TaskCategory
 from life.models.user import User
 
 __all__ = [
-    'Article',
-    'ArticleImportBatch',
     'AuditTrailTable',
     'AutoFun',
     'AutoFunActiveTask',

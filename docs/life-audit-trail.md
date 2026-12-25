@@ -46,9 +46,8 @@ that user. Only a service client is told apart from the person.
 
 Every column is recorded unless it opts out. A column opts out with
 `info={'record_changes': False}`, and a table opts out with the same key in its `__table_args__`
-info. `jobs` opts out, because it is itself a record of what ran.
-`article_import_batches` opts out, because its counters change once per job. The trail itself
-opts out too.
+info. `jobs` opts out, because it is itself a record of what ran. The trail itself opts out
+too.
 
 The declarations live in `life_audit_trail_tables`, one row per table, which the trigger reads to
 know which columns to strip. Once a migration run reaches head, `declare_audit_trail` writes each

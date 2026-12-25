@@ -205,7 +205,6 @@ def test_api_logged_in_admin_function():
 
 
 SEQUENCES_TO_RESET = [
-    'public.articles_id_seq',
     'public.autotasks_id_seq',
     'public.books_id_seq',
     'box_packing.boxes_id_seq',
