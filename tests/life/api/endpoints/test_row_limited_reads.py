@@ -30,7 +30,6 @@ from tests.utils.database import insert_test_data_transactional
 # Every list read, with the dataset that seeds it. A resource whose rows arrive
 # through a parent relationship is seeded by naming the parent.
 LIMITED_READS = [
-    ('/articles', 'articles'),
     ('/autotasks', 'autotasks'),
     ('/books', 'books'),
     ('/box-packing/boxes', 'boxes'),
@@ -72,7 +71,6 @@ READ_IDS = [endpoint for endpoint, _ in LIMITED_READS]
 UNCAPPED_READS = {
     '/admin/config',
     '/admin/scheduler/jobs',
-    '/articles/search',
     '/autofun',
     '/books/search',
     '/box-packing/items/orphans',

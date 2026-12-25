@@ -37,9 +37,9 @@ func newOverviewCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "overview",
 		Short: "Show everything outstanding right now across the apps",
-		Long: "A cross-cutting snapshot: open tasks, habits still due today, the books and\n" +
-			"articles you are reading and what is next in each, and approaching countdowns\n" +
-			"and events. The API composes it in one read, so a dashboard needs a single call.",
+		Long: "A cross-cutting snapshot: open tasks, habits still due today, the books you\n" +
+			"are reading and what is next, and approaching countdowns and events. The API\n" +
+			"composes it in one read, so a dashboard needs a single call.",
 		Example: "  life overview\n  life overview --json\n  life overview --limit 3",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -78,7 +78,6 @@ func printOverview(out, errOut io.Writer, r api.Overview) {
 	printTaskSection(out, r.Tasks)
 	printHabitSection(out, r.Habits)
 	printBookSection(out, r.Books)
-	printArticleSection(out, r.Articles)
 	printUpcomingSection(out, r.Countdowns, r.Events, r.GeneratedAt)
 
 	for _, warning := range r.Warnings {
@@ -144,39 +143,6 @@ func printBookSection(out io.Writer, section api.BookSection) {
 	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
 	for i, book := range books {
 		writeRow(tw, []string{labels[i]}, wrapCell(book.Title, titleWidth), wrapCell(book.Author, authorWidth))
-	}
-	_ = tw.Flush()
-}
-
-// articleReadSummary is the clause that says whether the pile is moving. Empty
-// when nothing has ever been read: "0 read" beside a list nobody has touched adds
-// no fact the unread count did not already carry.
-func articleReadSummary(section api.ArticleSection) string {
-	if section.LastReadAt == nil {
-		return ""
-	}
-	return fmt.Sprintf(", %d read in 30d, last %s",
-		section.ReadLast30Days, localDay(*section.LastReadAt))
-}
-
-func printArticleSection(out io.Writer, section api.ArticleSection) {
-	_, _ = fmt.Fprintf(out, "\nArticles (%d unread%s)\n", section.UnreadTotal, articleReadSummary(section))
-	if section.Current == nil && len(section.Unread) == 0 {
-		_, _ = fmt.Fprintln(out, "  (none)")
-		return
-	}
-	var labels, titles []string
-	if section.Current != nil {
-		labels, titles = append(labels, "  reading:"), append(titles, section.Current.Title)
-	}
-	for _, article := range section.Unread[:min(len(section.Unread), printListCap)] {
-		labels, titles = append(labels, "  next:"), append(titles, article.Title)
-	}
-	titleWidth := max(listWidth()-cellWidth(labels...)-columnGap, minFreeTextWidth)
-
-	tw := tabwriter.NewWriter(out, 0, 4, columnGap, ' ', 0)
-	for i, title := range titles {
-		writeRow(tw, []string{labels[i]}, wrapCell(title, titleWidth))
 	}
 	_ = tw.Flush()
 }

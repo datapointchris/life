@@ -50,7 +50,7 @@ func cellWidth(values ...string) int {
 
 // wrapCell breaks text into lines of at most width runes, between words where
 // it can, and folds a word longer than width inside the column. It collapses
-// the text onto one line first: scraped article titles carry the source page's
+// the text onto one line first: a title scraped from a web page carries its
 // newlines and tabs, which would otherwise break the tabwriter's alignment.
 // Empty text is one empty line, so its row still prints.
 func wrapCell(text string, width int) []string {

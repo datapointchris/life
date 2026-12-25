@@ -19,7 +19,6 @@ from tests.util import show_status_and_response
 
 OVERVIEW = 'life.overview.read'
 TASKS = 'life.tasks.read'
-ARTICLES = 'life.articles.read'
 BOOKS = 'life.books.read'
 SINCE = 'since=2026-01-01T00:00:00Z&until=2026-02-01T00:00:00Z'
 SCOPES_DOCUMENT = Path(__file__).parent / 'testdata' / 'client-scopes.json'
@@ -28,20 +27,12 @@ SCOPES_DOCUMENT = Path(__file__).parent / 'testdata' / 'client-scopes.json'
 # `--since` and `--until` a day's or a week's history is read with. `{book_id}` is a book the test
 # creates.
 SCOPED_URLS = {
-    f'{API_PREFIX}/articles': f'/articles?{SINCE}',
     f'{API_PREFIX}/books': f'/books?{SINCE}',
     f'{API_PREFIX}/books/search': '/books/search?q=Test',
     f'{API_PREFIX}/books/{{id}}': '/books/{book_id}',
     f'{API_PREFIX}/habits/completed': f'/habits/completed?{SINCE}',
     f'{API_PREFIX}/overview': '/overview?timezone=America/New_York',
     f'{API_PREFIX}/tasks': f'/tasks?status=completed&{SINCE}',
-}
-# The URL and body of each write any scope lists.
-SCOPED_WRITES = {
-    ('POST', f'{API_PREFIX}/articles'): (
-        '/articles',
-        {'title': 'Saved by a service', 'url': 'https://example.com/scoped', 'save_date': '2026-01-01T00:00:00Z', 'source_key': 'scoped/1'},
-    ),
 }
 
 
@@ -68,10 +59,10 @@ def as_service(txn_api_trusting, identity_provider):
 
 @pytest.mark.parametrize(('scope', 'method', 'template'), SCOPED_ROUTES)
 def test_a_scoped_client_reaches_every_route_its_scope_lists(as_service, scope, method, template):
-    url, body = SCOPED_WRITES[(method, template)] if (method, template) in SCOPED_WRITES else (SCOPED_URLS[template], None)
+    url = SCOPED_URLS[template]
     if '{book_id}' in url:
         url = url.format(book_id=BookFactory.create().id)
-    response = as_service(scope)(method, url, json=body)
+    response = as_service(scope)(method, url)
     assert response.is_success, show_status_and_response(response)
 
 
@@ -83,8 +74,7 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_service, scope, 
         (OVERVIEW, 'GET', '/recipes'),
         (OVERVIEW, 'GET', '/users/me'),
         (TASKS, 'GET', '/tasks/completed'),
-        (ARTICLES, 'POST', '/articles'),
-        (BOOKS, 'GET', '/articles'),
+        (BOOKS, 'GET', '/tasks'),
         (BOOKS, 'PATCH', '/books/1'),
     ],
     ids=[
@@ -93,7 +83,6 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_service, scope, 
         'overview-unscoped-router',
         'overview-current-user',
         'tasks-unlisted-read-on-a-scoped-router',
-        'articles-read-cannot-write',
         'books-another-scopes-route',
         'books-read-cannot-write',
     ],

@@ -121,8 +121,8 @@ const shadowStyles = [
 ]
 
 const navLinks = [
-  { label: 'Articles', icon: 'fa-solid fa-newspaper' },
   { label: 'Books', icon: 'fa-solid fa-book' },
+  { label: 'Countdowns', icon: 'fa-solid fa-hourglass-half' },
   { label: 'Events', icon: 'fa-solid fa-calendar' },
   { label: 'Habits', icon: 'fa-solid fa-repeat' },
   { label: 'Tasks', icon: 'fa-solid fa-list-check' },

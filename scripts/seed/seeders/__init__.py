@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import types
 
-from scripts.seed.seeders import articles
 from scripts.seed.seeders import autofun
 from scripts.seed.seeders import autotasks
 from scripts.seed.seeders import books
@@ -28,7 +27,6 @@ SEED_ORDER: list[tuple[str, types.ModuleType]] = [
     ('habits', habits),
     ('books', books),
     ('coffee', coffee),
-    ('articles', articles),
     ('events', events),
     ('countdowns', countdowns),
     ('autofun', autofun),

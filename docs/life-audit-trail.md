@@ -31,9 +31,8 @@ whenever a session begins a transaction, so they end with it.
 - **A person** is recorded by the person's email, from the browser and the CLI alike.
   `caller` in `life/api/caller.py` binds it to the request's session.
 - **A service client** is recorded by its client id. `caller` binds that too.
-- **A queued job** is recorded by the `actor` its row carries, which the worker binds. A bulk
-  article import's is the user who queued it, and a daily task's is `jobs/<kind>`, such as
-  `jobs/autotasks`. The worker binds the row's id and the queuing request's id into structlog's
+- **A queued job** is recorded by the `actor` its row carries, which the worker binds. A daily
+  task's is `jobs/<kind>`, such as `jobs/autotasks`. The worker binds the row's id and the queuing request's id into structlog's
   context, and the listener records them as `job_run_id` and `request_id`.
 - **A run before the job queue** is recorded as `scheduler/<job_name>`, with the scheduler's own
   8-hex `job_run_id`. Its copy in `jobs` keeps that id in its payload.

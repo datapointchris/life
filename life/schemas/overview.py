@@ -9,7 +9,6 @@ import datetime as dt
 from pydantic import BaseModel
 from pydantic import ConfigDict
 
-from life.schemas.article import Article
 from life.schemas.book import Book
 from life.schemas.countdown import Countdown
 from life.schemas.event import Event
@@ -43,21 +42,6 @@ class BookSection(OverviewSection):
     next_up_total: int
 
 
-class ArticleSection(OverviewSection):
-    """`current` is the one being read, and `unread` the queue behind it, oldest saved first.
-
-    An unread count only climbs, so it cannot say whether the pile is being read.
-    `last_read_at` and `read_last_30_days` say that, and the window is in the
-    field's name so a change to it removes the field a reader labels.
-    """
-
-    current: Article | None
-    unread: list[Article]
-    unread_total: int
-    last_read_at: dt.datetime | None
-    read_last_30_days: int
-
-
 class CountdownSection(OverviewSection):
     items: list[Countdown]
     total: int
@@ -81,10 +65,9 @@ class Overview(BaseModel):
     tasks: TaskSection
     habits: HabitSection
     books: BookSection
-    articles: ArticleSection
     countdowns: CountdownSection
     events: EventSection
-    # A reader at schema 5 marks a lane degraded from a warning keyed by its
+    # A reader at schema 6 marks a lane degraded from a warning keyed by its
     # section. The API composes every section in one session, so a failed read
     # fails the request and this stays empty.
     warnings: list[OverviewWarning]

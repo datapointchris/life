@@ -73,7 +73,6 @@ export const widgetRegistry: WidgetDefinition[] = [
   { type: 'events', name: 'Events', icon: 'fa-solid fa-calendar', defaultW: 4, defaultH: 3, minW: 3, minH: 2 },
   { type: 'habits', name: 'Habits', icon: 'fa-solid fa-repeat', defaultW: 4, defaultH: 3, minW: 3, minH: 2 },
   { type: 'books', name: 'Books', icon: 'fa-solid fa-book', defaultW: 4, defaultH: 2, minW: 2, minH: 2 },
-  { type: 'articles', name: 'Articles', icon: 'fa-solid fa-newspaper', defaultW: 4, defaultH: 2, minW: 3, minH: 2 },
   { type: 'money-wasted', name: 'Money Wasted', icon: 'fa-solid fa-money-bill-wave', defaultW: 3, defaultH: 2, minW: 2, minH: 2 },
   { type: 'autotasks', name: 'AutoTasks', icon: 'fa-solid fa-robot', defaultW: 4, defaultH: 2, minW: 3, minH: 2 },
   { type: 'durations', name: 'Durations', icon: 'fa-solid fa-clock-rotate-left', defaultW: 4, defaultH: 2, minW: 2, minH: 2 },

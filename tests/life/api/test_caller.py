@@ -72,7 +72,7 @@ def test_a_browser_request_is_the_person_whatever_its_headers(txn_api_trusting, 
 def test_a_cli_token_is_the_person_and_a_service_token_its_scopes(txn_api_trusting, identity_provider):
     client, session = txn_api_trusting
     cli = identity_provider.bearer(identity_provider.person_claims())
-    service = identity_provider.bearer(identity_provider.service_claims('life.tasks.read', 'life.articles.write'))
+    service = identity_provider.bearer(identity_provider.service_claims('life.tasks.read'))
 
     me = client.get('/users/me', headers=cli)
     assert me.status_code == status.HTTP_200_OK, show_status_and_response(me)
@@ -85,18 +85,6 @@ def test_a_cli_token_is_the_person_and_a_service_token_its_scopes(txn_api_trusti
         '/tasks', headers=service, params={'status': 'completed', 'since': '2026-01-01T00:00:00Z', 'until': '2026-02-01T00:00:00Z'}
     )
     assert listed.status_code == status.HTTP_200_OK, show_status_and_response(listed)
-    saved = client.post(
-        '/articles',
-        headers=service,
-        json={
-            'title': 'Saved by a service',
-            'url': 'https://example.com/caller',
-            'save_date': '2026-01-01T00:00:00Z',
-            'source_key': 'caller/1',
-        },
-    )
-    assert saved.status_code == status.HTTP_201_CREATED, show_status_and_response(saved)
-    assert actor_of(session, 'articles', saved.json()['id']) == 'life-svc-worker'
     for method, url in (('GET', '/users/me'), ('POST', '/tasks')):
         refused = client.request(method, url, headers=service | FROM_THE_EDGE, json=NEW_TASK)
         assert refused.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(refused)

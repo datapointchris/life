@@ -346,9 +346,9 @@ def txn_api(insert_users_for_login):
         def test_something(txn_api):
             client, session = txn_api
             # Insert data directly or use factories
-            session.add(models.Article(title='Test'))
+            session.add(models.Countdown(name='Test', due_date=dt.date(2030, 1, 1)))
             session.flush()  # Make data visible to API calls
-            response = client.get('/articles')
+            response = client.get('/countdowns')
     """
     with create_transactional_api_client() as (client, session):
         yield client, session

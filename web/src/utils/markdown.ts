@@ -4,8 +4,8 @@ import MarkdownIt from 'markdown-it'
  * Shared markdown renderer. Configured for permissive content (linkify, typographer)
  * with safe defaults (html disabled — untrusted sources are possible).
  *
- * Used by cooking technique bodies and available for future adoption by articles,
- * recipe notes, and book reviews.
+ * Used by cooking technique bodies and available for future adoption by recipe
+ * notes and book reviews.
  */
 const md = new MarkdownIt({
   html: false,

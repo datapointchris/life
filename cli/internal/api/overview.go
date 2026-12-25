@@ -11,7 +11,7 @@ import (
 // OverviewSchemaVersion is the newest version of the overview's schema that
 // this build can read. A consumer reads fields defensively, so a new field
 // needs no bump.
-const OverviewSchemaVersion = 5
+const OverviewSchemaVersion = 6
 
 // Overview is GET /overview: what is outstanding right now across the apps,
 // composed by the API.
@@ -21,7 +21,6 @@ type Overview struct {
 	Tasks         TaskSection       `json:"tasks"`
 	Habits        HabitSection      `json:"habits"`
 	Books         BookSection       `json:"books"`
-	Articles      ArticleSection    `json:"articles"`
 	Countdowns    CountdownSection  `json:"countdowns"`
 	Events        EventSection      `json:"events"`
 	Warnings      []OverviewWarning `json:"warnings"`
@@ -44,16 +43,6 @@ type BookSection struct {
 	Reading     []Book `json:"reading"`
 	NextUp      []Book `json:"next_up"`
 	NextUpTotal int    `json:"next_up_total"`
-}
-
-// ArticleSection is the reading list: Current is the one being read, Unread the
-// queue behind it, oldest saved first. LastReadAt is null when nothing has been read.
-type ArticleSection struct {
-	Current        *Article   `json:"current"`
-	Unread         []Article  `json:"unread"`
-	UnreadTotal    int        `json:"unread_total"`
-	LastReadAt     *time.Time `json:"last_read_at"`
-	ReadLast30Days int        `json:"read_last_30_days"`
 }
 
 type CountdownSection struct {

@@ -23,7 +23,6 @@ Session Management:
     defined in conftest.py.
 """
 
-from .articles import ArticleFactory
 from .autotasks import AutoTaskFactory
 from .base import clear_factory_session
 from .base import get_factory_session
@@ -49,7 +48,6 @@ __all__ = [
     'HabitCategoryFactory',
     'HabitCompletedFactory',
     # Other models
-    'ArticleFactory',
     'AutoTaskFactory',
     'BookFactory',
     'BoxFactory',

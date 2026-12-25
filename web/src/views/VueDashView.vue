@@ -111,7 +111,6 @@ import WidgetCountdowns from '@/components/dashboard/WidgetCountdowns.vue'
 import WidgetEvents from '@/components/dashboard/WidgetEvents.vue'
 import WidgetHabits from '@/components/dashboard/WidgetHabits.vue'
 import WidgetBooks from '@/components/dashboard/WidgetBooks.vue'
-import WidgetArticles from '@/components/dashboard/WidgetArticles.vue'
 import WidgetMoneyWasted from '@/components/dashboard/WidgetMoneyWasted.vue'
 import WidgetAutoTasks from '@/components/dashboard/WidgetAutoTasks.vue'
 import WidgetDurations from '@/components/dashboard/WidgetDurations.vue'
@@ -219,7 +218,6 @@ const widgetComponents: Record<string, Component> = {
   events: markRaw(WidgetEvents),
   habits: markRaw(WidgetHabits),
   books: markRaw(WidgetBooks),
-  articles: markRaw(WidgetArticles),
   'money-wasted': markRaw(WidgetMoneyWasted),
   autotasks: markRaw(WidgetAutoTasks),
   durations: markRaw(WidgetDurations),
@@ -231,7 +229,6 @@ const linkMap: Record<string, string> = {
   events: '/events',
   habits: '/habits',
   books: '/books',
-  articles: '/articles',
   'money-wasted': '/money-wasted',
   autotasks: '/autotasks',
   durations: '/durations',

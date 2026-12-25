@@ -1,8 +1,8 @@
 """`since` and `until` on the reads bounded by time.
 
 Every such read takes its window through one dependency and one helper, so the
-two column kinds are pinned once each: a timestamp column on `/articles` and a
-calendar-day column on `/habits/completed`.
+two column kinds are pinned once each: a timestamp column on `/tasks/completed`
+and a calendar-day column on `/habits/completed`.
 """
 
 import datetime as dt
@@ -11,6 +11,7 @@ import pytest
 from fastapi import status
 
 from life import models
+from tests.factories import TaskFactory
 from tests.util import show_status_and_response
 
 
@@ -20,40 +21,24 @@ def ok_rows(response) -> list[dict]:
 
 
 @pytest.fixture
-def client_with_read_dates(txn_api_logged_in):
-    client, session = txn_api_logged_in
-    session.add_all(
-        [
-            models.Article(
-                title=title,
-                url=f'http://example.com/{title}',
-                tags=[],
-                summary=f'{title} summary',
-                save_date=dt.datetime(2026, 1, 1, tzinfo=dt.UTC),
-                last_read_date=dt.datetime(2026, month, 15, 12, tzinfo=dt.UTC),
-                read_count=1,
-                is_favorite=False,
-                is_current=False,
-                is_archived=False,
-            )
-            for title, month in (('june', 6), ('july', 7), ('august', 8))
-        ]
-    )
-    session.flush()
+def client_with_completed_tasks(txn_api_logged_in):
+    client, _ = txn_api_logged_in
+    for name, month in (('june', 6), ('july', 7), ('august', 8)):
+        TaskFactory(name=name, complete_date=dt.datetime(2026, month, 15, 12, tzinfo=dt.UTC))
     return client
 
 
-def article_titles(client, **window) -> set[str]:
-    return {row['title'] for row in ok_rows(client.get('/articles', params=window))}
+def completed_names(client, **window) -> set[str]:
+    return {row['name'] for row in ok_rows(client.get('/tasks/completed', params=window))}
 
 
-def test_since_is_inside_the_window_and_until_is_past_it(client_with_read_dates):
+def test_since_is_inside_the_window_and_until_is_past_it(client_with_completed_tasks):
     """The rows are stamped at exactly the two edges, and either bound narrows alone."""
     july, august = '2026-07-15T12:00:00Z', '2026-08-15T08:00:00-04:00'
 
-    assert article_titles(client_with_read_dates, since=july, until=august) == {'july'}
-    assert article_titles(client_with_read_dates, since=july) == {'july', 'august'}
-    assert article_titles(client_with_read_dates, until=july) == {'june'}
+    assert completed_names(client_with_completed_tasks, since=july, until=august) == {'july'}
+    assert completed_names(client_with_completed_tasks, since=july) == {'july', 'august'}
+    assert completed_names(client_with_completed_tasks, until=july) == {'june'}
 
 
 def test_a_calendar_day_column_is_read_in_the_request_zone(txn_api_logged_in):
@@ -91,7 +76,7 @@ def test_a_calendar_day_column_is_read_in_the_request_zone(txn_api_logged_in):
     ],
     ids=['a bare day', 'no offset', 'a span', 'since after until'],
 )
-def test_a_bound_that_names_no_instant_or_runs_backward_is_a_422(client_with_read_dates, window):
+def test_a_bound_that_names_no_instant_or_runs_backward_is_a_422(client_with_completed_tasks, window):
     """The client resolves days and spans, so either reaching the API is a caller's mistake."""
-    response = client_with_read_dates.get('/articles', params=window)
+    response = client_with_completed_tasks.get('/tasks/completed', params=window)
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(response)

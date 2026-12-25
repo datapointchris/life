@@ -58,7 +58,6 @@ const (
 const (
 	groupTaskCategories   = "task-categories"
 	groupShoppingSections = "shopping-sections"
-	groupArticleImports   = "article-imports"
 	groupHabitItems       = "habit-items"
 )
 
@@ -160,7 +159,7 @@ func NewRootCommand() *cobra.Command {
 	)...)
 	root.AddCommand(inGroup(groupLibrary,
 		withAPIFlag(newBooksCommand()),
-		withAPIFlag(newArticlesCommand()),
+		newArticlesCommand(),
 		withAPIFlag(newRecipesCommand()),
 		withAPIFlag(newCookingTechniquesCommand()),
 		withAPIFlag(newStrainsCommand()),

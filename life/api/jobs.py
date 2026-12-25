@@ -52,7 +52,6 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from life import models
-from life.api import bulk_article_import
 from life.api import daily_tasks
 from life.config import Settings
 from life.database.session import create_session
@@ -163,17 +162,6 @@ def daily_task(run: Callable[[Session, models.Job], None]) -> JobKind:
 
 
 HANDLERS: dict[str, JobKind] = {
-    bulk_article_import.KIND: JobKind(
-        run=bulk_article_import.run_article_import,
-        deadline=bulk_article_import.ARTICLE_IMPORT_DEADLINE,
-        kept=bulk_article_import.BATCH_TTL,
-        max_failures=2,
-        worth_retrying=bulk_article_import.worth_retrying,
-        wait_asked=bulk_article_import.wait_asked,
-        stops_waiting_after=dt.timedelta(hours=1),
-        failed=bulk_article_import.count_failure,
-        housekeep=bulk_article_import.delete_finished_batches,
-    ),
     daily_tasks.AUTOTASKS: daily_task(daily_tasks.run_autotasks),
     daily_tasks.AUTOFUN: daily_task(daily_tasks.run_autofun),
 }

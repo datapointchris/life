@@ -50,7 +50,6 @@ func TestNoteCappedRows_SilentWhenNothingWasCut(t *testing.T) {
 // missing flag is a command the walk never sees.
 func TestEveryListCommandTakesLimit(t *testing.T) {
 	lists := [][]string{
-		{"articles", "list"},
 		{"autotasks", "list"},
 		{"books", "list"},
 		{"cooking-techniques", "list"},

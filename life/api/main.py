@@ -206,7 +206,6 @@ def create_api(settings: Settings) -> FastAPI:
     # router it passes through, so one router holding them all would build each route twice.
     for prefix, router in (
         ('/admin', endpoints.admin.router),
-        ('/articles', endpoints.articles.router),
         ('/autofun', endpoints.autofun.router),
         ('/autotasks', endpoints.autotasks.router),
         ('/books', endpoints.books.router),

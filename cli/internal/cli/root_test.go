@@ -134,11 +134,6 @@ func TestCommandTree_ExitCodes(t *testing.T) {
 		{"books create with an unknown ownership is usage error", []string{"books", "create", "--title", "t", "--author", "a", "--tag", "x", "--ownership", "borrowed"}, 2},
 		{"books edit with an unknown progress is usage error", []string{"books", "edit", "1", "--progress", "done"}, 2},
 		{"books edit with a malformed date is usage error", []string{"books", "edit", "1", "--read-finish", "July 20"}, 2},
-		{"bare articles shows help (success)", []string{"articles"}, 0},
-		{"unknown articles subcommand is usage error", []string{"articles", "nope"}, 2},
-		{"articles show with non-int id is usage error", []string{"articles", "show", "abc"}, 2},
-		{"articles create without --url is usage error", []string{"articles", "create", "--notes", "x"}, 2},
-		{"articles edit with no fields is usage error", []string{"articles", "edit", "1"}, 2},
 		{"recipes search with neither a query nor --ingredients is usage error", []string{"recipes", "search"}, 2},
 		{"recipes search with a query and --ingredients is usage error", []string{"recipes", "search", "soup", "--ingredients", "leek"}, 2},
 	}

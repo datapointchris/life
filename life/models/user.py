@@ -115,7 +115,6 @@ DEFAULT_USER_PREFERENCES = {
     'sidebar_order': [
         '/',
         '/dashboard',
-        '/articles',
         '/autotasks',
         '/books',
         '/box-packing',

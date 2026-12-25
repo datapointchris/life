@@ -7,13 +7,6 @@ export const HABITS_SUBNAV: SubnavLink[] = [
   { label: 'Stats', to: '/habits/stats', testId: 'habits-subnav-stats', icon: 'fa-solid fa-chart-bar' },
 ]
 
-export const ARTICLES_SUBNAV: SubnavLink[] = [
-  { label: 'All Articles', to: '/articles', testId: 'articles-subnav-all', icon: 'fa-solid fa-newspaper' },
-  { label: 'Bulk Import', to: '/articles/bulk-import', testId: 'articles-subnav-bulk-import', icon: 'fa-solid fa-file-import' },
-  { label: 'Insights', to: '/articles/insights', testId: 'articles-subnav-insights', icon: 'fa-solid fa-lightbulb' },
-  { label: 'Stats', to: '/articles/stats', testId: 'articles-subnav-stats', icon: 'fa-solid fa-chart-bar' },
-]
-
 export const TASKS_SUBNAV: SubnavLink[] = [
   { label: 'Priority Tasks', to: '/tasks', icon: 'fa-solid fa-fire' },
   { label: 'Outstanding Tasks', to: '/tasks/todo', icon: 'fa-solid fa-list' },

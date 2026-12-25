@@ -13,8 +13,8 @@ language; the two share no code.
 
 `life --help` lists the apps, and `life <app> --help` lists the verbs each one
 takes. Beside reading and editing records, an app has the verbs its own domain needs
-— `articles current` and `articles read`, `habits complete` and `habits today`,
-`habits tick` and `untick` with `habits items` for a habit's checklist,
+— `habits complete` and `habits today`, `habits tick` and `untick` with
+`habits items` for a habit's checklist,
 `tasks snooze`, `pin`, `unpin`, `drop` and `reopen` with `tasks categories` for each
 category's window, the recipe suggest/import flows, `recipes vocabulary` and
 `strains vocabulary`.

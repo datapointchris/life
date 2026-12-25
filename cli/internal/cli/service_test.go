@@ -221,7 +221,7 @@ func TestService_OverviewSendsOnlyRoutesTheRequestedScopeReaches(t *testing.T) {
 	}
 
 	// A {name} in these templates is a UUID or a number. Matched as any segment,
-	// /articles/{id} would also take /articles/current, which FastAPI routes to
+	// /tasks/{id} would also take /tasks/completed, which FastAPI routes to
 	// another handler. A {name:path} is FastAPI's path converter, which takes any
 	// segments.
 	reference := `(?:[0-9]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`

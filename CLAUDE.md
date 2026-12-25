@@ -73,16 +73,16 @@ instrumentation covers `curl_cffi`. Sites behind bot protection refuse a plain H
 agent it claims. Never fetch an outside URL any other way; add the case to
 `get_page` instead.
 
-Turning a saved URL into a title and text is `read_article_page` in
-`services/url_extraction.py`, used by the article endpoints, the bulk import worker
-and recipe import. It refuses a redirect to the homepage, a bot check and a page
-with too little text, each as its own exception.
+Turning a URL into a title and text is `read_article_page` in
+`services/url_extraction.py`, used by the recipe import. It refuses a redirect
+to the homepage, a bot check and a page with too little text, each as its own
+exception.
 
 A YouTube URL never reaches `get_page`. `services/ypl_client.py` reads the
 video's details and transcript from ypl, which paces every read of YouTube.
-`read_article_page`, `read_article_title` and the recipe import each route a
-YouTube URL there. A transcript that ypl refuses, such as a 503 while its door
-is busy, leaves the video read without one, and the log names the `Retry-After`.
+`read_article_page` and the recipe import each route a YouTube URL there. A
+transcript that ypl refuses, such as a 503 while its door is busy, leaves the
+video read without one, and the log names the `Retry-After`.
 `YPL_API_URL` and `YPL_CLIENT_SECRET` configure it, and production's sit in
 its pods' settings. Unset, a YouTube URL answers 424.
 
@@ -99,7 +99,7 @@ starts for each call from `ai/assistants/anthropic.py`.
 
 ### Background Work Is a Row in `jobs`
 
-`life/api/jobs.py` is life's work queue in Postgres. Each API process runs one worker thread, started in `create_api`'s lifespan, which claims the oldest due row `FOR UPDATE SKIP LOCKED` and commits it `running`. The handler then runs outside any lock. A kind is a `JobKind` in `HANDLERS`, which declares its deadline, its `max_failures`, the errors worth a retry or a wait, and how long its finished rows stay, so the queue's code names no kind. `failures` is the retry budget, apart from `attempt`, the claim number that fences each ending. A wait the far end asked for, such as ypl's `Retry-After`, counts no failure, and neither does the hand-back a stopping worker makes of what it holds. The sweep takes back a claim that outlives its kind's lease, the deadline plus `CLAIM_MARGIN`, because its process died. Python cannot stop a thread, so a deadline holds by the handler's own timeouts, and a slow run is never ended from outside. A bulk article import is one `article_import` row per URL, counted into its row in `article_import_batches` (`life/api/bulk_article_import.py`). A kind whose `JobKind` carries a `schedule` recurs: every worker ticks every few seconds, busy or idle, and queues its latest due occurrence. The unique index on `jobs.occurrence` admits it once, so no worker leads. The occurrence is named for its day on the person's calendar, so a zone change runs no day twice. A row in `job_kinds_paused` pauses a kind. autotasks and autofun recur on the person's clock (`life/api/daily_tasks.py`). Each runs `one_at_a_time`, and each keeps its finished rows as the scheduler page's history. `docs/scheduler.md` has the rest.
+`life/api/jobs.py` is life's work queue in Postgres. Each API process runs one worker thread, started in `create_api`'s lifespan, which claims the oldest due row `FOR UPDATE SKIP LOCKED` and commits it `running`. The handler then runs outside any lock. A kind is a `JobKind` in `HANDLERS`, which declares its deadline, its `max_failures`, the errors worth a retry or a wait, and how long its finished rows stay, so the queue's code names no kind. `failures` is the retry budget, apart from `attempt`, the claim number that fences each ending. A wait the far end asked for, such as ypl's `Retry-After`, counts no failure, and neither does the hand-back a stopping worker makes of what it holds. The sweep takes back a claim that outlives its kind's lease, the deadline plus `CLAIM_MARGIN`, because its process died. Python cannot stop a thread, so a deadline holds by the handler's own timeouts, and a slow run is never ended from outside. A kind whose `JobKind` carries a `schedule` recurs: every worker ticks every few seconds, busy or idle, and queues its latest due occurrence. The unique index on `jobs.occurrence` admits it once, so no worker leads. The occurrence is named for its day on the person's calendar, so a zone change runs no day twice. A row in `job_kinds_paused` pauses a kind. autotasks and autofun recur on the person's clock (`life/api/daily_tasks.py`). Each runs `one_at_a_time`, and each keeps its finished rows as the scheduler page's history. `docs/scheduler.md` has the rest.
 
 ### What a Dependency Can Reach
 

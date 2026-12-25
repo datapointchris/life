@@ -1,5 +1,4 @@
 from life.api.endpoints import admin
-from life.api.endpoints import articles
 from life.api.endpoints import auth
 from life.api.endpoints import autofun
 from life.api.endpoints import autotasks
@@ -23,7 +22,6 @@ from life.api.endpoints import users
 
 __all__ = [
     'admin',
-    'articles',
     'auth',
     'autofun',
     'autotasks',

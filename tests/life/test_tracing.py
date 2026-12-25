@@ -5,16 +5,15 @@ other test's spans reach it. The launcher tests run `opentelemetry-instrument`
 itself, the way production starts.
 """
 
+import dataclasses as dc
 import datetime as dt
 import os
 import subprocess  # nosec B404
 import sys
 import threading
-import uuid
 from http.server import BaseHTTPRequestHandler
 from http.server import HTTPServer
 from pathlib import Path
-from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
@@ -31,9 +30,9 @@ from sqlalchemy import delete
 
 from life import models
 from life.api import API_PREFIX
-from life.api import bulk_article_import
 from life.api import jobs as job_queue
 from life.api.caller import EDGE_SECRET_HEADER
+from life.api.daily_tasks import AUTOTASKS
 from life.api.main import create_api
 from life.config import get_settings
 from life.database.session import get_db_engine
@@ -45,7 +44,7 @@ from tests.utils.database import test_settings
 
 # Sent as the edge sends it, so `caller` looks the person up in SQL before the route reads its batch.
 SIGNED_IN = {EDGE_SECRET_HEADER: test_settings.auth.edge_secret}
-BATCH_STATUS_ROUTE = f'{API_PREFIX}/articles/bulk-import/{{batch_id}}'
+COUNTDOWN_ROUTE = f'{API_PREFIX}/countdowns/{{id}}'
 CALLER_TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736'
 CALLER_SPAN_ID = '00f067aa0ba902b7'
 FLOW_ID = 'flow-under-test'
@@ -85,12 +84,12 @@ def traced_api(tracer_provider):
 
 
 def route_span(spans):
-    (span,) = [s for s in spans if s.kind == SpanKind.SERVER and s.attributes.get('http.route') == BATCH_STATUS_ROUTE]
+    (span,) = [s for s in spans if s.kind == SpanKind.SERVER and s.attributes.get('http.route') == COUNTDOWN_ROUTE]
     return span
 
 
 def test_one_request_names_its_trace_in_its_response_headers_and_its_log_line(traced_api, finished_spans, caplog):
-    response = traced_api.get(BATCH_STATUS_ROUTE.format(batch_id='no-such-batch'), headers=SIGNED_IN)
+    response = traced_api.get(COUNTDOWN_ROUTE.format(id=0), headers=SIGNED_IN)
 
     trace_id = trace.format_trace_id(route_span(finished_spans()).context.trace_id)
     assert response.headers['X-Request-ID'] == trace_id
@@ -101,31 +100,30 @@ def test_one_request_names_its_trace_in_its_response_headers_and_its_log_line(tr
 
 def test_a_request_under_a_callers_traceparent_answers_with_its_trace_and_carries_its_baggage(traced_api, finished_spans):
     caller = {'traceparent': f'00-{CALLER_TRACE_ID}-{CALLER_SPAN_ID}-01', 'baggage': f'caller.flow.id={FLOW_ID}'}
-    response = traced_api.get(BATCH_STATUS_ROUTE.format(batch_id='no-such-batch'), headers=SIGNED_IN | caller)
+    response = traced_api.get(COUNTDOWN_ROUTE.format(id=0), headers=SIGNED_IN | caller)
 
     assert {span.attributes.get('caller.flow.id') for span in finished_spans()} == {FLOW_ID}
     assert response.headers['X-Request-ID'] == CALLER_TRACE_ID
 
 
-def test_a_queued_import_runs_under_the_request_that_queued_it_and_polling_makes_no_span(
+def test_a_run_queued_now_runs_under_the_request_that_queued_it_and_polling_makes_no_span(
     traced_api, tracer_provider, span_exporter, finished_spans, monkeypatch
 ):
     monkeypatch.setattr(job_queue, 'tracer', tracer_provider.get_tracer(job_queue.__name__))
     caller = {'traceparent': f'00-{CALLER_TRACE_ID}-{CALLER_SPAN_ID}-01', 'baggage': f'caller.flow.id={FLOW_ID}'}
-    urls = {'urls': ['https://example.com/traced']}
-    response = traced_api.post(f'{API_PREFIX}/articles/bulk-import', json=urls, headers=SIGNED_IN | caller)
+    traced_api.post(f'{API_PREFIX}/admin/scheduler/jobs/{AUTOTASKS}/run', headers=SIGNED_IN | caller)
     (queued_by,) = [s for s in finished_spans() if s.kind == SpanKind.SERVER]
 
     span_exporter.clear()
-    with job_queue.queue_session(test_settings) as session:
+    quiet = dc.replace(job_queue.HANDLERS[AUTOTASKS], run=lambda session, job: None)
+    with patch.dict(job_queue.HANDLERS, {AUTOTASKS: quiet}), job_queue.queue_session(test_settings) as session:
         try:
-            with patch.object(bulk_article_import, 'save_article_from_url', return_value=MagicMock(title='Traced')):
-                assert job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test')
-            (imported,) = [s for s in finished_spans() if s.name == 'article_import']
-            assert {s.context.trace_id for s in finished_spans()} == {imported.context.trace_id}, 'the claim made a span'
-            assert imported.parent.span_id == queued_by.context.span_id
-            assert trace.format_trace_id(imported.context.trace_id) == CALLER_TRACE_ID
-            assert imported.attributes['caller.flow.id'] == FLOW_ID
+            assert job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test')
+            (ran,) = [s for s in finished_spans() if s.name == AUTOTASKS]
+            assert {s.context.trace_id for s in finished_spans()} == {ran.context.trace_id}, 'the claim made a span'
+            assert ran.parent.span_id == queued_by.context.span_id
+            assert trace.format_trace_id(ran.context.trace_id) == CALLER_TRACE_ID
+            assert ran.attributes['caller.flow.id'] == FLOW_ID
 
             span_exporter.clear()
             assert not job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test')
@@ -133,15 +131,8 @@ def test_a_queued_import_runs_under_the_request_that_queued_it_and_polling_makes
             job_queue.idle_pass(session, dt.datetime.now(dt.UTC))
             assert finished_spans() == (), 'the tick, the sweep or the cleanup made a span'
         finally:
-            delete_batch(session, response.json()['batch_id'])
             session.execute(delete(models.Job).where(models.Job.kind.in_(list(job_queue.recurring_kinds()))))
             session.commit()
-
-
-def delete_batch(session, batch_id: str) -> None:
-    session.execute(delete(models.Job).where(models.Job.payload['batch_id'].astext == batch_id))
-    session.execute(delete(models.ArticleImportBatch).where(models.ArticleImportBatch.id == uuid.UUID(batch_id)))
-    session.commit()
 
 
 PROBE = """

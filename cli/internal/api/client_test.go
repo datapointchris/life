@@ -83,10 +83,6 @@ func TestEveryRequestCarriesADeadline(t *testing.T) {
 			_, err := client.AIImportFromURL(context.Background(), "https://example.com", "auto")
 			return err
 		}, slowRequestTimeout},
-		{"an article saved from its URL", func() error {
-			_, err := client.CreateArticleFromURL(context.Background(), ArticleCreateFromURLInput{})
-			return err
-		}, slowRequestTimeout},
 	} {
 		if err := c.call(); err == nil {
 			t.Errorf("%s: want the transport's error", c.name)

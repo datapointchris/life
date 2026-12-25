@@ -1,11 +1,10 @@
 """Turn a URL into its page's title and text.
 
-`read_article_page` reads a page's title and text, and `read_article_title` its
-title alone. Both refuse a page that is not the article: one the site
-redirected to its homepage or a section index, or a bot challenge standing in
-for the page. `read_article_page` also refuses a page with too little text to
-be about anything. Each refusal is its own exception, so the import worker
-records why and a caller can branch on which.
+`read_article_page` reads a page's title and text. It refuses a page that is
+not the article: one the site redirected to its homepage or a section index, a
+bot challenge standing in for the page, or a page with too little text to be
+about anything. Each refusal is its own exception, so a caller can branch on
+which.
 
 A YouTube video is read through ypl, never from YouTube. Its text is its
 details and its transcript, each under its own label.
@@ -303,14 +302,6 @@ def pdf_title(reader: PdfReader, url: str) -> str | None:
     return title_from_file_name(url)
 
 
-def read_pdf_title(content: bytes, url: str) -> str | None:
-    """A PDF's title alone. No page's text is extracted, which on a long PDF takes most of the read."""
-    try:
-        return pdf_title(PdfReader(io.BytesIO(content)), url)
-    except PyPdfError as e:
-        raise PageIsUnreadablePdf(url, str(e)) from e
-
-
 def read_pdf(content: bytes, url: str) -> tuple[str | None, str]:
     """A PDF's title and its text, one paragraph per page.
 
@@ -354,15 +345,6 @@ def fetch_article(url: str) -> tuple[FetchedPage, BeautifulSoup | None]:
     if (challenge := bot_challenge_title(soup)) is not None:
         raise PageIsBotChallenge(url, challenge)
     return page, soup
-
-
-def read_article_title(url: str) -> str:
-    """Read a saved page's title, with no transcript and no word count."""
-    if is_youtube_url(url):
-        return read_youtube_details(url).title or url
-    page, soup = fetch_article(url)
-    title = read_pdf_title(page.content, page.url) if soup is None else get_page_title(soup)
-    return title or page.url
 
 
 def read_video_page(url: str) -> ArticlePage:

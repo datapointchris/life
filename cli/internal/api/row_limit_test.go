@@ -76,10 +76,6 @@ func TestApplyLimit_SendsAnExplicitZero(t *testing.T) {
 func TestApplyLimit_RidesEveryListRead(t *testing.T) {
 	ctx := context.Background()
 	calls := map[string]func(*Client) error{
-		"ListArticles": func(c *Client) error {
-			_, err := c.ListArticles(ctx, nil, nil, nil, Window{}, intptr(3))
-			return err
-		},
 		"ListAutoTasks": func(c *Client) error {
 			_, err := c.ListAutoTasks(ctx, intptr(3))
 			return err

@@ -13,8 +13,6 @@ from life.api import API_PREFIX
 
 # The read `life tasks list` makes, `--status completed`, `--since` and `--until` included.
 TASKS_READ = frozenset({('GET', f'{API_PREFIX}/tasks')})
-# The read `life articles list` makes, `--since` and `--until` included.
-ARTICLES_READ = frozenset({('GET', f'{API_PREFIX}/articles')})
 # The reads `life books list`, `life books search` and `life books show` make, `--since` and
 # `--until` included.
 BOOKS_READ = frozenset(
@@ -31,9 +29,6 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # The read `life habits completed` makes, `--since` and `--until` included.
     'life.habits.read': frozenset({('GET', f'{API_PREFIX}/habits/completed')}),
     'life.tasks.read': TASKS_READ,
-    'life.articles.read': ARTICLES_READ,
-    # The create a service saving into the reading list calls, naming each article by its `source_key`.
-    'life.articles.write': frozenset({('POST', f'{API_PREFIX}/articles')}),
     'life.books.read': BOOKS_READ,
 }
 

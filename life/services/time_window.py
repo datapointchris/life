@@ -10,8 +10,8 @@ so no duration and no bare day reaches this module. The filter runs in the
 query rather than in each client, so the CLI and the web client share one
 meaning of a window.
 
-A row with no date compares as null, so it is outside every window: an unread
-article was not "read this week".
+A row with no date compares as null, so it is outside every window: an open
+task was not "completed this week".
 """
 
 import datetime as dt

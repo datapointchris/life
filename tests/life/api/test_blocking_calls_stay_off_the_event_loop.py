@@ -105,14 +105,6 @@ HOLD_SECONDS = 5
 
 HELD_CALLS = [
     pytest.param(
-        'life.services.article_creation.read_article_title',
-        'POST',
-        '/articles/create-from-url',
-        {'json': {'url': 'https://held.example/article'}},
-        'test_api_logged_in_admin',
-        id='article-from-url',
-    ),
-    pytest.param(
         'life.api.endpoints.books.get_page',
         'POST',
         '/books/goodreads',

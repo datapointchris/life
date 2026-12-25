@@ -1,14 +1,4 @@
 from life.schemas import admin as admin
-from life.schemas.article import Article
-from life.schemas.article import ArticleBulkImport
-from life.schemas.article import ArticleConflict
-from life.schemas.article import ArticleCreate
-from life.schemas.article import ArticleCreateFromUrl
-from life.schemas.article import ArticleSaved
-from life.schemas.article import ArticleSummary
-from life.schemas.article import ArticleSummaryAndTags
-from life.schemas.article import ArticleUpdate
-from life.schemas.article import ArticleUrl
 from life.schemas.autofun import AutoFun
 from life.schemas.autofun import AutoFunCreate
 from life.schemas.autofun import AutoFunUpdate
@@ -119,16 +109,6 @@ from life.schemas.user import User
 
 __all__ = [
     'admin',
-    'Article',
-    'ArticleBulkImport',
-    'ArticleConflict',
-    'ArticleCreate',
-    'ArticleCreateFromUrl',
-    'ArticleSaved',
-    'ArticleSummary',
-    'ArticleSummaryAndTags',
-    'ArticleUpdate',
-    'ArticleUrl',
     'AutoFun',
     'AutoFunCreate',
     'AutoFunUpdate',

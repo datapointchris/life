@@ -104,30 +104,6 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'AutoTasks' },
   },
   {
-    path: '/articles',
-    name: 'articles',
-    component: () => import('@/views/ArticlesView.vue'),
-    meta: { title: 'Articles' },
-  },
-  {
-    path: '/articles/insights',
-    name: 'article-insights',
-    component: () => import('@/views/ArticleInsightsView.vue'),
-    meta: { title: 'Article Insights' },
-  },
-  {
-    path: '/articles/bulk-import',
-    name: 'article-bulk-import',
-    component: () => import('@/views/ArticleBulkImportView.vue'),
-    meta: { title: 'Bulk Import Articles' },
-  },
-  {
-    path: '/articles/stats',
-    name: 'article-stats',
-    component: () => import('@/views/ArticlesStatsView.vue'),
-    meta: { title: 'Articles Stats' },
-  },
-  {
     path: '/tasks/stats',
     name: 'tasks-stats',
     component: () => import('@/views/TasksStatsView.vue'),

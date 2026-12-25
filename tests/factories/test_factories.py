@@ -6,7 +6,6 @@ These tests verify that the factories work correctly and demonstrate usage patte
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-from . import ArticleFactory
 from . import BookFactory
 from . import BoxFactory
 from . import BoxItemFactory
@@ -246,32 +245,3 @@ class TestBoxItemFactory:
 
         assert item1.box_id == box.id
         assert item2.box_id == box.id
-
-
-class TestArticleFactory:
-    """Test ArticleFactory functionality."""
-
-    def test_create_basic_article(self, factory_session):
-        """Test creating an article with defaults."""
-        article = ArticleFactory.create()
-        assert article.id is not None
-        assert article.title.startswith('Test Article')
-        assert article.is_current is True
-        assert article.is_archived is False
-
-    def test_favorite_article(self, factory_session):
-        """Test creating a favorite article."""
-        article = ArticleFactory.create(favorite=True)
-        assert article.is_favorite is True
-
-    def test_archived_article(self, factory_session):
-        """Test creating an archived article."""
-        article = ArticleFactory.create(archived=True)
-        assert article.is_archived is True
-        assert article.is_current is False
-
-    def test_read_article(self, factory_session):
-        """Test creating a read article."""
-        article = ArticleFactory.create(read=True)
-        assert article.last_read_date is not None
-        assert article.read_count == 1

@@ -52,8 +52,8 @@ def test_each_task_is_next_due_at_one_on_the_persons_clock_and_pauses_until_a_ti
     resumed = test_api_logged_in.post(f'{SCHEDULER}/autofun/resume')
     assert (resumed.json()['paused'], resumed.json()['paused_until']) == (False, None)
 
-    not_recurring = test_api_logged_in.post(f'{SCHEDULER}/article_import/pause')
-    assert not_recurring.status_code == status.HTTP_404_NOT_FOUND, show_status_and_response(not_recurring)
+    unnamed = test_api_logged_in.post(f'{SCHEDULER}/no_such_kind/pause')
+    assert unnamed.status_code == status.HTTP_404_NOT_FOUND, show_status_and_response(unnamed)
 
 
 @pytest.fixture
