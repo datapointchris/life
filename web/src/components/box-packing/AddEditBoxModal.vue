@@ -153,9 +153,6 @@ function handleSubmit(handleSuccess: () => void) {
       name: form.name.trim(),
       number: Number(form.number),
       size: form.size,
-      essential: false,
-      warm: false,
-      liquid: false,
     })
   }
   handleSuccess()

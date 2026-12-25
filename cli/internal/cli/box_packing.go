@@ -22,8 +22,8 @@ func newBoxPackingCommand() *cobra.Command {
 		Use:   "box-packing",
 		Short: "Boxes packed for a move, and what each one holds",
 		Long: "Each box carries a number, a size and the items packed in it. A box is marked\n" +
-			"essential, warm or liquid when any of its items is, and adding or deleting an\n" +
-			"item updates those marks.",
+			"essential, warm or liquid when any of its items is. Every item create, edit or\n" +
+			"delete updates those marks, so no command sets them on a box.",
 		Example: "  life box-packing search charger\n" +
 			"  life box-packing boxes show 4\n" +
 			"  life box-packing items create --box 4 --name \"Phone charger\" --essential",
@@ -172,9 +172,8 @@ func newPackedBoxesShowCommand() *cobra.Command {
 }
 
 type packedBoxFlagVars struct {
-	name, size              string
-	number                  int
-	essential, warm, liquid bool
+	name, size string
+	number     int
 }
 
 func addPackedBoxFlags(cmd *cobra.Command, v *packedBoxFlagVars) {
@@ -182,17 +181,13 @@ func addPackedBoxFlags(cmd *cobra.Command, v *packedBoxFlagVars) {
 	f.StringVar(&v.name, "name", "", "What the box holds, in a few words")
 	f.IntVar(&v.number, "number", 0, "Number written on the box")
 	f.StringVar(&v.size, "size", "", "Box size; life box-packing vocabulary lists them")
-	f.BoolVar(&v.essential, "essential", false, "Mark the box essential (--essential=false unmarks it)")
-	f.BoolVar(&v.warm, "warm", false, "Mark the box warm (--warm=false unmarks it)")
-	f.BoolVar(&v.liquid, "liquid", false, "Mark the box liquid (--liquid=false unmarks it)")
 }
 
 func (v *packedBoxFlagVars) input(cmd *cobra.Command) api.BoxInput {
 	f := cmd.Flags()
 	return api.BoxInput{
 		Name: valuedStrFlag(f, "name", &v.name), Number: intFlag(f, "number", &v.number),
-		Size: valuedStrFlag(f, "size", &v.size), Essential: boolFlagPtr(cmd, "essential"),
-		Warm: boolFlagPtr(cmd, "warm"), Liquid: boolFlagPtr(cmd, "liquid"),
+		Size: valuedStrFlag(f, "size", &v.size),
 	}
 }
 
@@ -221,7 +216,7 @@ func newPackedBoxesCreateCommand() *cobra.Command {
 		Short: "Record a packed box",
 		Long: "--name, --number and --size are required. Run it from a terminal with any of\n" +
 			"them left out and it asks for each, listing the sizes with Tab cycling them.\n" +
-			"A new box holds no items, so it starts unmarked unless a mark flag says otherwise.",
+			"A new box holds no items, so it starts unmarked.",
 		Example: "  life box-packing boxes create\n" +
 			"  life box-packing boxes create --name Kitchen --number 12 --size Medium",
 		Args: cobra.NoArgs,
@@ -258,7 +253,6 @@ func newPackedBoxesCreateCommand() *cobra.Command {
 			number, _ := strconv.Atoi(answers.Get("number"))
 			in := api.BoxInput{
 				Name: ptr(answers.Get("name")), Number: &number, Size: ptr(answers.Get("size")),
-				Essential: &v.essential, Warm: &v.warm, Liquid: &v.liquid,
 			}
 			box, err := client.CreateBox(cmd.Context(), in)
 			if err != nil {
@@ -285,7 +279,7 @@ func newPackedBoxesEditCommand() *cobra.Command {
 		Use:     "edit <box-id> [flags]",
 		Short:   "Change fields on a box",
 		Long:    "Update only the fields whose flags you pass. Every field holds a value, so none empties.",
-		Example: "  life box-packing boxes edit 4 --size Large\n  life box-packing boxes edit 4 --essential=false",
+		Example: "  life box-packing boxes edit 4 --size Large\n  life box-packing boxes edit 4 --number 14",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseIntArg("box id", args[0])

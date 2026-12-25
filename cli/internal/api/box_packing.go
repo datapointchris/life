@@ -32,12 +32,9 @@ type BoxItem struct {
 
 // BoxInput is the body for creating a box, and a partial update for editing one.
 type BoxInput struct {
-	Name      *string `json:"name,omitempty"`
-	Number    *int    `json:"number,omitempty"`
-	Size      *string `json:"size,omitempty"`
-	Essential *bool   `json:"essential,omitempty"`
-	Warm      *bool   `json:"warm,omitempty"`
-	Liquid    *bool   `json:"liquid,omitempty"`
+	Name   *string `json:"name,omitempty"`
+	Number *int    `json:"number,omitempty"`
+	Size   *string `json:"size,omitempty"`
 }
 
 // BoxItemInput is the body for creating an item, and a partial update for editing one.

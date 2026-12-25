@@ -45,7 +45,7 @@ def read_many_boxes(session: DbSession, limit: RowLimit = None):
 
 @router.post('/boxes', response_model=schemas.Box, status_code=status.HTTP_201_CREATED)
 def create_box(box: schemas.BoxCreate, session: DbSession):
-    db_obj = models.Box(**box.model_dump())
+    db_obj = models.Box(**box.model_dump(), essential=False, warm=False, liquid=False)
     session.add(db_obj)
     session.commit()
     session.refresh(db_obj)

@@ -113,7 +113,7 @@ describe('useBoxPackingStore', () => {
     mockApi.post.mockResolvedValue({ data: newBox })
     const store = useBoxPackingStore()
 
-    const result = await store.createBox({ name: 'Books', number: 4, size: 'Book', essential: false, warm: false, liquid: false })
+    const result = await store.createBox({ name: 'Books', number: 4, size: 'Book' })
 
     expect(mockApi.post).toHaveBeenCalledWith('/box-packing/boxes', expect.objectContaining({ name: 'Books' }))
     expect(result).toEqual(newBox)
@@ -125,9 +125,7 @@ describe('useBoxPackingStore', () => {
     mockApi.post.mockRejectedValue(apiError)
     const store = useBoxPackingStore()
 
-    await expect(store.createBox({ name: 'Bad', number: 1, size: 'Small', essential: false, warm: false, liquid: false })).rejects.toThrow(
-      ApiError
-    )
+    await expect(store.createBox({ name: 'Bad', number: 1, size: 'Small' })).rejects.toThrow(ApiError)
     expect(store.error).toBe(apiError)
     expect(store.boxes).toEqual([])
   })
