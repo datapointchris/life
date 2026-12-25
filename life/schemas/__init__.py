@@ -13,12 +13,14 @@ from life.schemas.book import BookUpdate
 from life.schemas.box import Box
 from life.schemas.box import BoxCreate
 from life.schemas.box import BoxUpdate
+from life.schemas.box import BoxVocabulary
 from life.schemas.boxitem import BoxItem
 from life.schemas.boxitem import BoxItemCreate
 from life.schemas.boxitem import BoxItemUpdate
 from life.schemas.coffee import CoffeeBean
 from life.schemas.coffee import CoffeeBeanCreate
 from life.schemas.coffee import CoffeeBeanUpdate
+from life.schemas.coffee import CoffeeBeanVocabulary
 from life.schemas.coffee import CoffeeShop
 from life.schemas.coffee import CoffeeShopCreate
 from life.schemas.coffee import CoffeeShopUpdate
@@ -122,12 +124,14 @@ __all__ = [
     'CoffeeBean',
     'CoffeeBeanCreate',
     'CoffeeBeanUpdate',
+    'CoffeeBeanVocabulary',
     'CoffeeShop',
     'CoffeeShopCreate',
     'CoffeeShopUpdate',
     'Box',
     'BoxCreate',
     'BoxUpdate',
+    'BoxVocabulary',
     'BoxItem',
     'BoxItemCreate',
     'BoxItemUpdate',

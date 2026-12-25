@@ -43,3 +43,9 @@ class BoxUpdate(BoxConfig, PartialUpdate):
     essential: bool | None = None
     warm: bool | None = None
     liquid: bool | None = None
+
+
+class BoxVocabulary(BaseModel):
+    """Every size a box accepts, read from the lookup table its column references."""
+
+    size: list[str]

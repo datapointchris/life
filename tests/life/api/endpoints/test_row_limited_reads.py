@@ -61,6 +61,9 @@ READ_IDS = [endpoint for endpoint, _ in LIMITED_READS]
 #                         build its dropdowns — a short one offers fewer values
 #   /recipes/vocabulary   every value a recipe's closed fields accept, for the
 #                         same reason
+#   /coffee/beans/vocabulary, /box-packing/vocabulary
+#                         every roast level, brew method and box size, for the
+#                         same reason
 #   /tasks/categories    every task category with its window, for the same reason
 #   /habits/day           one day's board, bounded by the habits you track. A cap
 #                         hides a habit you still owe, and `current_total` would
@@ -75,7 +78,9 @@ UNCAPPED_READS = {
     '/books/search',
     '/box-packing/items/orphans',
     '/box-packing/search',
+    '/box-packing/vocabulary',
     '/coffee/beans',
+    '/coffee/beans/vocabulary',
     '/coffee/shops',
     '/durations',
     '/habits/day',

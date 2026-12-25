@@ -14,7 +14,6 @@ from sqlalchemy import func
 from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import selectinload
 
@@ -24,6 +23,7 @@ from life.ai.assistants.anthropic import AnthropicAssistant
 from life.api.endpoints.auth import DbSession
 from life.api.exceptions import FailedDependencyException
 from life.api.exceptions import NotFoundException
+from life.api.lookup_vocabulary import lookup_names_in_declared_order
 from life.config import Settings
 from life.config import get_settings
 from life.models.recipe import RECIPE_CUISINES
@@ -287,15 +287,6 @@ def stats(session: DbSession):
         highest_rated=[schemas.Recipe.model_validate(r) for r in highest_rated],
         untried=[schemas.Recipe.model_validate(r) for r in untried],
     )
-
-
-def lookup_names_in_declared_order(session: Session, lookup: InstrumentedAttribute, declared: list[str]) -> list[str]:
-    """The lookup table's values, the declared ones first in their order, then any added beyond them.
-
-    The declared order carries meaning a sort would lose: easy, medium, hard.
-    """
-    names = set(session.scalars(select(lookup)).all())
-    return [name for name in declared if name in names] + sorted(names - set(declared))
 
 
 @router.get('/vocabulary', response_model=schemas.RecipeVocabulary, status_code=status.HTTP_200_OK)

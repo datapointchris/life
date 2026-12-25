@@ -9,6 +9,8 @@ from life import models
 from life import schemas
 from life.api.endpoints.auth import DbSession
 from life.api.exceptions import NotFoundException
+from life.api.lookup_vocabulary import lookup_names_in_declared_order
+from life.models.box import BOX_SIZES
 from life.services.row_limit import RowLimit
 from life.services.row_limit import apply_row_limit
 
@@ -26,6 +28,12 @@ def search(q: str, session: DbSession):
     results = session.execute(items).all()
     logger.debug('box_search_results', count=len(results))
     return list(results)
+
+
+@router.get('/vocabulary', response_model=schemas.BoxVocabulary, status_code=status.HTTP_200_OK)
+def vocabulary(session: DbSession):
+    """Every size a box accepts, so a client reads them rather than keeping a copy."""
+    return schemas.BoxVocabulary(size=lookup_names_in_declared_order(session, models.BoxSize.name, BOX_SIZES))
 
 
 @router.get('/boxes', response_model=list[schemas.Box], status_code=status.HTTP_200_OK)
