@@ -17,9 +17,10 @@ import (
 func newRecordChangesCommand() *cobra.Command {
 	cmd := goclikit.AsNamespace(&cobra.Command{
 		Use:   "record-changes",
-		Short: "Read every write to life's records, and who made it",
-		Long: "Every insert, update and delete on any table is recorded with the columns it\n" +
-			"changed and who made it: your login, a service client, or a scheduled job.",
+		Short: "Read the writes to life's records, and who made each",
+		Long: "The audit trail lists each insert, update and delete with the columns it\n" +
+			"changed and who made it: your login, a service client, or a scheduled job.\n" +
+			"Tables and columns that opt out of the trail never appear, jobs among them.",
 		Example: "  life record-changes list --table tasks --record 42   one task's history\n" +
 			"  life record-changes list --actor jobs/autotasks       what the autotasks job wrote",
 	})
@@ -96,7 +97,8 @@ func printRecordChanges(out io.Writer, changes []api.RecordChange) {
 }
 
 // changedColumns names the columns an update touched, sorted. An insert or a
-// delete touches every column, so it gets their count; --json carries the values.
+// delete carries every recorded column, so it prints their count. --json
+// carries the values.
 func changedColumns(c api.RecordChange) string {
 	if c.Operation != "update" {
 		return fmt.Sprintf("all %d", len(c.Changes))
