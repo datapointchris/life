@@ -14,7 +14,6 @@ from life.api.endpoints import money_wasted
 from life.api.endpoints import overview
 from life.api.endpoints import patterns
 from life.api.endpoints import recipes
-from life.api.endpoints import server
 from life.api.endpoints import shopping
 from life.api.endpoints import strains
 from life.api.endpoints import tasks
@@ -37,7 +36,6 @@ __all__ = [
     'overview',
     'patterns',
     'recipes',
-    'server',
     'shopping',
     'strains',
     'tasks',

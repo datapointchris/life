@@ -83,7 +83,6 @@ from life.schemas.record_change import RecordChange
 from life.schemas.scheduler import JobKindPauseRequest
 from life.schemas.scheduler import JobRun
 from life.schemas.scheduler import RecurringJob
-from life.schemas.server import ServerStats
 from life.schemas.shopping import ShoppingItem
 from life.schemas.shopping import ShoppingItemCreate
 from life.schemas.shopping import ShoppingItemRankMove
@@ -189,7 +188,6 @@ __all__ = [
     'JobKindPauseRequest',
     'JobRun',
     'RecurringJob',
-    'ServerStats',
     'CookingTechnique',
     'CookingTechniqueCategoryBreakdown',
     'CookingTechniqueCreate',
