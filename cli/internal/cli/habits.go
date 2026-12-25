@@ -54,6 +54,7 @@ func newHabitsCommand() *cobra.Command {
 		goclikit.WithRecoveryHints(newHabitsEditCommand(), habitAndCategoryHints...),
 		newHabitsDeleteCommand(),
 		newHabitsCompleteCommand(),
+		newHabitsUncompleteCommand(),
 		newHabitsTickCommand(),
 		newHabitsUntickCommand(),
 	)...)
@@ -457,6 +458,102 @@ func newHabitsCompleteCommand() *cobra.Command {
 	cmd.Flags().StringVar(&date, "date", "", "Day the habit was done (YYYY-MM-DD); defaults to today")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the completion as JSON to stdout")
 	return cmd
+}
+
+func newHabitsUncompleteCommand() *cobra.Command {
+	var (
+		date         string
+		completionID int
+		asJSON       bool
+	)
+	cmd := &cobra.Command{
+		Use:   "uncomplete (<habit-id> [--date YYYY-MM-DD] | --completion <completion-id>)",
+		Short: "Remove a completion of a habit",
+		Long: "Take back a completion recorded by mistake. Given a habit, it removes that\n" +
+			"habit's completion on a day, by default today on this machine's calendar, and\n" +
+			"the newest one where the day holds several. --completion names the completion\n" +
+			"itself, by the id `life habits complete` and `life habits completed` print.\n\n" +
+			"A checklist habit's ticks stay as they are; `life habits untick` removes those.",
+		Example: "  # the habit you completed by mistake today\n  life habits uncomplete 5\n\n" +
+			"  # the same on an earlier day\n  life habits uncomplete 5 --date 2026-08-21\n\n" +
+			"  # one completion by its own id\n  life habits uncomplete --completion 412",
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			byCompletion := cmd.Flags().Changed("completion")
+			switch {
+			case byCompletion && len(args) == 1:
+				return goclikit.UsageError(fmt.Errorf("pass a habit id or --completion, not both"))
+			case byCompletion && cmd.Flags().Changed("date"):
+				return goclikit.UsageError(fmt.Errorf("--date picks a habit's completion by day, so it does not go with --completion"))
+			case !byCompletion && len(args) == 0:
+				return goclikit.UsageError(fmt.Errorf("pass a habit id, or --completion with a completion id"))
+			}
+			var (
+				habitID int
+				day     string
+				err     error
+			)
+			if !byCompletion {
+				if habitID, err = parseIntArg("habit id", args[0]); err != nil {
+					return err
+				}
+				if day, err = habitCompleteDate(date, time.Now()); err != nil {
+					return err
+				}
+			}
+			client, err := newAPIClient(cmd.Context())
+			if err != nil {
+				return handleAPIError(err)
+			}
+			var completion api.HabitCompleted
+			if byCompletion {
+				if completion, err = client.GetCompletedHabit(cmd.Context(), completionID); err != nil {
+					return handleAPIError(err)
+				}
+			} else {
+				board, err := client.GetHabitsDay(cmd.Context(), day, LocalZoneName())
+				if err != nil {
+					return handleAPIError(err)
+				}
+				var found bool
+				if completion, found = latestCompletion(board, habitID); !found {
+					return fmt.Errorf("habit %d has no completion on %s", habitID, day)
+				}
+			}
+			if err := client.DeleteCompletedHabit(cmd.Context(), completion.ID); err != nil {
+				return handleAPIError(err)
+			}
+			if asJSON {
+				return encodeJSON(cmd.OutOrStdout(), completion)
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Removed the completion of habit %q on %s (completion id %d)\n",
+				completion.Name, completion.CompleteDate, completion.ID)
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&date, "date", "", "Day of the completion to remove (YYYY-MM-DD); defaults to today")
+	cmd.Flags().IntVar(&completionID, "completion", 0, "Id of the completion to remove, in place of a habit id")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the removed completion as JSON to stdout")
+	return cmd
+}
+
+// latestCompletion picks the completion of a habit that uncomplete removes from
+// a day's board: the one with the highest id, because nothing stops a habit
+// being completed twice on one day.
+func latestCompletion(board api.HabitsDay, habitID int) (api.HabitCompleted, bool) {
+	var (
+		latest api.HabitCompleted
+		found  bool
+	)
+	for _, completion := range board.Completed {
+		if completion.HabitID == nil || *completion.HabitID != habitID {
+			continue
+		}
+		if !found || completion.ID > latest.ID {
+			latest, found = completion, true
+		}
+	}
+	return latest, found
 }
 
 // errDateFormat and errDateInFuture are the two ways --date is refused. They are

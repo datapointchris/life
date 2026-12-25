@@ -160,6 +160,21 @@ func (c *Client) CompleteHabit(ctx context.Context, in HabitCompletedCreateInput
 	return completed, nil
 }
 
+// GetCompletedHabit returns one completion (GET /habits/completed/{id}).
+// Missing is 404.
+func (c *Client) GetCompletedHabit(ctx context.Context, id int) (HabitCompleted, error) {
+	var completed HabitCompleted
+	if err := c.get(ctx, fmt.Sprintf("/habits/completed/%d", id), &completed); err != nil {
+		return HabitCompleted{}, err
+	}
+	return completed, nil
+}
+
+// DeleteCompletedHabit removes one completion (DELETE /habits/completed/{id} → 204).
+func (c *Client) DeleteCompletedHabit(ctx context.Context, id int) error {
+	return c.send(ctx, http.MethodDelete, fmt.Sprintf("/habits/completed/%d", id), nil, nil)
+}
+
 // CompletionPick chooses which habit completions a list returns.
 type CompletionPick int
 

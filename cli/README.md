@@ -12,12 +12,15 @@ language; the two share no code.
 ## What it covers
 
 `life --help` lists the apps, and `life <app> --help` lists the verbs each one
-takes. Beside reading and editing records, an app has the verbs its own domain needs
-— `habits complete` and `habits today`, `habits tick` and `untick` with
-`habits items` for a habit's checklist,
-`tasks snooze`, `pin`, `unpin`, `drop` and `reopen` with `tasks categories` for each
-category's window, the recipe suggest/import flows, `recipes vocabulary` and
-`strains vocabulary`.
+takes. Each app reads and edits its records, and adds the verbs that its own
+domain needs:
+
+- `habits`: `complete`, `uncomplete` and `today`, plus `tick`, `untick` and
+  `items` for a habit's checklist.
+- `tasks`: `snooze`, `pin`, `unpin`, `drop` and `reopen`, plus `categories` for
+  each category's window.
+- `recipes`: the suggest and import flows, and `vocabulary`.
+- `strains`: `vocabulary`.
 
 The open task list is ordered by a sort date the CLI never prints: a task's
 window in days, counted from when it was added or last snoozed. `tasks list`

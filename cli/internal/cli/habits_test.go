@@ -151,6 +151,27 @@ func TestHabitsDayRows_AnOrphanCompletionSortsLast(t *testing.T) {
 	}
 }
 
+// A habit completed twice on one day loses only its newest completion, and
+// another habit's completion or an orphan is never the one picked.
+func TestLatestCompletion_PicksTheNewestOfTheHabitsOwn(t *testing.T) {
+	board := api.HabitsDay{
+		Completed: []api.HabitCompleted{
+			{ID: 12, HabitID: intPtr(1), Name: "Brush"},
+			{ID: 10, HabitID: intPtr(1), Name: "Brush"},
+			{ID: 14, HabitID: intPtr(2), Name: "Floss"},
+			{ID: 15, Name: "Deleted habit"},
+		},
+	}
+
+	completion, found := latestCompletion(board, 1)
+	if !found || completion.ID != 12 {
+		t.Errorf("completion = %+v, found = %t, want id 12", completion, found)
+	}
+	if _, found := latestCompletion(board, 3); found {
+		t.Error("habit 3 has no completion on the board, and one was found")
+	}
+}
+
 // Nothing due means nothing to type, so the command hint is left off rather than
 // pointing at a board with no outstanding row on it.
 func TestPrintHabitsDay_DropsTheHintWhenEverythingIsDone(t *testing.T) {
