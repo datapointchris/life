@@ -59,12 +59,14 @@ admin Scheduler tab show one state.
 Run now inserts a row of the kind due now, with no `occurrence`. It runs
 whatever the pause says, and it leaves the next 01:00 to run as usual.
 
-## The scheduler page reads the queue
+## The scheduler page and `life scheduler` read the queue
 
 `/admin/scheduler/jobs` lists each recurring kind with its schedule, the
 person's zone, the next due time, the pause and the latest row.
 `/admin/scheduler/jobs/{kind}/pause`, `/resume` and `/run` act on one kind.
 `/admin/scheduler/history?kind=` reads its finished rows, newest first.
+`life scheduler list`, `pause`, `resume`, `run` and `runs` call the same five
+routes.
 
 Migration `0acf63312520` copied every `admin.scheduler_job_runs` row into
 `jobs` as a finished row. Each copied daily run carries the occurrence the tick

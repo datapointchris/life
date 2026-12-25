@@ -21,6 +21,15 @@ domain needs:
   each category's window.
 - `recipes`: the suggest and import flows, and `vocabulary`.
 - `strains`: `vocabulary`.
+- `autotasks`: `vocabulary` prints every frequency and anchor of a template.
+- `durations`: `notes` for a duration's dated notes.
+- `coffee`: `shops` and `beans`, with `beans vocabulary`.
+- `box-packing`: `search` for the box that holds an item, `vocabulary`, and
+  `boxes` and `items`. `items edit --box` moves an item between boxes.
+- `scheduler`: `pause`, `resume` and `run` for each recurring job, and `runs`
+  for their finished runs.
+- `record-changes`: `list` reads the audit trail by table, record, actor and
+  time window.
 
 The open task list is ordered by a sort date the CLI never prints: a task's
 window in days, counted from when it was added or last snoozed. `tasks list`
@@ -31,14 +40,20 @@ program that wants it.
 or still due, ordered by habit id. It takes no `--limit`, because the set is
 what you owe today and a cap can only hide one of them.
 
-`strains` and `recipes` fetch their closed vocabularies rather than compiling
-them in. Adding a value is an insert on the server, not a release of this
+`strains`, `recipes`, `autotasks`, `coffee beans` and `box-packing boxes` fetch
+their closed vocabularies rather than compiling them in. Adding a value is an insert on the server, not a release of this
 binary. On `strains`, `--type`, `--status`, `--effect`, `--flavor` and
 `--terpene` are all lookup tables, so their values are read from the server on
 every create and edit and a wrong one is refused with the list of what would
 have worked. `life strains vocabulary` prints every value with how many strains
 carry it. On `recipes`, `life recipes vocabulary` prints what `--cuisine`,
-`--meal-type` and `--difficulty` accept.
+`--meal-type` and `--difficulty` accept. `life autotasks vocabulary` prints the
+frequencies and anchors. `life coffee beans vocabulary` prints the roast levels
+and brew methods, and `life box-packing vocabulary` the box sizes.
+
+An edit takes `""` on a text flag to empty that field. `--clear <flag>` empties
+any field the verb lists, a number among them, because pflag refuses `""` for a
+number. The CLI refuses `""` on every other flag before sending anything.
 
 `shopping` takes its own verbs, because an item is a catalog row rather than a
 record made once. `add` puts names on the list, and a name bought before goes
@@ -50,6 +65,13 @@ deletes the sections. Items and sections are named by name, in any case.
 Each machine authenticates as its own Authelia public client, `life-cli-<host>`.
 A new machine needs that client registered in the Authelia configuration before
 `life auth login` will complete.
+
+### What the CLI does not reach
+
+The user's preferences set how the web page looks, so the page is their only surface.
+`life auth status` names the login. The admin Config page shows settings that homelab's
+`k3s-cluster/apps/life/` declares. `/`, `/health` and `/ready` are the cluster's probes rather
+than records.
 
 ## Build & install
 

@@ -9,6 +9,9 @@ from life import models
 from life import schemas
 from life.api.endpoints.auth import DbSession
 from life.api.exceptions import NotFoundException
+from life.api.lookup_vocabulary import lookup_names_in_declared_order
+from life.models.coffee import BREW_METHOD_VALUES
+from life.models.coffee import ROAST_LEVEL_VALUES
 
 logger = structlog.get_logger()
 
@@ -92,6 +95,15 @@ def create_bean(bean: schemas.CoffeeBeanCreate, session: DbSession):
     session.refresh(obj)
     logger.info('coffee_bean_created', name=obj.name, roaster=obj.roaster)
     return obj
+
+
+@beans_router.get('/vocabulary', response_model=schemas.CoffeeBeanVocabulary, status_code=status.HTTP_200_OK)
+def bean_vocabulary(session: DbSession):
+    """Every value a bean's roast level and brew method accept, so a client reads them rather than keeping a copy."""
+    return schemas.CoffeeBeanVocabulary(
+        roast_level=lookup_names_in_declared_order(session, models.RoastLevel.name, ROAST_LEVEL_VALUES),
+        brew_method=lookup_names_in_declared_order(session, models.BrewMethod.name, BREW_METHOD_VALUES),
+    )
 
 
 @beans_router.get('/{id}', response_model=schemas.CoffeeBean, status_code=status.HTTP_200_OK)

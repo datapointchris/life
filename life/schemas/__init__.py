@@ -5,6 +5,7 @@ from life.schemas.autofun import AutoFunUpdate
 from life.schemas.autotask import AutoTask
 from life.schemas.autotask import AutoTaskCreate
 from life.schemas.autotask import AutoTaskUpdate
+from life.schemas.autotask import AutoTaskVocabulary
 from life.schemas.book import Book
 from life.schemas.book import BookCreate
 from life.schemas.book import BookGoodreadsInfo
@@ -13,12 +14,14 @@ from life.schemas.book import BookUpdate
 from life.schemas.box import Box
 from life.schemas.box import BoxCreate
 from life.schemas.box import BoxUpdate
+from life.schemas.box import BoxVocabulary
 from life.schemas.boxitem import BoxItem
 from life.schemas.boxitem import BoxItemCreate
 from life.schemas.boxitem import BoxItemUpdate
 from life.schemas.coffee import CoffeeBean
 from life.schemas.coffee import CoffeeBeanCreate
 from life.schemas.coffee import CoffeeBeanUpdate
+from life.schemas.coffee import CoffeeBeanVocabulary
 from life.schemas.coffee import CoffeeShop
 from life.schemas.coffee import CoffeeShopCreate
 from life.schemas.coffee import CoffeeShopUpdate
@@ -83,7 +86,6 @@ from life.schemas.record_change import RecordChange
 from life.schemas.scheduler import JobKindPauseRequest
 from life.schemas.scheduler import JobRun
 from life.schemas.scheduler import RecurringJob
-from life.schemas.server import ServerStats
 from life.schemas.shopping import ShoppingItem
 from life.schemas.shopping import ShoppingItemCreate
 from life.schemas.shopping import ShoppingItemRankMove
@@ -115,6 +117,7 @@ __all__ = [
     'AutoTask',
     'AutoTaskCreate',
     'AutoTaskUpdate',
+    'AutoTaskVocabulary',
     'Book',
     'BookCreate',
     'BookGoodreadsInfo',
@@ -123,12 +126,14 @@ __all__ = [
     'CoffeeBean',
     'CoffeeBeanCreate',
     'CoffeeBeanUpdate',
+    'CoffeeBeanVocabulary',
     'CoffeeShop',
     'CoffeeShopCreate',
     'CoffeeShopUpdate',
     'Box',
     'BoxCreate',
     'BoxUpdate',
+    'BoxVocabulary',
     'BoxItem',
     'BoxItemCreate',
     'BoxItemUpdate',
@@ -189,7 +194,6 @@ __all__ = [
     'JobKindPauseRequest',
     'JobRun',
     'RecurringJob',
-    'ServerStats',
     'CookingTechnique',
     'CookingTechniqueCategoryBreakdown',
     'CookingTechniqueCreate',

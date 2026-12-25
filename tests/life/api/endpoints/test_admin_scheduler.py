@@ -12,6 +12,7 @@ from life import models
 from life.api import jobs
 from life.database.session import create_session
 from tests.util import show_status_and_response
+from tests.utils.database import database_now
 from tests.utils.database import delete_test_data
 from tests.utils.database import insert_test_data
 from tests.utils.database import test_settings
@@ -71,7 +72,7 @@ def test_run_now_runs_the_task_and_records_it(test_api_logged_in, autotasks):
     assert asked.json()['last_run']['status'] == 'queued'
 
     with jobs.queue_session(test_settings) as session:
-        assert jobs.run_one(session, dt.datetime.now(dt.UTC), 'test')
+        assert jobs.run_one(session, database_now(), 'test')
 
     history = test_api_logged_in.get(HISTORY, params={'kind': 'autotasks'})
     assert history.status_code == status.HTTP_200_OK, show_status_and_response(history)

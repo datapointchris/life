@@ -49,3 +49,17 @@ func readConfirmation(out io.Writer, in io.Reader, prompt string) (bool, error) 
 	answer := strings.ToLower(strings.TrimSpace(line))
 	return answer == "y" || answer == "yes", nil
 }
+
+// confirmDeletion asks prompt unless yes skips it, and reports whether to go on.
+// A declined answer prints Aborted and goes no further, which is no failure.
+func confirmDeletion(cmd *cobra.Command, yes bool, prompt string) (bool, error) {
+	if yes {
+		return true, nil
+	}
+	ok, err := confirm(cmd, prompt)
+	if err != nil || ok {
+		return ok, err
+	}
+	_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Aborted.")
+	return false, nil
+}

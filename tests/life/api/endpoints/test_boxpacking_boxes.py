@@ -12,9 +12,6 @@ NEW_OBJ = schemas.BoxCreate(
     name='Box 4 - Bag of clothes',
     number=4,
     size='Bag',
-    essential=True,
-    warm=False,
-    liquid=False,
 )
 ENDPOINT = '/box-packing/boxes'
 
@@ -74,38 +71,18 @@ def test_create_box_all_sizes(txn_api_logged_in, box_size):
         name='Box X',
         number=5,
         size=box_size,
-        essential=True,
-        warm=False,
-        liquid=False,
     )
     response = client.post(ENDPOINT, json=test_box.model_dump())
     assert response.status_code == status.HTTP_201_CREATED, show_status_and_response(response)
-    assert dict(response.json())['name'] == test_box.name
-
-
-@pytest.mark.parametrize('essential', [True, False])
-@pytest.mark.parametrize('warm', [True, False])
-@pytest.mark.parametrize('liquid', [True, False])
-def test_create_box_options_combinations(txn_api_logged_in, essential, warm, liquid):
-    client, session = txn_api_logged_in
-    insert_test_data_transactional(session, 'boxes')
-    test_box = schemas.BoxCreate(
-        name='Box X',
-        number=5,
-        size='Large',
-        essential=essential,
-        warm=warm,
-        liquid=liquid,
-    )
-    response = client.post(ENDPOINT, json=test_box.model_dump())
-    assert response.status_code == status.HTTP_201_CREATED, show_status_and_response(response)
-    assert dict(response.json())['name'] == test_box.name
+    created = response.json()
+    assert created['name'] == test_box.name
+    assert (created['essential'], created['warm'], created['liquid']) == (False, False, False)
 
 
 @pytest.mark.parametrize('number', ['missing', None], ids=['missing', 'null'])
 def test_create_box_refuses_a_box_without_a_number(txn_api_logged_in, number):
     client, _ = txn_api_logged_in
-    body = {'name': 'Box X', 'size': 'Large', 'essential': False, 'warm': False, 'liquid': False}
+    body = {'name': 'Box X', 'size': 'Large'}
     if number != 'missing':
         body['number'] = number
     response = client.post(ENDPOINT, json=body)

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/spf13/pflag"
@@ -44,9 +45,15 @@ func TestClearable_EveryFlagIsOneTheVerbRegisters(t *testing.T) {
 		"strains":            strainClearable,
 		"recipes":            recipeClearable,
 		"cooking-techniques": cookingTechniqueClearable,
+		"autotasks":          autotaskClearable,
+		"autofun":            autofunClearable,
+		"durations":          durationClearable,
+		"money-wasted":       moneyWastedClearable,
+		"coffee shops":       coffeeShopClearable,
+		"coffee beans":       coffeeBeanClearable,
 	}
 	for resource, clearable := range verbs {
-		edit := findCommand(t, resource, "edit")
+		edit := findCommand(t, append(strings.Fields(resource), "edit")...)
 		for _, c := range clearable {
 			if edit.Flags().Lookup(c.flag) == nil {
 				t.Errorf("--clear %s names --%s, which %s edit does not register", c.field, c.flag, resource)

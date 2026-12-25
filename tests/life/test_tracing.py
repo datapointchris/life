@@ -38,6 +38,7 @@ from life.config import get_settings
 from life.database.session import get_db_engine
 from life.database.session import get_sqlalchemy_session
 from life.opentelemetry_distro import span_processors
+from tests.utils.database import database_now
 from tests.utils.database import get_test_runner_settings
 from tests.utils.database import get_test_session
 from tests.utils.database import test_settings
@@ -113,12 +114,13 @@ def test_a_run_queued_now_runs_under_the_request_that_queued_it_and_polling_make
     caller = {'traceparent': f'00-{CALLER_TRACE_ID}-{CALLER_SPAN_ID}-01', 'baggage': f'caller.flow.id={FLOW_ID}'}
     traced_api.post(f'{API_PREFIX}/admin/scheduler/jobs/{AUTOTASKS}/run', headers=SIGNED_IN | caller)
     (queued_by,) = [s for s in finished_spans() if s.kind == SpanKind.SERVER]
+    now = database_now()
 
     span_exporter.clear()
     quiet = dc.replace(job_queue.HANDLERS[AUTOTASKS], run=lambda session, job: None)
     with patch.dict(job_queue.HANDLERS, {AUTOTASKS: quiet}), job_queue.queue_session(test_settings) as session:
         try:
-            assert job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test')
+            assert job_queue.run_one(session, now, 'test')
             (ran,) = [s for s in finished_spans() if s.name == AUTOTASKS]
             assert {s.context.trace_id for s in finished_spans()} == {ran.context.trace_id}, 'the claim made a span'
             assert ran.parent.span_id == queued_by.context.span_id
@@ -126,7 +128,7 @@ def test_a_run_queued_now_runs_under_the_request_that_queued_it_and_polling_make
             assert ran.attributes['caller.flow.id'] == FLOW_ID
 
             span_exporter.clear()
-            assert not job_queue.run_one(session, dt.datetime.now(dt.UTC), 'test')
+            assert not job_queue.run_one(session, now, 'test')
             job_queue.tick(session, dt.datetime.now(dt.UTC))
             job_queue.idle_pass(session, dt.datetime.now(dt.UTC))
             assert finished_spans() == (), 'the tick, the sweep or the cleanup made a span'

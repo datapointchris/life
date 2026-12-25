@@ -619,18 +619,12 @@ export interface BoxCreate {
   name: string
   number: number
   size: BoxSize
-  essential: boolean
-  warm: boolean
-  liquid: boolean
 }
 
 export interface BoxUpdate {
   name?: string
   number?: number
   size?: BoxSize
-  essential?: boolean
-  warm?: boolean
-  liquid?: boolean
 }
 
 export interface BoxSearchResult {

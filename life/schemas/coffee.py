@@ -146,3 +146,10 @@ class CoffeeBeanUpdate(CoffeeBeanConfig, PartialUpdate):
         if isinstance(data, dict):
             return {k: (None if v == '' else v) for k, v in data.items()}
         return data
+
+
+class CoffeeBeanVocabulary(BaseModel):
+    """Every value a bean's roast level and brew method accept, read from the lookup tables those columns reference."""
+
+    roast_level: list[str]
+    brew_method: list[str]

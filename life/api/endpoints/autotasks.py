@@ -8,7 +8,9 @@ from sqlalchemy import select
 from life import models
 from life import schemas
 from life.api.endpoints.auth import DbSession
+from life.api.lookup_vocabulary import lookup_names_in_declared_order
 from life.models.autotask import AUTOTASK_ANCHORS
+from life.models.autotask import FREQUENCY_DURATIONS
 from life.services.row_limit import RowLimit
 from life.services.row_limit import apply_row_limit
 from life.services.task_queue import run_autotask
@@ -21,6 +23,15 @@ router = APIRouter()
 def read_many(session: DbSession, limit: RowLimit = None):
     query = select(models.AutoTask).order_by(models.AutoTask.last_run_date.desc())
     return list(session.scalars(apply_row_limit(query, limit)).all())
+
+
+@router.get('/vocabulary', response_model=schemas.AutoTaskVocabulary, status_code=status.HTTP_200_OK)
+def vocabulary(session: DbSession):
+    """Every value a template's frequency and anchor accept, so a client reads them rather than keeping a copy."""
+    return schemas.AutoTaskVocabulary(
+        frequency=lookup_names_in_declared_order(session, models.AutoTaskFrequency.name, list(FREQUENCY_DURATIONS)),
+        anchor=lookup_names_in_declared_order(session, models.AutoTaskAnchor.name, AUTOTASK_ANCHORS),
+    )
 
 
 def refuse_unknown_anchor(anchor: str | None) -> None:

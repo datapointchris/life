@@ -49,3 +49,10 @@ class AutoTaskUpdate(AutoTaskConfig, PartialUpdate):
     window_days: WindowDays | None = None
     anchor: str | None = None
     max_concurrent: int | None = None
+
+
+class AutoTaskVocabulary(BaseModel):
+    """Every value a template's frequency and anchor accept, read from the lookup tables those columns reference."""
+
+    frequency: list[str]
+    anchor: list[str]

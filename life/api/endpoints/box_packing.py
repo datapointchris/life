@@ -9,6 +9,8 @@ from life import models
 from life import schemas
 from life.api.endpoints.auth import DbSession
 from life.api.exceptions import NotFoundException
+from life.api.lookup_vocabulary import lookup_names_in_declared_order
+from life.models.box import BOX_SIZES
 from life.services.row_limit import RowLimit
 from life.services.row_limit import apply_row_limit
 
@@ -28,6 +30,12 @@ def search(q: str, session: DbSession):
     return list(results)
 
 
+@router.get('/vocabulary', response_model=schemas.BoxVocabulary, status_code=status.HTTP_200_OK)
+def vocabulary(session: DbSession):
+    """Every size a box accepts, so a client reads them rather than keeping a copy."""
+    return schemas.BoxVocabulary(size=lookup_names_in_declared_order(session, models.BoxSize.name, BOX_SIZES))
+
+
 @router.get('/boxes', response_model=list[schemas.Box], status_code=status.HTTP_200_OK)
 def read_many_boxes(session: DbSession, limit: RowLimit = None):
     query = select(models.Box).order_by(models.Box.number)
@@ -37,7 +45,7 @@ def read_many_boxes(session: DbSession, limit: RowLimit = None):
 
 @router.post('/boxes', response_model=schemas.Box, status_code=status.HTTP_201_CREATED)
 def create_box(box: schemas.BoxCreate, session: DbSession):
-    db_obj = models.Box(**box.model_dump())
+    db_obj = models.Box(**box.model_dump(), essential=False, warm=False, liquid=False)
     session.add(db_obj)
     session.commit()
     session.refresh(db_obj)
@@ -136,9 +144,12 @@ def update_item(id: int, update: schemas.BoxItemUpdate, session: DbSession):
     update_data = update.model_dump(exclude_unset=True)
     logger.debug('box_item_update', item_id=id, update_data=update_data)
     if obj := session.get(models.BoxItem, id):
+        box_left = obj.box
         for attr, value in update_data.items():
             setattr(obj, attr, value)
         session.commit()
         session.refresh(obj)
+        for box in {b for b in (box_left, obj.box) if b is not None}:
+            update_box_details_based_on_contents(box, session)
         return obj
     raise NotFoundException('box item', id, logger)

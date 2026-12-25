@@ -11,12 +11,11 @@ class BoxConfig(BaseModel):
 
 
 class BoxCreate(BoxConfig):
+    """A new box. Its essential, warm and liquid marks follow its items, so no request sets them."""
+
     name: str
     number: int
     size: str
-    essential: bool
-    warm: bool
-    liquid: bool
 
 
 class Box(BoxConfig):
@@ -40,6 +39,9 @@ class BoxUpdate(BoxConfig, PartialUpdate):
     name: str | None = None
     number: int | None = None
     size: str | None = None
-    essential: bool | None = None
-    warm: bool | None = None
-    liquid: bool | None = None
+
+
+class BoxVocabulary(BaseModel):
+    """Every size a box accepts, read from the lookup table its column references."""
+
+    size: list[str]

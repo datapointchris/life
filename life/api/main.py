@@ -220,7 +220,6 @@ def create_api(settings: Settings) -> FastAPI:
         ('/money-wasted', endpoints.money_wasted.router),
         ('/overview', endpoints.overview.router),
         ('/recipes', endpoints.recipes.router),
-        ('/server', endpoints.server.router),
         ('/shopping', endpoints.shopping.router),
         ('/strains', endpoints.strains.router),
         ('/tasks', endpoints.tasks.router),

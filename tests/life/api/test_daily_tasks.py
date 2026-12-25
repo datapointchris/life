@@ -18,6 +18,7 @@ from life.database.session import create_session
 from life.person import person_calendar_zone
 from life.person import the_person
 from tests.util import show_status_and_response
+from tests.utils.database import database_now
 from tests.utils.database import delete_test_data
 from tests.utils.database import insert_test_data
 from tests.utils.database import test_settings
@@ -232,7 +233,7 @@ def test_two_runs_of_a_daily_kind_never_overlap(test_api_logged_in, person_prefe
     def worker(name: str) -> None:
         with jobs.queue_session(test_settings) as session:
             together.wait(timeout=10)
-            jobs.run_one(session, dt.datetime.now(dt.UTC), name)
+            jobs.run_one(session, database_now(), name)
 
     workers = [threading.Thread(target=worker, args=(f'pod-{n}',)) for n in range(2)]
     try:

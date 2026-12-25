@@ -73,6 +73,7 @@ Different Authentication Patterns:
 """
 
 import copy
+import datetime as dt
 import logging
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -82,6 +83,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel
 from sqlalchemy import Connection
+from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -191,6 +193,16 @@ def get_test_session() -> Generator[Session]:
     """Return a SQLAlchemy session for testing."""
     with create_session(test_settings) as session:
         yield session
+
+
+def database_now() -> dt.datetime:
+    """The database's clock, which stamps a queued job's `due_at`.
+
+    A claim at this instant finds every job queued before it. Python's clock can trail the
+    database's by milliseconds where Postgres runs in a VM, as on a Mac.
+    """
+    with create_session(test_settings) as session:
+        return session.scalars(select(func.clock_timestamp())).one()
 
 
 def get_test_login_users() -> list[dict]:
