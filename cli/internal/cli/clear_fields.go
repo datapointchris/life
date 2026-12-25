@@ -66,3 +66,35 @@ func clearableFlagList(clearable []clearableField) string {
 	sort.Strings(flags)
 	return strings.Join(flags, ", ")
 }
+
+// resolveEditClears resolves everything an edit empties: the fields --clear
+// names, and each clearable field whose flag was passed an empty value. A flag
+// in required names a column that holds no null, so an empty value there is
+// refused rather than sent. pflag refuses "" for a number, so --clear is what
+// reaches a numeric field.
+func resolveEditClears(f *pflag.FlagSet, verb string, clearable []clearableField, explicit []string, required ...string) ([]string, error) {
+	for _, name := range required {
+		if readFlagIntent(f, name) == flagClears {
+			return nil, fmt.Errorf("--%s cannot be emptied", name)
+		}
+	}
+	named, err := resolveClears(f, verb, clearable, explicit)
+	if err != nil {
+		return nil, err
+	}
+	clearing := map[string]bool{}
+	for _, field := range named {
+		clearing[field] = true
+	}
+	for _, c := range clearable {
+		if readFlagIntent(f, c.flag) == flagClears {
+			clearing[c.field] = true
+		}
+	}
+	fields := make([]string, 0, len(clearing))
+	for field := range clearing {
+		fields = append(fields, field)
+	}
+	sort.Strings(fields)
+	return fields, nil
+}

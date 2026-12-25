@@ -38,11 +38,12 @@ func withAPIFlag(cmd *cobra.Command) *cobra.Command {
 // The root's help sections. Overview comes first because it is where the root's
 // own help says to start.
 const (
-	groupOverview = "overview"
-	groupPlanning = "planning"
-	groupTracking = "tracking"
-	groupLibrary  = "library"
-	groupSetup    = "setup"
+	groupOverview  = "overview"
+	groupPlanning  = "planning"
+	groupTracking  = "tracking"
+	groupLibrary   = "library"
+	groupOperating = "operating"
+	groupSetup     = "setup"
 )
 
 // Within a namespace whose verbs both read and change something, the verbs
@@ -59,6 +60,11 @@ const (
 	groupTaskCategories   = "task-categories"
 	groupShoppingSections = "shopping-sections"
 	groupHabitItems       = "habit-items"
+	groupDurationNotes    = "duration-notes"
+	groupCoffeeShops      = "coffee-shops"
+	groupCoffeeBeans      = "coffee-beans"
+	groupPackedBoxes      = "packed-boxes"
+	groupPackedItems      = "packed-items"
 )
 
 // splitReadingFromChanging gives cmd the two sections its verbs go under.
@@ -142,6 +148,7 @@ func NewRootCommand() *cobra.Command {
 		&cobra.Group{ID: groupPlanning, Title: "Planning commands:"},
 		&cobra.Group{ID: groupTracking, Title: "Tracking commands:"},
 		&cobra.Group{ID: groupLibrary, Title: "Library commands:"},
+		&cobra.Group{ID: groupOperating, Title: "Operating commands:"},
 		&cobra.Group{ID: groupSetup, Title: "Setup commands:"},
 	)
 	root.SetCompletionCommandGroupID(groupSetup)
@@ -149,19 +156,28 @@ func NewRootCommand() *cobra.Command {
 	root.AddCommand(inGroup(groupPlanning,
 		withAPIFlag(newTasksCommand()),
 		withAPIFlag(newAutotasksCommand()),
+		withAPIFlag(newAutofunCommand()),
 		withAPIFlag(newCountdownsCommand()),
 		withAPIFlag(newEventsCommand()),
 		withAPIFlag(newShoppingCommand()),
+		withAPIFlag(newBoxPackingCommand()),
 	)...)
 	root.AddCommand(inGroup(groupTracking,
 		withAPIFlag(newHabitsCommand()),
 		withAPIFlag(newPatternsCommand()),
+		withAPIFlag(newDurationsCommand()),
+		withAPIFlag(newMoneyWastedCommand()),
 	)...)
 	root.AddCommand(inGroup(groupLibrary,
 		withAPIFlag(newBooksCommand()),
 		withAPIFlag(newRecipesCommand()),
 		withAPIFlag(newCookingTechniquesCommand()),
 		withAPIFlag(newStrainsCommand()),
+		withAPIFlag(newCoffeeCommand()),
+	)...)
+	root.AddCommand(inGroup(groupOperating,
+		withAPIFlag(newSchedulerCommand()),
+		withAPIFlag(newRecordChangesCommand()),
 	)...)
 	root.AddCommand(inGroup(groupSetup, newAuthCommand(), newConfigCommand(), newUpdateCommand())...)
 	return root

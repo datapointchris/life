@@ -17,6 +17,11 @@ func localDay(t time.Time) string {
 	return t.Local().Format(dayLayout)
 }
 
+// localMinuteOf prints an instant to the minute in this machine's zone.
+func localMinuteOf(t time.Time) string {
+	return t.Local().Format("2006-01-02 15:04")
+}
+
 // zoneinfoDirs are the paths a tzdata file lives under. The IANA name is
 // whatever follows one of them, so "/usr/share/zoneinfo/US/Eastern" is
 // "US/Eastern". macOS ships the same tree under /var/db/timezone.

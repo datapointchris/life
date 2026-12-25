@@ -1,30 +1,265 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/datapointchris/goclikit"
 	"github.com/spf13/cobra"
 
 	"github.com/datapointchris/life/cli/internal/api"
+	"github.com/datapointchris/life/cli/internal/prompt"
 )
 
 func newAutotasksCommand() *cobra.Command {
 	cmd := goclikit.AsNamespace(&cobra.Command{
 		Use:   "autotasks",
-		Short: "Inspect your recurring task templates",
+		Short: "Inspect and manage your recurring task templates",
 		Long: "The templates behind your recurring tasks: what respawns, how often, and when\n" +
-			"each last ran. Read-only — the scheduler is what creates and completes them.",
+			"each last ran. The scheduler adds a task from each template on its cadence,\n" +
+			"and keeps each template's run count and run dates itself.",
 		Example: "  life autotasks list     every template, most recently run first\n" +
-			"  life autotasks show 2   one template and its schedule",
+			"  life autotasks show 2   one template and its schedule\n" +
+			"  life autotasks create --name \"Water plants\" --category chore --frequency Weekly",
 	})
 	goclikit.WithRecoveryHints(cmd, "List every autotask: life autotasks list")
-	cmd.AddCommand(
-		newAutotasksListCommand(),
-		newAutotasksShowCommand(),
+	splitReadingFromChanging(cmd)
+	cmd.AddCommand(inGroup(groupReading, newAutotasksListCommand(), newAutotasksShowCommand())...)
+	cmd.AddCommand(inGroup(groupChanging,
+		newAutotasksCreateCommand(), newAutotasksEditCommand(), newAutotasksDeleteCommand(),
+	)...)
+	return cmd
+}
+
+// autotaskFields is the record `autotasks create` builds, in the order it asks.
+// edit checks its flags against the same validators.
+func autotaskFields() []prompt.Field {
+	return []prompt.Field{
+		{Key: "name", Label: "Name"},
+		{Key: "category", Label: "Category", Choices: api.TaskCategories, Validate: taskCategory},
+		{
+			Key: "frequency", Label: "Frequency",
+			Choices: api.AutoTaskFrequencies, Validate: prompt.OneOf(api.AutoTaskFrequencies),
+		},
+		{
+			Key: "anchor", Label: "Anchor", Default: "completion",
+			Hint:    "completion counts from the last copy's close; calendar steps from the first run.",
+			Choices: api.AutoTaskAnchors, Validate: prompt.OneOf(api.AutoTaskAnchors),
+		},
+		{
+			Key: "window-days", Label: "Window in days", Optional: true,
+			Hint: "How soon each copy comes up. Blank takes the category's window.", Validate: windowDays,
+		},
+		{Key: "notes", Label: "Notes", Optional: true},
+	}
+}
+
+var autotaskFieldKeys = []string{"name", "category", "frequency", "anchor", "window-days", "notes"}
+
+func addAutotaskFlags(cmd *cobra.Command, asked string) {
+	f := cmd.Flags()
+	f.String("name", "", "Template name"+asked)
+	f.String("category", "", "One of: "+strings.Join(api.TaskCategories, ", ")+asked)
+	f.String("frequency", "", "One of: "+strings.Join(api.AutoTaskFrequencies, ", ")+asked)
+	f.String("anchor", "", "What the next copy counts from: "+strings.Join(api.AutoTaskAnchors, ", "))
+	f.Int("window-days", 0, "Days before each copy comes up, at least 1 (default the category's window)")
+	f.Int("max-concurrent", 0, "Most open copies a calendar template keeps, at least 1")
+	f.String("notes", "", "Markdown notes copied to each task")
+}
+
+// maxConcurrentFlag reads --max-concurrent, refusing a value below 1.
+func maxConcurrentFlag(cmd *cobra.Command) (*int, error) {
+	if !cmd.Flags().Changed("max-concurrent") {
+		return nil, nil
+	}
+	n, _ := cmd.Flags().GetInt("max-concurrent")
+	if n < 1 {
+		return nil, goclikit.UsageError(fmt.Errorf("--max-concurrent must be at least 1"))
+	}
+	return &n, nil
+}
+
+func newAutotasksCreateCommand() *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "create [flags]",
+		Short: "Add a recurring task template",
+		Long: "Pass every field as a flag to create in one shot. Leave --name, --category or\n" +
+			"--frequency out at a terminal and the rest are asked for one at a time, with\n" +
+			"the choices listed and Tab cycling them. Ctrl-C abandons the template.",
+		Example: "  life autotasks create\n" +
+			"  life autotasks create --name \"Water plants\" --category chore --frequency Weekly --window-days 3",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			maxConcurrent, err := maxConcurrentFlag(cmd)
+			if err != nil {
+				return err
+			}
+			fields := autotaskFields()
+			answers := flagAnswers(cmd, autotaskFieldKeys...)
+			if err := validateAnswers(answers, fields); err != nil {
+				return goclikit.UsageError(err)
+			}
+			if missing := missingFlags(answers, "name", "category", "frequency"); len(missing) > 0 {
+				if !interactive(cmd) {
+					return goclikit.UsageError(fmt.Errorf("%s required — pass them, or run from a terminal to be asked",
+						strings.Join(missing, ", ")))
+				}
+				asked, err := runForm(cmd, prompt.Form{
+					Intro:  "Creating a recurring task template. Ctrl-C to abandon it.",
+					Fields: unanswered(fields, answers),
+				})
+				if errors.Is(err, errAborted) {
+					_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "\nAborted.")
+					return nil
+				}
+				if err != nil {
+					return err
+				}
+				answers.Merge(asked)
+			}
+			in := api.AutoTaskCreateInput{
+				Name: answers.Get("name"), Category: answers.Get("category"), Frequency: answers.Get("frequency"),
+				MaxConcurrent: maxConcurrent,
+			}
+			applyAutotaskAnswers(&in.Anchor, &in.WindowDays, &in.Notes, answers)
+			client, err := newAPIClient(cmd.Context())
+			if err != nil {
+				return handleAPIError(err)
+			}
+			autotask, err := client.CreateAutoTask(cmd.Context(), in)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			if asJSON {
+				return encodeJSON(cmd.OutOrStdout(), autotask)
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Created autotask %q (id %d, %s)\n", autotask.Name, autotask.ID, autotask.Frequency)
+			return nil
+		},
+	}
+	addAutotaskFlags(cmd, " (asked for when omitted)")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the created template as JSON to stdout")
+	return cmd
+}
+
+// applyAutotaskAnswers sets the optional fields an answer gave, spelled as the server spells them.
+// validateAnswers or the form already ran each validator, so the window parses.
+func applyAutotaskAnswers(anchor **string, window **int, notes **string, answers prompt.Answers) {
+	if answers.Has("anchor") {
+		*anchor = ptr(answers.Get("anchor"))
+	}
+	if answers.Has("window-days") {
+		days, _ := strconv.Atoi(answers.Get("window-days"))
+		*window = &days
+	}
+	if answers.Has("notes") {
+		*notes = ptr(answers.Get("notes"))
+	}
+}
+
+func newAutotasksEditCommand() *cobra.Command {
+	var (
+		clear  []string
+		asJSON bool
 	)
+	cmd := &cobra.Command{
+		Use:   "edit <autotask-id> [flags]",
+		Short: "Change fields on a recurring task template",
+		Long: "Update only the fields whose flags you pass. Tasks already added keep what\n" +
+			"they were given. --notes \"\" empties the notes, and --clear window-days hands\n" +
+			"the window back to the category.",
+		Example: "  life autotasks edit 2 --frequency Biweekly\n  life autotasks edit 2 --clear window-days",
+		Args:    cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			id, err := parseIntArg("autotask id", args[0])
+			if err != nil {
+				return err
+			}
+			f := cmd.Flags()
+			clearing, err := resolveEditClears(f, "autotasks edit", autotaskClearable, clear, "name", "category", "frequency", "anchor")
+			if err != nil {
+				return goclikit.UsageError(err)
+			}
+			maxConcurrent, err := maxConcurrentFlag(cmd)
+			if err != nil {
+				return err
+			}
+			answers := flagAnswers(cmd, autotaskFieldKeys...)
+			if err := validateAnswers(answers, autotaskFields()); err != nil {
+				return goclikit.UsageError(err)
+			}
+			in := api.AutoTaskUpdateInput{MaxConcurrent: maxConcurrent}
+			for key, field := range map[string]**string{"name": &in.Name, "category": &in.Category, "frequency": &in.Frequency} {
+				if answers.Has(key) {
+					*field = ptr(answers.Get(key))
+				}
+			}
+			applyAutotaskAnswers(&in.Anchor, &in.WindowDays, &in.Notes, answers)
+			if in == (api.AutoTaskUpdateInput{}) && len(clearing) == 0 {
+				return goclikit.UsageError(fmt.Errorf("nothing to change — pass at least one field flag or --clear"))
+			}
+			client, err := newAPIClient(cmd.Context())
+			if err != nil {
+				return handleAPIError(err)
+			}
+			autotask, err := client.UpdateAutoTask(cmd.Context(), id, in, clearing)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			if asJSON {
+				return encodeJSON(cmd.OutOrStdout(), autotask)
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Updated autotask %q (id %d)\n", autotask.Name, autotask.ID)
+			return nil
+		},
+	}
+	addAutotaskFlags(cmd, "")
+	cmd.Flags().StringArrayVar(&clear, "clear", nil, clearFlagUsage)
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the updated template as JSON to stdout")
+	return cmd
+}
+
+// autotaskClearable is every field `autotasks edit --clear` can empty.
+var autotaskClearable = []clearableField{{"window-days", "window_days"}, {"notes", "notes"}}
+
+func newAutotasksDeleteCommand() *cobra.Command {
+	var yes bool
+	cmd := &cobra.Command{
+		Use:     "delete <autotask-id>",
+		Short:   "Delete a recurring task template; tasks it added stay",
+		Example: "  life autotasks delete 2 --yes",
+		Args:    cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			id, err := parseIntArg("autotask id", args[0])
+			if err != nil {
+				return err
+			}
+			client, err := newAPIClient(cmd.Context())
+			if err != nil {
+				return handleAPIError(err)
+			}
+			autotask, err := client.GetAutoTask(cmd.Context(), id)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			question := fmt.Sprintf("Delete autotask %q (id %d)? Tasks it already added stay.", autotask.Name, autotask.ID)
+			proceed, err := confirmDeletion(cmd, yes, question)
+			if err != nil || !proceed {
+				return err
+			}
+			if err := client.DeleteAutoTask(cmd.Context(), id); err != nil {
+				return handleAPIError(err)
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Deleted autotask %q (id %d)\n", autotask.Name, id)
+			return nil
+		},
+	}
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Skip the confirmation prompt")
 	return cmd
 }
 
