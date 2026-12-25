@@ -13,6 +13,7 @@ from sqlalchemy import update
 from life import models
 from life.api import jobs
 from life.services.ypl_client import YplRefused
+from tests.utils.database import database_now
 from tests.utils.database import test_settings
 
 KIND = 'queue_stand_in'
@@ -58,7 +59,7 @@ def state_of(session, job: models.Job) -> tuple[str, int, int]:
 
 
 def test_two_workers_claim_apart_and_a_dropped_claim_returns(failures):
-    now = dt.datetime.now(dt.UTC)
+    now = database_now()
     lease = jobs.HANDLERS[KIND].lease
     with (
         jobs.queue_session(test_settings) as first_worker,
@@ -91,7 +92,7 @@ def test_two_workers_claim_apart_and_a_dropped_claim_returns(failures):
 
 
 def test_a_hand_back_and_a_wait_ypl_asked_for_spend_no_failure_until_the_wait_runs_out(failures):
-    now = dt.datetime.now(dt.UTC)
+    now = database_now()
     with jobs.queue_session(test_settings) as worker:
         held = jobs.claim(worker, now, 'stopping')
         assert held is not None
