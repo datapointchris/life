@@ -21,6 +21,7 @@ domain needs:
   each category's window.
 - `recipes`: the suggest and import flows, and `vocabulary`.
 - `strains`: `vocabulary`.
+- `autotasks`: `vocabulary` prints every frequency and anchor of a template.
 - `durations`: `notes` for a duration's dated notes.
 - `coffee`: `shops` and `beans`, with `beans vocabulary`.
 - `box-packing`: `search` for the box that holds an item, `vocabulary`, and
@@ -39,20 +40,20 @@ program that wants it.
 or still due, ordered by habit id. It takes no `--limit`, because the set is
 what you owe today and a cap can only hide one of them.
 
-`strains`, `recipes`, `coffee beans` and `box-packing boxes` fetch their closed
-vocabularies rather than compiling them in. Adding a value is an insert on the server, not a release of this
+`strains`, `recipes`, `autotasks`, `coffee beans` and `box-packing boxes` fetch
+their closed vocabularies rather than compiling them in. Adding a value is an insert on the server, not a release of this
 binary. On `strains`, `--type`, `--status`, `--effect`, `--flavor` and
 `--terpene` are all lookup tables, so their values are read from the server on
 every create and edit and a wrong one is refused with the list of what would
 have worked. `life strains vocabulary` prints every value with how many strains
 carry it. On `recipes`, `life recipes vocabulary` prints what `--cuisine`,
-`--meal-type` and `--difficulty` accept. `life coffee beans vocabulary` prints
-the roast levels and brew methods, and `life box-packing vocabulary` the box
-sizes.
+`--meal-type` and `--difficulty` accept. `life autotasks vocabulary` prints the
+frequencies and anchors. `life coffee beans vocabulary` prints the roast levels
+and brew methods, and `life box-packing vocabulary` the box sizes.
 
 An edit takes `""` on a text flag to empty that field. `--clear <flag>` empties
 any field the verb lists, a number among them, because pflag refuses `""` for a
-number.
+number. The CLI refuses `""` on every other flag before sending anything.
 
 `shopping` takes its own verbs, because an item is a catalog row rather than a
 record made once. `add` puts names on the list, and a name bought before goes

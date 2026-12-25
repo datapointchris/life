@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -28,34 +29,79 @@ func newAutotasksCommand() *cobra.Command {
 	})
 	goclikit.WithRecoveryHints(cmd, "List every autotask: life autotasks list")
 	splitReadingFromChanging(cmd)
-	cmd.AddCommand(inGroup(groupReading, newAutotasksListCommand(), newAutotasksShowCommand())...)
+	cmd.AddCommand(inGroup(groupReading,
+		newAutotasksListCommand(), newAutotasksShowCommand(), newAutotasksVocabularyCommand(),
+	)...)
 	cmd.AddCommand(inGroup(groupChanging,
 		newAutotasksCreateCommand(), newAutotasksEditCommand(), newAutotasksDeleteCommand(),
 	)...)
 	return cmd
 }
 
-// autotaskFields is the record `autotasks create` builds, in the order it asks.
-// edit checks its flags against the same validators.
-func autotaskFields() []prompt.Field {
+func newAutotasksVocabularyCommand() *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:     "vocabulary",
+		Short:   "Print what --frequency and --anchor accept",
+		Long:    "life tasks categories list prints what --category accepts.",
+		Example: "  life autotasks vocabulary",
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			client, err := newAPIClient(cmd.Context())
+			if err != nil {
+				return handleAPIError(err)
+			}
+			vocabulary, err := client.GetAutoTaskVocabulary(cmd.Context())
+			if err != nil {
+				return handleAPIError(err)
+			}
+			if asJSON {
+				return encodeJSON(cmd.OutOrStdout(), vocabulary)
+			}
+			out := cmd.OutOrStdout()
+			_, _ = fmt.Fprintf(out, "frequency:  %s\n", strings.Join(vocabulary.Frequency, ", "))
+			_, _ = fmt.Fprintf(out, "anchor:     %s\n", strings.Join(vocabulary.Anchor, ", "))
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the vocabulary as JSON to stdout")
+	return cmd
+}
+
+// autotaskFields is the record `autotasks create` builds, in the order it asks,
+// with the categories, frequencies and anchors read from the server. edit checks
+// its flags against the same validators.
+func autotaskFields(ctx context.Context, client *api.Client) ([]prompt.Field, error) {
+	categories, err := client.ListTaskCategories(ctx)
+	if err != nil {
+		return nil, err
+	}
+	vocabulary, err := client.GetAutoTaskVocabulary(ctx)
+	if err != nil {
+		return nil, err
+	}
+	categoryNames := make([]string, len(categories))
+	for i, c := range categories {
+		categoryNames[i] = c.Name
+	}
 	return []prompt.Field{
 		{Key: "name", Label: "Name"},
-		{Key: "category", Label: "Category", Choices: api.TaskCategories, Validate: taskCategory},
+		{Key: "category", Label: "Category", Choices: categoryNames, Validate: prompt.OneOf(categoryNames)},
 		{
 			Key: "frequency", Label: "Frequency",
-			Choices: api.AutoTaskFrequencies, Validate: prompt.OneOf(api.AutoTaskFrequencies),
+			Choices: vocabulary.Frequency, Validate: prompt.OneOf(vocabulary.Frequency),
 		},
 		{
 			Key: "anchor", Label: "Anchor", Default: "completion",
 			Hint:    "completion counts from the last copy's close; calendar steps from the first run.",
-			Choices: api.AutoTaskAnchors, Validate: prompt.OneOf(api.AutoTaskAnchors),
+			Choices: vocabulary.Anchor, Validate: prompt.OneOf(vocabulary.Anchor),
 		},
 		{
 			Key: "window-days", Label: "Window in days", Optional: true,
 			Hint: "How soon each copy comes up. Blank takes the category's window.", Validate: windowDays,
 		},
 		{Key: "notes", Label: "Notes", Optional: true},
-	}
+	}, nil
 }
 
 var autotaskFieldKeys = []string{"name", "category", "frequency", "anchor", "window-days", "notes"}
@@ -63,9 +109,9 @@ var autotaskFieldKeys = []string{"name", "category", "frequency", "anchor", "win
 func addAutotaskFlags(cmd *cobra.Command, asked string) {
 	f := cmd.Flags()
 	f.String("name", "", "Template name"+asked)
-	f.String("category", "", "One of: "+strings.Join(api.TaskCategories, ", ")+asked)
-	f.String("frequency", "", "One of: "+strings.Join(api.AutoTaskFrequencies, ", ")+asked)
-	f.String("anchor", "", "What the next copy counts from: "+strings.Join(api.AutoTaskAnchors, ", "))
+	f.String("category", "", "Task category; life tasks categories list lists them"+asked)
+	f.String("frequency", "", "How often it recurs; life autotasks vocabulary lists them"+asked)
+	f.String("anchor", "", "What the next copy counts from; life autotasks vocabulary lists them")
 	f.Int("window-days", 0, "Days before each copy comes up, at least 1 (default the category's window)")
 	f.Int("max-concurrent", 0, "Most open copies a calendar template keeps, at least 1")
 	f.String("notes", "", "Markdown notes copied to each task")
@@ -99,7 +145,14 @@ func newAutotasksCreateCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fields := autotaskFields()
+			client, err := newAPIClient(cmd.Context())
+			if err != nil {
+				return handleArgumentAPIError(err)
+			}
+			fields, err := autotaskFields(cmd.Context(), client)
+			if err != nil {
+				return handleArgumentAPIError(err)
+			}
 			answers := flagAnswers(cmd, autotaskFieldKeys...)
 			if err := validateAnswers(answers, fields); err != nil {
 				return goclikit.UsageError(err)
@@ -127,10 +180,6 @@ func newAutotasksCreateCommand() *cobra.Command {
 				MaxConcurrent: maxConcurrent,
 			}
 			applyAutotaskAnswers(&in.Anchor, &in.WindowDays, &in.Notes, answers)
-			client, err := newAPIClient(cmd.Context())
-			if err != nil {
-				return handleAPIError(err)
-			}
 			autotask, err := client.CreateAutoTask(cmd.Context(), in)
 			if err != nil {
 				return handleAPIError(err)
@@ -180,8 +229,7 @@ func newAutotasksEditCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			f := cmd.Flags()
-			clearing, err := resolveEditClears(f, "autotasks edit", autotaskClearable, clear, "name", "category", "frequency", "anchor")
+			clearing, err := resolveEditClears(cmd, "autotasks edit", autotaskClearable, clear)
 			if err != nil {
 				return goclikit.UsageError(err)
 			}
@@ -189,8 +237,16 @@ func newAutotasksEditCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			client, err := newAPIClient(cmd.Context())
+			if err != nil {
+				return handleArgumentAPIError(err)
+			}
+			fields, err := autotaskFields(cmd.Context(), client)
+			if err != nil {
+				return handleArgumentAPIError(err)
+			}
 			answers := flagAnswers(cmd, autotaskFieldKeys...)
-			if err := validateAnswers(answers, autotaskFields()); err != nil {
+			if err := validateAnswers(answers, fields); err != nil {
 				return goclikit.UsageError(err)
 			}
 			in := api.AutoTaskUpdateInput{MaxConcurrent: maxConcurrent}
@@ -202,10 +258,6 @@ func newAutotasksEditCommand() *cobra.Command {
 			applyAutotaskAnswers(&in.Anchor, &in.WindowDays, &in.Notes, answers)
 			if in == (api.AutoTaskUpdateInput{}) && len(clearing) == 0 {
 				return goclikit.UsageError(fmt.Errorf("nothing to change — pass at least one field flag or --clear"))
-			}
-			client, err := newAPIClient(cmd.Context())
-			if err != nil {
-				return handleAPIError(err)
 			}
 			autotask, err := client.UpdateAutoTask(cmd.Context(), id, in, clearing)
 			if err != nil {

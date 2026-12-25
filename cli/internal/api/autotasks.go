@@ -51,11 +51,20 @@ func (c *Client) GetAutoTask(ctx context.Context, id int) (AutoTask, error) {
 	return autotask, nil
 }
 
-// AutoTaskFrequencies are the frequencies the autotask_frequencies lookup table holds.
-var AutoTaskFrequencies = []string{"Daily", "Weekly", "Biweekly", "Monthly", "Quarterly", "Semiannually", "Yearly"}
+// AutoTaskVocabulary holds the frequencies and anchors that a template accepts.
+type AutoTaskVocabulary struct {
+	Frequency []string `json:"frequency"`
+	Anchor    []string `json:"anchor"`
+}
 
-// AutoTaskAnchors are the anchors the autotask_anchors lookup table holds.
-var AutoTaskAnchors = []string{"completion", "calendar"}
+// GetAutoTaskVocabulary returns the frequencies and anchors (GET /autotasks/vocabulary).
+func (c *Client) GetAutoTaskVocabulary(ctx context.Context) (AutoTaskVocabulary, error) {
+	var vocabulary AutoTaskVocabulary
+	if err := c.get(ctx, "/autotasks/vocabulary", &vocabulary); err != nil {
+		return AutoTaskVocabulary{}, err
+	}
+	return vocabulary, nil
+}
 
 // AutoTaskCreateInput is the body for POST /autotasks. A nil WindowDays takes the category's window.
 type AutoTaskCreateInput struct {

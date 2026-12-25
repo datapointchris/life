@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
 
@@ -68,15 +69,27 @@ func clearableFlagList(clearable []clearableField) string {
 }
 
 // resolveEditClears resolves everything an edit empties: the fields --clear
-// names, and each clearable field whose flag was passed an empty value. A flag
-// in required names a column that holds no null, so an empty value there is
-// refused rather than sent. pflag refuses "" for a number, so --clear is what
-// reaches a numeric field.
-func resolveEditClears(f *pflag.FlagSet, verb string, clearable []clearableField, explicit []string, required ...string) ([]string, error) {
-	for _, name := range required {
-		if readFlagIntent(f, name) == flagClears {
-			return nil, fmt.Errorf("--%s cannot be emptied", name)
+// names, and each clearable field whose flag was passed an empty value. An
+// empty value on any other flag of the verb is refused, so no edit keeps its
+// own copy of which columns hold no null. pflag refuses "" for a number, so
+// --clear is what reaches a numeric field.
+func resolveEditClears(cmd *cobra.Command, verb string, clearable []clearableField, explicit []string) ([]string, error) {
+	f := cmd.Flags()
+	isClearable := make(map[string]bool, len(clearable))
+	for _, c := range clearable {
+		isClearable[c.flag] = true
+	}
+	var refused error
+	cmd.LocalFlags().VisitAll(func(flag *pflag.Flag) {
+		if refused != nil || flag.Name == "clear" || isClearable[flag.Name] {
+			return
 		}
+		if readFlagIntent(f, flag.Name) == flagClears {
+			refused = fmt.Errorf("--%s cannot be emptied", flag.Name)
+		}
+	})
+	if refused != nil {
+		return nil, refused
 	}
 	named, err := resolveClears(f, verb, clearable, explicit)
 	if err != nil {

@@ -218,7 +218,7 @@ func newCoffeeShopsEditCommand() *cobra.Command {
 				return err
 			}
 			f := cmd.Flags()
-			clearing, err := resolveEditClears(f, "coffee shops edit", coffeeShopClearable, clear, "name")
+			clearing, err := resolveEditClears(cmd, "coffee shops edit", coffeeShopClearable, clear)
 			if err != nil {
 				return goclikit.UsageError(err)
 			}
@@ -580,7 +580,7 @@ func newCoffeeBeansEditCommand() *cobra.Command {
 				return err
 			}
 			f := cmd.Flags()
-			clearing, err := resolveEditClears(f, "coffee beans edit", coffeeBeanClearable, clear, "name")
+			clearing, err := resolveEditClears(cmd, "coffee beans edit", coffeeBeanClearable, clear)
 			if err != nil {
 				return goclikit.UsageError(err)
 			}

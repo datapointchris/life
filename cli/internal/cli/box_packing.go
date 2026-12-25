@@ -292,7 +292,7 @@ func newPackedBoxesEditCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if _, err := resolveEditClears(cmd.Flags(), "boxes edit", nil, nil, "name", "size"); err != nil {
+			if _, err := resolveEditClears(cmd, "boxes edit", nil, nil); err != nil {
 				return goclikit.UsageError(err)
 			}
 			in := v.input(cmd)
@@ -528,7 +528,7 @@ func newPackedItemsEditCommand() *cobra.Command {
 				return err
 			}
 			f := cmd.Flags()
-			if _, err := resolveEditClears(f, "items edit", nil, nil, "name"); err != nil {
+			if _, err := resolveEditClears(cmd, "items edit", nil, nil); err != nil {
 				return goclikit.UsageError(err)
 			}
 			in := v.input(cmd, f)

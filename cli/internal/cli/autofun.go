@@ -155,7 +155,7 @@ func newAutofunEditCommand() *cobra.Command {
 				return err
 			}
 			f := cmd.Flags()
-			clearing, err := resolveEditClears(f, "autofun edit", autofunClearable, clear, "name")
+			clearing, err := resolveEditClears(cmd, "autofun edit", autofunClearable, clear)
 			if err != nil {
 				return goclikit.UsageError(err)
 			}

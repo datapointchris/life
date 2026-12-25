@@ -166,7 +166,7 @@ func newDurationsEditCommand() *cobra.Command {
 				return err
 			}
 			f := cmd.Flags()
-			clearing, err := resolveEditClears(f, "durations edit", durationClearable, clear, "name", "start")
+			clearing, err := resolveEditClears(cmd, "durations edit", durationClearable, clear)
 			if err != nil {
 				return goclikit.UsageError(err)
 			}
@@ -315,7 +315,7 @@ func newDurationNotesEditCommand() *cobra.Command {
 				return err
 			}
 			f := cmd.Flags()
-			if _, err := resolveEditClears(f, "durations notes edit", nil, nil, "date", "content"); err != nil {
+			if _, err := resolveEditClears(cmd, "durations notes edit", nil, nil); err != nil {
 				return goclikit.UsageError(err)
 			}
 			if err := validateDateFlags(f, "date"); err != nil {

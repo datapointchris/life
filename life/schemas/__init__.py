@@ -5,6 +5,7 @@ from life.schemas.autofun import AutoFunUpdate
 from life.schemas.autotask import AutoTask
 from life.schemas.autotask import AutoTaskCreate
 from life.schemas.autotask import AutoTaskUpdate
+from life.schemas.autotask import AutoTaskVocabulary
 from life.schemas.book import Book
 from life.schemas.book import BookCreate
 from life.schemas.book import BookGoodreadsInfo
@@ -116,6 +117,7 @@ __all__ = [
     'AutoTask',
     'AutoTaskCreate',
     'AutoTaskUpdate',
+    'AutoTaskVocabulary',
     'Book',
     'BookCreate',
     'BookGoodreadsInfo',

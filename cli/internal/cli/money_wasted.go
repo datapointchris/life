@@ -162,7 +162,7 @@ func newMoneyWastedEditCommand() *cobra.Command {
 				return err
 			}
 			f := cmd.Flags()
-			clearing, err := resolveEditClears(f, "money-wasted edit", moneyWastedClearable, clear, "item", "wasted")
+			clearing, err := resolveEditClears(cmd, "money-wasted edit", moneyWastedClearable, clear)
 			if err != nil {
 				return goclikit.UsageError(err)
 			}
