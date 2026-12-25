@@ -144,9 +144,12 @@ def update_item(id: int, update: schemas.BoxItemUpdate, session: DbSession):
     update_data = update.model_dump(exclude_unset=True)
     logger.debug('box_item_update', item_id=id, update_data=update_data)
     if obj := session.get(models.BoxItem, id):
+        box_left = obj.box
         for attr, value in update_data.items():
             setattr(obj, attr, value)
         session.commit()
         session.refresh(obj)
+        for box in {b for b in (box_left, obj.box) if b is not None}:
+            update_box_details_based_on_contents(box, session)
         return obj
     raise NotFoundException('box item', id, logger)
