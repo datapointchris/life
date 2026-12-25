@@ -112,6 +112,7 @@ dev = [
   "pymdown-extensions>=10.8.1",
   # Type stubs for development
   "types-beautifulsoup4>=4.12.0.20250204",
+  "types-colorama>=0.4.15.20261216",
   "types-markdown>=3.7.0.20241404",
   "types-pyyaml>=6.0.12",
   # Additional dev dependencies
@@ -211,6 +212,11 @@ plugins = ["pydantic.mypy"]
 # finds no BaseDistro. Skipping it types what it exports as Any.
 module = ["opentelemetry.instrumentation.distro"]
 follow_imports = "skip"
+
+# Installed, and shipping no types.
+[[tool.mypy.overrides]]
+module = ["graphviz.*", "sqlalchemy_json.*"]
+ignore_missing_imports = true
 
 # `standard` replaces the per-rule opt-outs repos used to accumulate; basedpyright
 # defaults to `recommended`, which turns every one of them back on. Named

@@ -1776,6 +1776,7 @@ dev = [
     { name = "ruff" },
     { name = "tree-sitter" },
     { name = "types-beautifulsoup4" },
+    { name = "types-colorama" },
     { name = "types-markdown" },
     { name = "types-pyyaml" },
     { name = "wily" },
@@ -1866,6 +1867,7 @@ dev = [
     { name = "ruff", specifier = "==0.17.1" },
     { name = "tree-sitter", specifier = ">=0.25.2" },
     { name = "types-beautifulsoup4", specifier = ">=4.12.0.20250204" },
+    { name = "types-colorama", specifier = ">=0.4.15.20261216" },
     { name = "types-markdown", specifier = ">=3.7.0.20241404" },
     { name = "types-pyyaml", specifier = ">=6.0.12" },
     { name = "wily", specifier = ">=1.25.0" },
@@ -4209,6 +4211,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/6d/d1/32b410f6d65eda94d3dfb0b3d0ca151f12cb1dc4cef731dcf7cbfd8716ff/types_beautifulsoup4-4.12.0.20250516.tar.gz", hash = "sha256:aa19dd73b33b70d6296adf92da8ab8a0c945c507e6fb7d5db553415cc77b417e", size = 16628, upload-time = "2025-05-16T03:09:09.93Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/7c/79/d84de200a80085b32f12c5820d4fd0addcbe7ba6dce8c1c9d8605e833c8e/types_beautifulsoup4-4.12.0.20250516-py3-none-any.whl", hash = "sha256:5923399d4a1ba9cc8f0096fe334cc732e130269541d66261bb42ab039c0376ee", size = 16879, upload-time = "2025-05-16T03:09:09.051Z" },
+]
+
+[[package]]
+name = "types-colorama"
+version = "0.4.15.20261216"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ef/95/582868a0fb6e03e93f1576f3e296a6a07171afa7bcca91d5c26ee1265b4d/types_colorama-0.4.15.20261216.tar.gz", hash = "sha256:adc5c63dc3942cc4b45cdae832b87f25ec629998660937316e73321b0d7c20bb", size = 10782, upload-time = "2026-12-16T12:57:44.331Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/08/26/fb27a0bb86b4fb48c07ee53f0da3f9761b05d0fd99348f33b7ac38491650/types_colorama-0.4.15.20261216-py3-none-any.whl", hash = "sha256:f86423895475e256667cc354c38d223815f85db52e9de420dc4a2897d5284d4c", size = 10789, upload-time = "2026-12-16T12:57:43.676Z" },
 ]
 
 [[package]]
