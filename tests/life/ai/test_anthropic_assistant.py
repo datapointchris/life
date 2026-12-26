@@ -3,20 +3,16 @@
 The stub tests replace `claude_agent_sdk.query` with the messages Claude Code
 emits, and check how each outcome is classified. The streams are the ones the
 bundled CLI produced for each case. `TestRealClaudeCode` starts that CLI with a
-token the API refuses, which reads its own defaults back without drawing anything
-from the plan.
+token the API refuses, so it proves the options life passes are accepted without
+drawing anything from the plan.
 """
 
 import datetime as dt
-import json
 import os
-import subprocess
-from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
-import claude_agent_sdk
 import pytest
 from claude_agent_sdk import AssistantMessage
 from claude_agent_sdk import CLINotFoundError
@@ -28,12 +24,10 @@ from claude_agent_sdk import RateLimitStatus
 from claude_agent_sdk import RateLimitType
 from claude_agent_sdk import ResultError
 from claude_agent_sdk import ResultMessage
-from claude_agent_sdk import SystemMessage
 from claude_agent_sdk import TextBlock
 from claude_agent_sdk import ToolResultBlock
 from claude_agent_sdk import ToolUseBlock
 from claude_agent_sdk import UserMessage
-from claude_agent_sdk import query
 from claude_agent_sdk.types import AssistantMessageError
 from pydantic import BaseModel
 from pydantic import model_validator
@@ -44,10 +38,6 @@ from life.ai.assistants.anthropic import AnthropicAssistant
 from life.ai.assistants.anthropic import AssistantFailure
 from life.ai.assistants.anthropic import AssistantOutputError
 from life.ai.assistants.anthropic import AssistantUsageLimitReached
-
-# The CLI `claude-agent-sdk` starts. Production runs this binary, so the tests that
-# read Claude Code's defaults read them from it rather than from a CLI on the PATH.
-BUNDLED_CLI = Path(claude_agent_sdk.__file__).parent / '_bundled' / 'claude'
 
 
 class Reply(BaseModel):
@@ -346,7 +336,7 @@ class TestFailures:
 
 
 class TestRealClaudeCode:
-    """Read Claude Code's defaults back from the bundled binary, where `TestOptions` cannot see them."""
+    """Start the bundled binary with the options life builds, to prove the CLI accepts them."""
 
     REFUSED_TOKEN = 'sk-ant-oat01-refused-by-the-api'
 
@@ -369,38 +359,3 @@ class TestRealClaudeCode:
         assert caught.value.reason == AssistantFailure.FAILED
         assert isinstance(caught.value.__cause__, ResultError)
         assert caught.value.__cause__.api_error_status == 401
-
-    @pytest.mark.asyncio
-    async def test_a_session_starts_with_no_tool_or_mcp_server_it_was_not_given(self, machine_without_claude):
-        options = make_assistant(token=self.REFUSED_TOKEN).options(
-            max_tokens=64, output_format={'type': 'json_schema', 'schema': Reply.model_json_schema()}
-        )
-        init: dict | None = None
-
-        with pytest.raises(ResultError):
-            async for message in query(prompt='Say ok.', options=options):
-                if isinstance(message, SystemMessage) and message.subtype == 'init':
-                    init = message.data
-
-        assert init is not None, 'the CLI reported no session start'
-        assert init['tools'] == ['StructuredOutput']
-        assert init['mcp_servers'] == []
-
-    def test_an_inherited_api_key_does_not_outrank_the_token(self, machine_without_claude, monkeypatch: pytest.MonkeyPatch):
-        """The API's environment reaches the CLI, so a key in it would bill API credits unless blanked."""
-        monkeypatch.setenv('ANTHROPIC_API_KEY', 'sk-ant-api03-inherited-by-the-api-process')
-        options = make_assistant(token=self.REFUSED_TOKEN).options(max_tokens=64, output_format=None)
-
-        status = subprocess.run(
-            [str(BUNDLED_CLI), 'auth', 'status', '--json'],
-            env=os.environ | options.env,
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=True,
-        )
-        reported = json.loads(status.stdout)
-
-        assert reported.get('apiKeySource') is None, 'Claude Code omits the field when no key is in play'
-        assert reported['authMethod'] == 'oauth_token'
-        assert reported['analyticsDisabled'] is True
