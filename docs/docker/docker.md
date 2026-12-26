@@ -84,8 +84,9 @@ for a commit that changes the Caddyfile alone, CI's Python job checks it.
 | Production  | `production`  | `ghcr.io/datapointchris/life` | Pulled |
 
 Production never builds where it runs. `.github/workflows/release.yml` builds
-both images on a matrix: the root `Dockerfile` at `--target production`, and
-`web/Dockerfile`, with production's `VITE_OTEL_ENDPOINT`. It pushes them to
+each image in its own call to reusable-workflows' `image-build.yml`: the root
+`Dockerfile` at `--target production`, and `web/Dockerfile`, with production's
+`VITE_OTEL_ENDPOINT`. It pushes them to
 GHCR tagged `sha-<7>` and `sha-<12>`, the commit's first seven and twelve
 characters. A release that cuts a version publishes the Kubernetes manifests
 under `deploy/` with each image pinned by digest, and the cluster pulls those.

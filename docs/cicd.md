@@ -60,20 +60,21 @@ well as a failure.
 
 `release.yml` runs on every push to main, once `validate` passes. It publishes
 two deployments of the app and the CLI, and each carries a version of its own.
+`.github/workflows/release.yml` is the list of its jobs, each with a comment
+saying what it does. Together they publish three things:
 
-```text
-release.yml
-├── validate                validate.yml, called
-├── images                  life and life-web, tagged sha-<7> and sha-<12>
-├── release                 vX.Y.Z on the repository's root, through go-semantic-release
-│   └── app-version         the version release cut, or the v* tag already on the commit
-│       └── publish-manifests   needs app-version and images, and runs only where one names a version:
-│                                 tags both images X.Y.Z, pushes life/manifests:X.Y.Z,
-│                                 signs all three with cosign and verifies them
-└── version                 cli/vX.Y.Z through svu, from commits under cli/
-    ├── build               the CLI for linux and darwin, amd64 and arm64
-    └── publish             its GitHub release with the archives and checksums
-```
+- **The images.** `life` and `life-web` each build in their own call to
+  reusable-workflows' `image-build.yml`, tagged `sha-<7>` and `sha-<12>`. A
+  version already published is not built again.
+- **The app's version.** go-semantic-release cuts `vX.Y.Z` on the repository's
+  root. Where a push names a version, both images get tagged `X.Y.Z`, and
+  `life/manifests:X.Y.Z` gets pushed. All three are signed with cosign and
+  verified.
+- **The CLI's version.** svu cuts `cli/vX.Y.Z` from commits under `cli/`. The
+  CLI is built for linux and darwin, amd64 and arm64, and published as a
+  GitHub release with the archives and checksums.
+
+How the two streams behave:
 
 - **The app's stream holds the major at 0.** go-semantic-release reads only
   tags that parse as semver, so `cli/v*` neither feeds it nor is cut by it. A
