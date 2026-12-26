@@ -373,10 +373,10 @@ function dev-usage() {
 # checkouts starting at once both remove what they find, and the later one
 # fails on what is already gone, so no removal here fails the start.
 function testing-remove-orphans() {
-  local project checkout
-  local -A has_containers=()
+  # Each set is one project name a line, so membership is a whole-line match.
+  local project checkout has_containers=""
   while read -r project checkout; do
-    has_containers[$project]=1
+    has_containers+="${project}"$'\n'
     if [[ -e "$checkout/.git" ]]; then
       continue
     fi
@@ -392,16 +392,15 @@ function testing-remove-orphans() {
   # A stack stopped before its checkout was removed leaves only its image,
   # which names no checkout. It goes once no worktree of this repository is
   # named for it, so a separate clone's stopped stack rebuilds at its next start.
-  local worktrees line
-  local -A live=()
+  local worktrees line live=""
   worktrees=$(git -C "$LIFE_HOME" worktree list --porcelain 2>/dev/null) || return 0
   while read -r line; do
     if [[ "$line" == "worktree "* && -e "${line#worktree }/.git" ]]; then
-      live[$(life_test_project_name "${line#worktree }")]=1
+      live+="$(life_test_project_name "${line#worktree }")"$'\n'
     fi
   done <<<"$worktrees"
   while read -r project; do
-    if [[ -z "${has_containers[$project]:-}" && -z "${live[$project]:-}" ]]; then
+    if [[ $'\n'"${has_containers}${live}" != *$'\n'"${project}"$'\n'* ]]; then
       echo "Removing the image of ${yellow}${project}${reset}: no checkout is named for it"
       docker image rm "life:${project}" >/dev/null 2>&1 || true
     fi
