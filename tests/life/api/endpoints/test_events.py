@@ -202,7 +202,7 @@ class TestEventWallClock:
         response = client.post(ENDPOINT, json=payload)
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(response)
-        assert 'IANA' in response.text
+        assert [(error['loc'], error['type']) for error in response.json()['errors']] == [(['body', 'timezone'], 'value_error')]
 
     def test_an_explicit_null_timezone_is_a_422_not_a_500(self, txn_api_logged_in):
         """exclude_unset covers the omitted case, so a null can only be deliberate."""

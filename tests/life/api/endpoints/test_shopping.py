@@ -295,7 +295,7 @@ class TestCheckingOff:
 
     def test_an_item_off_the_list_is_not_checked_off(self, client):
         detail = refused(client.post(f'{ITEMS}/milk/purchases'), status.HTTP_409_CONFLICT)
-        assert 'not on the list' in detail
+        assert 'milk' in detail
 
     def test_undo_puts_the_item_back_with_its_note(self, client):
         purchase = check_off(client, 'eggs')

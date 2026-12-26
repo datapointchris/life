@@ -326,7 +326,7 @@ class TestCompletedHabitRefusesAFutureDate:
         response = client.post(self.ENDPOINT, json=self._payload(category_id, '2099-01-01'))
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(response)
-        assert 'future' in response.text
+        assert [(error['loc'], error['type']) for error in response.json()['errors']] == [(['body', 'complete_date'], 'value_error')]
 
     def test_a_past_date_still_records(self, habit_test_data):
         client = habit_test_data
