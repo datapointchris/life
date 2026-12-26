@@ -1431,7 +1431,8 @@ jobs:
 
 # > custom:after:all - Stack-level gates
 #
-# Two jobs no generated block covers. The generated vue job runs eslint,
+# Two gates no generated block covers: the E2E suite and the production
+# images, whose builds are jobs of their own. The generated vue job runs eslint,
 # `npm run build` (`vue-tsc -b && vite build`) and the vitest suite through
 # `npm run test:unit`, and nothing here repeats them.
 #
@@ -1492,65 +1493,94 @@ jobs:
         if: always()
         run: ./ops/lifeops testing stop
 
-  production-build:
+  # Dev and test bind-mount the source, so neither exercises the COPY in the
+  # production stage. These two calls build both images as release.yml's calls
+  # do, reading the layers its pushes cached in ghcr.io. production-build then
+  # starts the API on deploy/app/api.yaml's command, read-only root and
+  # writable directories. So a build that only breaks there fails here rather
+  # than in Flux's rollout.
+  #
+  # The API image is built on a runner of its own, so it reaches
+  # production-build as the artifact image-build.yml uploads.
+  production-build-api-image:
     # forge guard: the job's own condition is the last term
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-passed.outputs.passed != 'true' }}
     needs: already-passed
+    name: Build the production API image
+    uses: datapointchris/reusable-workflows/.github/workflows/image-build.yml@v1
+    permissions:
+      contents: read
+      packages: read
+    with:
+      image: ghcr.io/${{ github.repository_owner }}/life
+      tags: type=raw,value=production-build
+      context: .
+      file: Dockerfile
+      target: production
+      upload-image: true
+      runs-on: '"ubuntu-26.04"'
+
+  # Telemetry build args change what the bundle posts to, never whether it
+  # builds. So this build passes none, and keeps no image.
+  production-build-web-image:
+    # forge guard: the job's own condition is the last term
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-passed.outputs.passed != 'true' }}
+    needs: already-passed
+    name: Build the production web image
+    uses: datapointchris/reusable-workflows/.github/workflows/image-build.yml@v1
+    permissions:
+      contents: read
+      packages: read
+    with:
+      image: ghcr.io/${{ github.repository_owner }}/life-web
+      tags: type=raw,value=production-build
+      context: web
+      file: web/Dockerfile
+      runs-on: '"ubuntu-26.04"'
+
+  production-build:
+    # forge guard: the job's own condition is the last term
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-passed.outputs.passed != 'true' && needs.production-build-api-image.result == 'success' && needs.production-build-web-image.result == 'success' }}
+    needs: [already-passed, production-build-api-image, production-build-web-image]
     name: Production image build
     runs-on: ubuntu-26.04
-    # Dev and test bind-mount the source, so neither exercises the COPY in the
-    # production stage. This job builds both images as release.yml's images job
-    # does, then starts the API on deploy/app/api.yaml's command, read-only root
-    # and writable directories. So a build that only breaks there fails here
-    # rather than in Flux's rollout.
     timeout-minutes: 30
     env:
-      API_IMAGE: life:production-build
+      # The name the build tagged, which docker load gives the image.
+      API_IMAGE: ghcr.io/${{ github.repository_owner }}/life:production-build
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Build the API image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - uses: actions/download-artifact@v8
         with:
-          context: .
-          file: Dockerfile
-          target: production
-          load: true
-          push: false
-          tags: ${{ env.API_IMAGE }}
-          cache-from: type=gha,scope=life
+          name: ${{ needs.production-build-api-image.outputs.artifact }}
+          path: ${{ runner.temp }}/api-image
 
-      # Telemetry build args change what the bundle posts to, never whether it builds.
-      - name: Build the web image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: web
-          file: web/Dockerfile
-          push: false
-          cache-from: type=gha,scope=life-web
+      - name: Load the API image
+        run: docker load -i "$RUNNER_TEMP/api-image/image.tar"
 
-      # release.yml's images job owns the image list. An image added to its
-      # matrix, or a Buildx or build-push pin moved there alone, fails here
-      # until this job's builds match it.
-      - name: Check that this job builds what release.yml builds
+      # release.yml's image-build calls own the image list. An image added
+      # there, or a call moved to another ref there alone, fails here until
+      # this workflow's calls match it.
+      - name: Check that this workflow builds what release.yml builds
         run: |
           docker run --rm -v "$PWD/.github/workflows:/workflows:ro" "$API_IMAGE" python -c '
           import yaml
-          release = yaml.safe_load(open("/workflows/release.yml"))["jobs"]["images"]
-          here = yaml.safe_load(open("/workflows/validate.yml"))["jobs"]["production-build"]["steps"]
-          wanted = {(e["context"], e["dockerfile"], e.get("target", "")) for e in release["strategy"]["matrix"]["include"]}
-          built = {(s["with"]["context"], s["with"]["file"], s["with"].get("target", "")) for s in here if s.get("uses", "").startswith("docker/build-push-action@")}
-          actions = ("docker/setup-buildx-action@", "docker/build-push-action@")
-          release_pins = {s["uses"] for s in release["steps"] if s.get("uses", "").startswith(actions)}
-          pins = {s["uses"] for s in here if s.get("uses", "").startswith(actions)}
-          if wanted != built or release_pins != pins:
-              print("release.yml builds", sorted(wanted), "with", sorted(release_pins))
-              print("this job builds", sorted(built), "with", sorted(pins))
+          call = "datapointchris/reusable-workflows/.github/workflows/image-build.yml@"
+          def builds(path):
+              jobs = yaml.safe_load(open(path))["jobs"].values()
+              return {
+                  (j["uses"], j["with"]["image"], j["with"].get("context", "."), j["with"].get("file", ""), j["with"].get("target", ""))
+                  for j in jobs
+                  if j.get("uses", "").startswith(call)
+              }
+          wanted = builds("/workflows/release.yml")
+          built = builds("/workflows/validate.yml")
+          if not wanted or wanted != built:
+              print("release.yml builds", sorted(wanted))
+              print("this workflow builds", sorted(built))
               raise SystemExit(1)
-          print("this job builds every image release.yml builds, at the same pins")
+          print("this workflow builds every image release.yml builds, through the same call")
           '
 
       # The command, the read-only root and the writable directories are

@@ -30,7 +30,8 @@ jobs:
   # Without it, this workflow publishes whatever is on main, tested or not.
   # validate.yml carries no push trigger, so a push to main is validated here
   # and on no other path. It inherits secrets because its python job decrypts
-  # the test environment.
+  # the test environment. Its production image builds read the registry cache
+  # from ghcr.io, so it also holds packages: read.
   #
   # Called rather than keyed off `workflow_run`, which names a workflow rather
   # than a commit: it reports only that some run finished, so a release can be
@@ -40,6 +41,7 @@ jobs:
     permissions:
       actions: write
       contents: read
+      packages: read
     secrets: inherit
 
   # The app's version stream: a vX.Y.Z tag on the repository's root, which
@@ -98,119 +100,107 @@ jobs:
   # commit>. A version already published is never built again, so one version
   # names one image. publish-manifests reads each image back by that tag, and
   # tags it with the app's version as well.
-  images:
-    name: Build & Push Image — ${{ matrix.image }}
+  #
+  # validate.yml's production-build calls image-build.yml for the same two
+  # images, and fails until its calls match the two here.
+  images-published:
+    name: Find which images are already published
     runs-on: ubuntu-26.04
     needs: [validate]
     permissions:
       contents: read
-      packages: write
+      packages: read
     outputs:
       version: ${{ steps.version.outputs.version }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - image: life
-            context: .
-            dockerfile: Dockerfile
-            target: production
-          # otel_endpoint is where the image's SPA posts its traces and logs, with OTEL_INGEST_TOKEN.
-          - image: life-web
-            context: web
-            dockerfile: web/Dockerfile
-            target: ""
-            otel_endpoint: https://otel.ichrisbirch.com
+      api: ${{ steps.published.outputs.api }}
+      web: ${{ steps.published.outputs.web }}
     steps:
-      - uses: actions/checkout@v7
       - name: Name the release by its commit
         id: version
         run: echo "version=sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
-      # SHA-pinned because they are third-party and the major tag moves. The
-      # login action below is handed a token with packages: write.
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        with:
-          cache-binary: false # a job that publishes restores no cache
+      # The token reaches docker on stdin, never on its command line.
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: docker login "$REGISTRY" --username "$GITHUB_ACTOR" --password-stdin <<< "$GITHUB_TOKEN"
       # A published version keeps its image, so a re-run pins the digest the
       # first run did. Only "not found" builds, so a registry error never pushes
-      # a published version anew.
-      - name: Find this version's image if it is already published
+      # a published version anew. Each output is the published digest, or empty
+      # where the image is still to build.
+      - name: Find each version's image if it is already published
         id: published
         env:
-          IMAGE: ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image }}:${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if manifest=$(docker buildx imagetools inspect "$IMAGE" --format '{{json .Manifest}}' 2> "$RUNNER_TEMP/inspect.err"); then
-            digest=$(jq -er .digest <<< "$manifest")
-            echo "::notice::$IMAGE is already published as $digest, so this leg builds nothing"
-            echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          elif grep -q ': not found$' "$RUNNER_TEMP/inspect.err"; then
-            echo "digest=" >> "$GITHUB_OUTPUT"
-          else
-            cat "$RUNNER_TEMP/inspect.err" >&2
-            exit 1
-          fi
-      # Two tags a build. `:sha-<7>` and `:sha-<12>` never move, so a manifest
-      # can name a version rather than a moment. `:sha-<12>` is the release's
-      # version, which publish-manifests pins by digest.
-      - name: Extract metadata
-        id: meta
-        if: steps.published.outputs.digest == ''
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image }}
-          tags: |
-            type=sha,prefix=sha-,format=short
-            type=raw,value=${{ steps.version.outputs.version }}
+          for pair in api=life web=life-web; do
+            image="$REGISTRY/$OWNER/${pair#*=}:$VERSION"
+            if manifest=$(docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' 2> "$RUNNER_TEMP/inspect.err"); then
+              digest=$(jq -er .digest <<< "$manifest")
+              echo "::notice::$image is already published as $digest, so it is not built again"
+              echo "${pair%%=*}=$digest" >> "$GITHUB_OUTPUT"
+            elif grep -q ': not found$' "$RUNNER_TEMP/inspect.err"; then
+              echo "${pair%%=*}=" >> "$GITHUB_OUTPUT"
+            else
+              cat "$RUNNER_TEMP/inspect.err" >&2
+              exit 1
+            fi
+          done
       # Without the token the gateway refuses every post, and the exporters drop the refusal in the browser.
       - name: Refuse an SPA build with no ingest token
-        if: matrix.otel_endpoint && steps.published.outputs.digest == ''
+        if: steps.published.outputs.web == ''
         env:
-          OTEL_INGEST_TOKEN: ${{ secrets.OTEL_INGEST_TOKEN }}
+          OTEL_INGEST_TOKEN: ${{ vars.OTEL_INGEST_TOKEN }}
         run: |
           if [ -z "$OTEL_INGEST_TOKEN" ]; then
-            echo "::error::OTEL_INGEST_TOKEN is empty, so ${{ matrix.image }} would post to ${{ matrix.otel_endpoint }} without it"
+            echo "::error::the OTEL_INGEST_TOKEN variable is empty, so life-web would post to https://otel.ichrisbirch.com without it"
             exit 1
           fi
-      - name: Build and push
-        id: build
-        if: steps.published.outputs.digest == ''
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.dockerfile }}
-          target: ${{ matrix.target }}
-          # The strategy block cannot read secrets, so the ingest token joins here.
-          build-args: |
-            ${{ matrix.otel_endpoint && format('VITE_OTEL_ENDPOINT={0}', matrix.otel_endpoint) || '' }}
-            ${{ matrix.otel_endpoint && format('VITE_OTEL_INGEST_TOKEN={0}', secrets.OTEL_INGEST_TOKEN) || '' }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          # Written for validate's image builds, which read it. This job reads
-          # no cache, because one written by another run could reach the image.
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
-      # publish-manifests reads the digest from the tag, so the tag has to name
-      # what this job built.
-      - name: Check that the version names this build
-        if: steps.published.outputs.digest == ''
-        env:
-          IMAGE: ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image }}
-          VERSION: ${{ steps.version.outputs.version }}
-          BUILT: ${{ steps.build.outputs.digest }}
-        run: |
-          tagged=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -er .digest)
-          if [ "$tagged" != "$BUILT" ]; then
-            echo "::error::$IMAGE:$VERSION is $tagged, not the $BUILT this job built"
-            exit 1
-          fi
-          echo "Pushed \`$IMAGE:$VERSION\` as \`$IMAGE@$BUILT\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # Two tags a build. `:sha-<7>` and `:sha-<12>` never move, so a manifest can
+  # name a version rather than a moment. `:sha-<12>` is the release's version,
+  # which publish-manifests pins by digest.
+  api-image:
+    name: Build and push the API image
+    needs: [images-published]
+    if: needs.images-published.outputs.api == ''
+    uses: datapointchris/reusable-workflows/.github/workflows/image-build.yml@v1
+    permissions:
+      contents: read
+      packages: write
+    with:
+      image: ghcr.io/${{ github.repository_owner }}/life
+      tags: |
+        type=sha,prefix=sha-,format=short
+        type=raw,value=${{ needs.images-published.outputs.version }}
+      context: .
+      file: Dockerfile
+      target: production
+      push: true
+      runs-on: '"ubuntu-26.04"'
+
+  # VITE_OTEL_ENDPOINT is where the SPA posts its traces and logs, with the
+  # ingest token. The token ships in the bundle, so it is a repository variable
+  # rather than a secret, and a call's with: can read it.
+  web-image:
+    name: Build and push the web image
+    needs: [images-published]
+    if: needs.images-published.outputs.web == ''
+    uses: datapointchris/reusable-workflows/.github/workflows/image-build.yml@v1
+    permissions:
+      contents: read
+      packages: write
+    with:
+      image: ghcr.io/${{ github.repository_owner }}/life-web
+      tags: |
+        type=sha,prefix=sha-,format=short
+        type=raw,value=${{ needs.images-published.outputs.version }}
+      context: web
+      file: web/Dockerfile
+      build-args: |
+        VITE_OTEL_ENDPOINT=https://otel.ichrisbirch.com
+        VITE_OTEL_INGEST_TOKEN=${{ vars.OTEL_INGEST_TOKEN }}
+      push: true
+      runs-on: '"ubuntu-26.04"'
 
   # What k3s deploys: deploy/ with both images pinned by digest, pushed as
   # ghcr.io/<owner>/life/manifests:<app version> for a Flux OCIRepository to
@@ -219,9 +209,10 @@ jobs:
   # cuts no version publishes no manifests.
   publish-manifests:
     name: Publish the manifests for k3s
-    needs: [app-version, images]
-    # The version is empty on a push that cut no release.
-    if: needs.app-version.outputs.version != ''
+    needs: [app-version, images-published, api-image, web-image]
+    # The version is empty on a push that cut no release. Each image call is
+    # skipped where its version was already published.
+    if: ${{ !cancelled() && needs.app-version.outputs.version != '' && needs.images-published.result == 'success' && (needs.api-image.result == 'success' || needs.api-image.result == 'skipped') && (needs.web-image.result == 'success' || needs.web-image.result == 'skipped') }}
     runs-on: ubuntu-26.04
     # A stalled download fails the job here rather than at Actions' six-hour default.
     timeout-minutes: 30
@@ -232,7 +223,7 @@ jobs:
       id-token: write
     env:
       VERSION: ${{ needs.app-version.outputs.version }}
-      BUILD: ${{ needs.images.outputs.version }}
+      BUILD: ${{ needs.images-published.outputs.version }}
       # A job's env cannot read the workflow's, so the registry is named again.
       IMAGE: ghcr.io/${{ github.repository }}
       WEB_IMAGE: ghcr.io/${{ github.repository }}-web
@@ -244,33 +235,38 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # SHA-pinned because they are third-party, the major tag moves, and the
-      # login action is handed a token with packages: write.
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # imagetools, flux and cosign push with Docker's config. The token
+      # reaches docker on stdin, never on its command line.
+      - name: Log in to GitHub Container Registry
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: docker login "$REGISTRY" --username "$GITHUB_ACTOR" --password-stdin <<< "$GITHUB_TOKEN"
 
-      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # The images job pushed both under this commit's sha-<12>, and a re-run
-      # reads the same digests. The version tag is a copy of the same index,
+      # The image calls pushed both under this commit's sha-<12>, and a re-run
+      # reads the same digests. Where this run built an image, its tag has to
+      # name what the call built. The version tag is a copy of the same index,
       # so it names the digest the manifests pin, which the check confirms.
       - name: Name each image by its digest, and tag it with the version
         id: image
+        env:
+          API_BUILT: ${{ needs.api-image.outputs.digest }}
+          WEB_BUILT: ${{ needs.web-image.outputs.digest }}
         run: |
           pin() {
             local digest tagged
             digest=$(docker buildx imagetools inspect "$1:$BUILD" --format '{{json .Manifest}}' | jq -r .digest)
             [[ $digest == sha256:* ]] || { echo "no digest for $1:$BUILD: '$digest'" >&2; exit 1; }
+            if [ -n "$2" ] && [ "$digest" != "$2" ]; then
+              echo "$1:$BUILD is $digest, not the $2 this run built" >&2
+              exit 1
+            fi
             docker buildx imagetools create --tag "$1:$VERSION" "$1@$digest" >&2
             tagged=$(docker buildx imagetools inspect "$1:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
             [ "$tagged" = "$digest" ] || { echo "$1:$VERSION is $tagged, not $digest" >&2; exit 1; }
             echo "$1@$digest"
           }
-          api=$(pin "$IMAGE")
-          web=$(pin "$WEB_IMAGE")
+          api=$(pin "$IMAGE" "$API_BUILT")
+          web=$(pin "$WEB_IMAGE" "$WEB_BUILT")
           echo "ref=$api" >>"$GITHUB_OUTPUT"
           echo "web_ref=$web" >>"$GITHUB_OUTPUT"
           {

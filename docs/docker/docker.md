@@ -117,8 +117,8 @@ the overrides:
 
 Production is the only target that runs the source copied into its image. Dev
 and test copy it too, then mount the checkout over it. So a `.dockerignore`
-mistake or an uncommitted file passes dev and test and then fails in CI. CI's `production-build` job builds that target as `release.yml`
-does, initializes a database from it, and starts the API on the pod's command.
+mistake or an uncommitted file passes dev and test and then fails in CI. CI builds that target through `image-build.yml`, as `release.yml`
+does. Its `production-build` job then initializes a database from it, and starts the API on the pod's command.
 
 ## Related
 

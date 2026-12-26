@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 #
 # The release workflow builds the production SPA to post its traces and logs to
-# otel_endpoint, and the browser refuses that post unless the production CSP's
+# VITE_OTEL_ENDPOINT, and the browser refuses that post unless the production CSP's
 # connect-src names the endpoint's origin. A refused post only shows in a
 # visitor's console, and the e2e suite runs under the test stack's own CSP, so
 # this is the one place the two production files are read together.
@@ -12,7 +12,7 @@ setup() {
 }
 
 @test "the production CSP lets the SPA post to the endpoint its release build names" {
-  endpoint=$(yq '.jobs.images.strategy.matrix.include[] | select(.image == "life-web") | .otel_endpoint' .github/workflows/release.yml)
+  endpoint=$(yq '.jobs["web-image"].with["build-args"]' .github/workflows/release.yml | sed -n 's/^VITE_OTEL_ENDPOINT=//p')
   [[ "$endpoint" == https://* ]]
   origin=$(printf '%s' "$endpoint" | sed -E 's#^(https://[^/]+).*#\1#')
 

@@ -67,8 +67,8 @@ the API. In dev and test there is no build: the `web` service runs
 `npm install && npm run dev`, so the Vite dev server is what answers.
 
 Dev and test read Python code from a bind mount rather than from the image, so
-a Dockerfile fault can pass both and fail the production build. CI's
-`production-build` job builds both production images, starts the API from its
+a Dockerfile fault can pass both and fail the production build. CI builds both
+production images, then its `production-build` job starts the API from its
 image with the pod's command, and fails unless it reports ready.
 
 ## These pages
