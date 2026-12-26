@@ -76,13 +76,17 @@ func noteCappedRows(cmd *cobra.Command, shown int, total int) {
 	_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "\n%d of %d shown: -n %d shows the rest\n", shown, total, total)
 }
 
+// serverCappedLimitUsage describes a --limit on a read that the API caps by
+// itself when no limit is sent. The cap's number belongs to the API, so the
+// usage names no number that could drift from it.
+const serverCappedLimitUsage = "Maximum number of rows to return (default: the newest rows, up to the API's own cap)"
+
 // addServerCappedLimitFlag declares --limit/-n on a read the API caps by itself
 // when no limit is sent. Unset still sends nothing, like addLimitFlag, but the
-// usage names the server's cap, since "every row" would be false.
-func addServerCappedLimitFlag(cmd *cobra.Command, target *int, serverCap int) {
+// usage says the API caps the read, since "every row" would be false.
+func addServerCappedLimitFlag(cmd *cobra.Command, target *int) {
 	*target = 0
-	usage := fmt.Sprintf("Maximum number of rows to return (default: the newest %d)", serverCap)
-	cmd.Flags().VarP(limitValue{target: target}, "limit", "n", usage)
+	cmd.Flags().VarP(limitValue{target: target}, "limit", "n", serverCappedLimitUsage)
 }
 
 // limitFlag returns a *int for the --limit flag, or nil when it was not set (so

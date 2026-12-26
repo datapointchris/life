@@ -179,8 +179,9 @@ life overview --limit 3       # a tighter per-section cap
 
 `--limit 0` returns nothing everywhere it appears, and a negative is a usage
 error. What it counts differs by command: a list read caps rows and omitting the
-flag returns every one of them, except `shopping history`, whose purchase log
-only grows and so comes back capped at its newest rows. `overview` caps each
+flag returns every one of them. The exceptions are `shopping history`,
+`scheduler runs` and `record-changes list`. Each reads a log that only grows,
+so the API caps it at its newest rows. `overview` caps each
 section but habits separately. Each `--help` names its own unit and default.
 
 Contract notes for consumers (a terminal dashboard is the first):

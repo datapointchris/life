@@ -16,10 +16,6 @@ import (
 	"github.com/datapointchris/life/cli/internal/prompt"
 )
 
-// shoppingPurchasesShown is the API's cap on a purchase-log read that sends no
-// limit.
-const shoppingPurchasesShown = 100
-
 const unsortedLabel = "Unsorted"
 
 func newShoppingCommand() *cobra.Command {
@@ -435,7 +431,7 @@ func newShoppingHistoryCommand() *cobra.Command {
 	}
 	addWindowFlags(cmd, "purchases")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output purchases as JSON to stdout")
-	addServerCappedLimitFlag(cmd, &limit, shoppingPurchasesShown)
+	addServerCappedLimitFlag(cmd, &limit)
 	return cmd
 }
 

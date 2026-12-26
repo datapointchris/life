@@ -71,7 +71,7 @@ func newRecordChangesListCommand() *cobra.Command {
 	cmd.Flags().StringVar(&filter.Actor, "actor", "", "Only writes by this email, client id, or jobs/<kind>")
 	addWindowFlags(cmd, "writes")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the writes as JSON to stdout")
-	addServerCappedLimitFlag(cmd, &limit, 100)
+	addServerCappedLimitFlag(cmd, &limit)
 	return cmd
 }
 

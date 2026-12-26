@@ -91,7 +91,7 @@ func newSchedulerRunsCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&kind, "kind", "", "Only this job's runs, such as autotasks")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the runs as JSON to stdout")
-	addServerCappedLimitFlag(cmd, &limit, 50)
+	addServerCappedLimitFlag(cmd, &limit)
 	return cmd
 }
 
