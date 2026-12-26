@@ -122,7 +122,9 @@ code_sync = "mkdocs_plugins.code_sync.plugin:CodeSyncPlugin"
 diagrams = "mkdocs_plugins.diagrams:DiagramGeneratorPlugin"
 ```
 
-The workflow uses `uv sync` to install all dependencies including these plugins.
+The workflow calls reusable-workflows' `docs-deploy.yml`, whose default build
+command, `uv run --frozen mkdocs build --strict`, installs the project with its
+default groups, these plugins included.
 
 ## Troubleshooting CI Failures
 
