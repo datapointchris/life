@@ -72,9 +72,10 @@ GRANT ALL PRIVILEGES ON DATABASE life TO life;
 ./ops/lifeops dev db init
 ```
 
-Testing needs no equivalent. pytest's session setup migrates the test database
-to head before its fixtures run, so a new migration reaches the suite without a
-restart.
+Testing needs no equivalent. pytest runs against a private Postgres of its own,
+which its session setup migrates to head before the fixtures run. So a new
+migration reaches the suite without a restart. The test stack is a separate
+database, and every `testing start`, `restart` and `rebuild` migrates it to head.
 
 ### 2. Do Not Create the Schema by Hand
 
@@ -146,8 +147,8 @@ uv run alembic revision --autogenerate -m "sync with manual changes"
 ./ops/lifeops testing stop && ./ops/lifeops testing start
 ```
 
-That empties the tmpfs database, brings it back up and initializes it. pytest
-then migrates it to head at session setup.
+That empties the tmpfs database, brings it back up and initializes it. The
+initialization migrates it to head.
 
 Dev is the persistent side, so it drifts rather than the test database:
 
@@ -343,7 +344,7 @@ docker exec life-dev-postgres psql -U postgres -d life \
 
 **Resolution:**
 
-- **Testing:** Between test runs, pytest automatically truncates tables (preserving schema), which keeps the API container's connections valid. A new migration needs no reset, because every start, rebuild and pytest session migrates the test database to head. Only use `lifeops testing db reset` when the schema is corrupt or a migration was edited after it was applied — and restart the containers afterward (`lifeops testing stop && lifeops testing start`).
+- **Testing:** pytest never connects to the test stack, so the stack API's pool goes stale only after `lifeops testing db reset`. A new migration needs no reset, because every start, restart and rebuild migrates the stack's database to head. Only use `lifeops testing db reset` when the schema is corrupt or a migration was edited after it was applied — and restart the containers afterward (`lifeops testing stop && lifeops testing start`).
 - **Dev:** After `lifeops dev db reset`, restart the API container so the pool re-establishes (`lifeops dev restart`, or `docker restart life-dev-api`).
 
 ## Environment-Specific Issues
