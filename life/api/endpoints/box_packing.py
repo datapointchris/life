@@ -4,6 +4,7 @@ from fastapi import Response
 from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm import selectinload
 
 from life import models
 from life import schemas
@@ -24,7 +25,12 @@ def search(q: str, session: DbSession):
     BoxItem objects instead of only BoxItem objects.
     """
     logger.debug('box_search', query=q)
-    items = select(models.Box, models.BoxItem).join(models.Box).filter(models.BoxItem.name.ilike('%' + q + '%'))
+    items = (
+        select(models.Box, models.BoxItem)
+        .join(models.Box)
+        .options(selectinload(models.Box.items))
+        .filter(models.BoxItem.name.ilike('%' + q + '%'))
+    )
     results = session.execute(items).all()
     logger.debug('box_search_results', count=len(results))
     return list(results)
@@ -38,7 +44,7 @@ def vocabulary(session: DbSession):
 
 @router.get('/boxes', response_model=list[schemas.Box], status_code=status.HTTP_200_OK)
 def read_many_boxes(session: DbSession, limit: RowLimit = None):
-    query = select(models.Box).order_by(models.Box.number)
+    query = select(models.Box).options(selectinload(models.Box.items)).order_by(models.Box.number)
     results = list(session.scalars(apply_row_limit(query, limit)).all())
     return results
 
