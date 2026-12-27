@@ -1,14 +1,14 @@
 @use 'sass:map';
 @use '../../composables/themes.json' as themes;
 
-// Each self-hosted font in themes.json loads its WOFF2 files from /fonts/ in the Vue public directory.
-// The phone app bundles the TTF of the same stem, and Google fonts load from Google, in useTheme.ts.
+// Each self-hosted font in themes.json loads its webFile, a WOFF2, from /fonts/ in the Vue public directory.
+// The phone app bundles each phoneFile instead, and Google fonts load from Google, in useTheme.ts.
 @each $font in themes.$fonts {
   @if map.get($font, 'source') == 'self-hosted' {
     @each $file in map.get($font, 'files') {
       @font-face {
         font-family: map.get($font, 'family');
-        src: url('/fonts/#{map.get($file, 'stem')}.woff2') format('woff2');
+        src: url('/fonts/#{map.get($file, 'webFile')}') format('woff2');
         font-weight: map.get($file, 'weight');
         font-style: normal;
         font-display: swap;

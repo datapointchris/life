@@ -309,8 +309,8 @@
       "category": "monospace",
       "source": "google",
       "files": [
-        { "weight": 400, "stem": "UbuntuMono-Regular" },
-        { "weight": 700, "stem": "UbuntuMono-Bold" }
+        { "weight": 400, "webFile": null, "phoneFile": "UbuntuMono-Regular.ttf" },
+        { "weight": 700, "webFile": null, "phoneFile": "UbuntuMono-Bold.ttf" }
       ]
     },
     {
@@ -320,8 +320,8 @@
       "category": "monospace",
       "source": "google",
       "files": [
-        { "weight": 400, "stem": "FiraCode-Regular" },
-        { "weight": 700, "stem": "FiraCode-Bold" }
+        { "weight": 400, "webFile": null, "phoneFile": "FiraCode-Regular.ttf" },
+        { "weight": 700, "webFile": null, "phoneFile": "FiraCode-Bold.ttf" }
       ]
     },
     {
@@ -331,8 +331,8 @@
       "category": "monospace",
       "source": "google",
       "files": [
-        { "weight": 400, "stem": "JetBrainsMono-Regular" },
-        { "weight": 700, "stem": "JetBrainsMono-Bold" }
+        { "weight": 400, "webFile": null, "phoneFile": "JetBrainsMono-Regular.ttf" },
+        { "weight": 700, "webFile": null, "phoneFile": "JetBrainsMono-Bold.ttf" }
       ]
     },
     {
@@ -342,8 +342,8 @@
       "category": "monospace",
       "source": "google",
       "files": [
-        { "weight": 400, "stem": "RobotoMono-Regular" },
-        { "weight": 700, "stem": "RobotoMono-Bold" }
+        { "weight": 400, "webFile": null, "phoneFile": "RobotoMono-Regular.ttf" },
+        { "weight": 700, "webFile": null, "phoneFile": "RobotoMono-Bold.ttf" }
       ]
     },
     {
@@ -353,8 +353,8 @@
       "category": "sans-serif",
       "source": "google",
       "files": [
-        { "weight": 400, "stem": "Inter-Regular" },
-        { "weight": 700, "stem": "Inter-Bold" }
+        { "weight": 400, "webFile": null, "phoneFile": "Inter-Regular.ttf" },
+        { "weight": 700, "webFile": null, "phoneFile": "Inter-Bold.ttf" }
       ]
     },
     {
@@ -364,8 +364,8 @@
       "category": "sans-serif",
       "source": "google",
       "files": [
-        { "weight": 400, "stem": "SpaceGrotesk-Regular" },
-        { "weight": 700, "stem": "SpaceGrotesk-Bold" }
+        { "weight": 400, "webFile": null, "phoneFile": "SpaceGrotesk-Regular.ttf" },
+        { "weight": 700, "webFile": null, "phoneFile": "SpaceGrotesk-Bold.ttf" }
       ]
     },
     {
@@ -375,8 +375,8 @@
       "category": "monospace",
       "source": "self-hosted",
       "files": [
-        { "weight": 400, "stem": "HackNerdFont-Regular" },
-        { "weight": 700, "stem": "HackNerdFont-Bold" }
+        { "weight": 400, "webFile": "HackNerdFont-Regular.woff2", "phoneFile": "Hack-Regular.ttf" },
+        { "weight": 700, "webFile": "HackNerdFont-Bold.woff2", "phoneFile": "Hack-Bold.ttf" }
       ]
     },
     {
@@ -386,8 +386,8 @@
       "category": "monospace",
       "source": "self-hosted",
       "files": [
-        { "weight": 400, "stem": "CommitMono-Regular" },
-        { "weight": 700, "stem": "CommitMono-Bold" }
+        { "weight": 400, "webFile": "CommitMono-Regular.woff2", "phoneFile": "CommitMono-Regular.ttf" },
+        { "weight": 700, "webFile": "CommitMono-Bold.woff2", "phoneFile": "CommitMono-Bold.ttf" }
       ]
     },
     {
@@ -397,8 +397,8 @@
       "category": "monospace",
       "source": "self-hosted",
       "files": [
-        { "weight": 400, "stem": "ComicMono-Regular" },
-        { "weight": 700, "stem": "ComicMono-Bold" }
+        { "weight": 400, "webFile": "ComicMono-Regular.woff2", "phoneFile": "ComicMono-Regular.ttf" },
+        { "weight": 700, "webFile": "ComicMono-Bold.woff2", "phoneFile": "ComicMono-Bold.ttf" }
       ]
     },
     {
@@ -408,8 +408,8 @@
       "category": "monospace",
       "source": "self-hosted",
       "files": [
-        { "weight": 400, "stem": "Iosevka-Regular" },
-        { "weight": 700, "stem": "Iosevka-Bold" }
+        { "weight": 400, "webFile": "Iosevka-Regular.woff2", "phoneFile": "Iosevka-Regular.ttf" },
+        { "weight": 700, "webFile": "Iosevka-Bold.woff2", "phoneFile": "Iosevka-Bold.ttf" }
       ]
     },
     {
@@ -419,8 +419,8 @@
       "category": "monospace",
       "source": "self-hosted",
       "files": [
-        { "weight": 400, "stem": "MesloLGM-Regular" },
-        { "weight": 700, "stem": "MesloLGM-Bold" }
+        { "weight": 400, "webFile": "MesloLGM-Regular.woff2", "phoneFile": "MesloLGM-Regular.ttf" },
+        { "weight": 700, "webFile": "MesloLGM-Bold.woff2", "phoneFile": "MesloLGM-Bold.ttf" }
       ]
     },
     {
@@ -430,8 +430,8 @@
       "category": "monospace",
       "source": "self-hosted",
       "files": [
-        { "weight": 400, "stem": "MonaspaceNeon-Regular" },
-        { "weight": 700, "stem": "MonaspaceNeon-Bold" }
+        { "weight": 400, "webFile": "MonaspaceNeon-Regular.woff2", "phoneFile": "MonaspaceNeon-Regular.otf" },
+        { "weight": 700, "webFile": "MonaspaceNeon-Bold.woff2", "phoneFile": "MonaspaceNeon-Bold.otf" }
       ]
     },
     {
@@ -441,8 +441,8 @@
       "category": "monospace",
       "source": "self-hosted",
       "files": [
-        { "weight": 400, "stem": "SeriousShanns-Regular" },
-        { "weight": 700, "stem": "SeriousShanns-Bold" }
+        { "weight": 400, "webFile": "SeriousShanns-Regular.woff2", "phoneFile": "SeriousShanns-Regular.otf" },
+        { "weight": 700, "webFile": "SeriousShanns-Bold.woff2", "phoneFile": "SeriousShanns-Bold.otf" }
       ]
     },
     {
@@ -452,8 +452,8 @@
       "category": "monospace",
       "source": "self-hosted",
       "files": [
-        { "weight": 400, "stem": "ComicShanns-Regular" },
-        { "weight": 700, "stem": "ComicShanns-Bold" }
+        { "weight": 400, "webFile": "ComicShanns-Regular.woff2", "phoneFile": "ComicShanns-Regular.otf" },
+        { "weight": 700, "webFile": "ComicShanns-Bold.woff2", "phoneFile": "ComicShanns-Bold.otf" }
       ]
     }
   ]

@@ -135,7 +135,7 @@ Its color is `oklch(lightness chroma hue)`, where the hue is the source's hue pl
 - **A fixed color** in `fixedColors` has a `hue` of its own, so no theme moves it.
 - **A shadow highlight** in `shadowHighlights` is the role `fromRole` names, with `lightnessAdded` added to its lightness, its chroma times `chromaScale`, and `alpha` as its opacity.
 - **A named theme** gives a fixed color, as hex, for each role in its `colors`. A role it leaves out, such as `accentDark`, keeps its formula at `defaultAccentHue`.
-- **A font's `files`** name each weight's file by its stem. The web app adds `.woff2` and the phone app `.ttf`. A Google font loads from Google on the web, so only the phone app reads its files.
+- **A font's `files`** name each weight's two files in `web/public/fonts/`. The web app loads `webFile`, a WOFF2. The phone app bundles `phoneFile`, a TTF or an OTF, because iOS registers no WOFF2. A Google font loads from Google on the web, so its `webFile` is null. `family` is the family name inside each `phoneFile`, so the phone app finds the font by it.
 - **`touchTargetPoints`** is Apple's minimum touch target, in iOS points, which the web reads as CSS px.
 
 ## Pre-commit Hooks

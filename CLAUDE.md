@@ -249,9 +249,10 @@ OKLCH, because a neutral gray highlight on a saturated surface reads as its comp
 **The look is declared once, in `web/src/composables/themes.json`**: each theme, each color role's
 OKLCH formula, the touch target and the fonts. `useTheme.ts` reads it, the stylesheet generates its
 color variables, `$touch-target` and `@font-face` rules from it through `web/sass-json-importer.ts`,
-the API checks `theme_color` against its ids, and the phone app's build reads it too. A font is a
-woff2 in `web/public/fonts/` and an entry in `fonts` in `themes.json`, named by its files' stem.
-`docs/vue-frontend.md` § "Themes" gives the file's shape.
+the API checks `theme_color` against its ids, and the phone app's build reads it too. A font is an
+entry in `fonts` in `themes.json` and its files in `web/public/fonts/`: a WOFF2 for the web, unless
+Google serves it, and a TTF or OTF for the phone, because iOS registers no WOFF2. Each file's license
+sits in `web/public/fonts/LICENSES/`. `docs/vue-frontend.md` § "Themes" gives the file's shape.
 
 **Shape variables** (`abstracts/_shape.scss`): the `--radius-*` scale, the `--border-card`, `--border-input` and `--border-subnav` roles, and the `--transition-*` durations. A corner takes a step of the scale, never a literal.
 

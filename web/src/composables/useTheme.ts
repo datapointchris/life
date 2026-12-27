@@ -130,10 +130,11 @@ export function getThemeHue(themeName: string): number | null {
 
 // --- Font System ---
 
-// A file's stem takes `.woff2` on the web and `.ttf` in the phone app.
+// One weight's files in web/public/fonts/. A Google font has no web file, because the web loads it from Google.
 export interface FontFile {
   weight: number
-  stem: string
+  webFile: string | null
+  phoneFile: string
 }
 
 export interface FontDefinition {
