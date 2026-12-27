@@ -138,7 +138,7 @@
               'font-selector__option--mono': font.category === 'monospace',
               'font-selector__option--sans': font.category === 'sans-serif',
             }"
-            :style="{ fontFamily: font.family }"
+            :style="{ fontFamily: font.cssFontFamily }"
             @click="selectFont(font.id)"
           >
             <span class="font-selector__name">{{ font.name }}</span>

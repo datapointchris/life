@@ -1,3 +1,6 @@
+@use '../../../composables/themes.json' as themes;
+
 // The smallest control a fingertip hits reliably, Apple's minimum touch target.
 // Every control on a page built for the phone is at least this tall.
-$touch-target: 44px;
+// A CSS px is an iOS point, so the phone app reads the same number from themes.json.
+$touch-target: themes.$touchTargetPoints * 1px;

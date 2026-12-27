@@ -1,5 +1,7 @@
 import datetime as dt
 import enum
+import json
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import DateTime
@@ -23,33 +25,15 @@ class AppView(enum.StrEnum):
     COMPACT = 'compact'
 
 
-class ThemeColor(enum.StrEnum):
-    # Simple color themes (OKLCH hue rotation)
-    TURQUOISE = 'turquoise'
-    BLUE = 'blue'
-    GREEN = 'green'
-    ORANGE = 'orange'
-    RED = 'red'
-    PURPLE = 'purple'
-    YELLOW = 'yellow'
-    PINK = 'pink'
-    RANDOM = 'random'
-    # Named themes (bespoke palettes from theme.yml)
-    CHARCOAL_EMBER = 'charcoal-ember'
-    KANAGAWA = 'kanagawa'
-    ROSE_PINE = 'rose-pine'
-    GRUVBOX = 'gruvbox'
-    NORD = 'nord'
-    NIGHTFOX = 'nightfox'
-    EVERFOREST = 'everforest'
-    SOLARIZED_OSAKA = 'solarized-osaka'
-    TERAFOX = 'terafox'
-    OCEANIC_NEXT = 'oceanic-next'
-    FLEXOKI = 'flexoki'
-    RETROBOX = 'retrobox'
+# The web app's themes.json defines every theme, so a theme it adds is a valid preference with no change here.
+THEMES_FILE = Path(__file__).resolve().parents[2] / 'web' / 'src' / 'composables' / 'themes.json'
+THEMES = json.loads(THEMES_FILE.read_text())
+THEME_IDS = tuple(theme['id'] for theme in THEMES['themes'])
 
-
-PREFERENCE_VALUE_CHECKS = {'view_type': AppView, 'theme_color': ThemeColor}
+PREFERENCE_VALUE_CHECKS: dict[str, tuple[str, ...]] = {
+    'view_type': tuple(view.value for view in AppView),
+    'theme_color': THEME_IDS,
+}
 
 
 def refuse_unknown_zone_preference(value: object) -> None:
@@ -67,9 +51,9 @@ PREFERENCE_VALIDATORS = {'timezone': refuse_unknown_zone_preference}
 CALENDAR_FALLBACK_ZONE = 'UTC'
 
 DEFAULT_USER_PREFERENCES = {
-    'theme_color': ThemeColor.TURQUOISE,
+    'theme_color': THEMES['defaultTheme'],
     'font_family': 'ubuntu-mono',
-    'custom_accent_hue': 62,
+    'custom_accent_hue': THEMES['defaultAccentHue'],
     'dashboard_widgets': [
         {
             'id': 'w-tasks-priority',
@@ -202,9 +186,7 @@ class User(Base):
                 # Recurse into nested dictionaries
                 self._validate_preferences(value, current_pref)
             elif key in PREFERENCE_VALUE_CHECKS:
-                # Check if this key needs validation against an enum
-                enum_class = PREFERENCE_VALUE_CHECKS[key]
-                valid_values = [e.value for e in enum_class]
+                valid_values = list(PREFERENCE_VALUE_CHECKS[key])
                 if value not in valid_values:
                     raise ValueError(f"Invalid value for '{key}'. Expected one of {valid_values}, got '{value}'.")
             elif key in PREFERENCE_VALIDATORS:

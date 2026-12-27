@@ -109,6 +109,35 @@ A phone opens on `/today`. A visit that starts on `/` at phone width, or in the 
 
 A control on a page built for the phone is at least `touch.$touch-target` (`abstracts/_touch.scss`) on each side. Its check-off circle is the `check-circle` mixin, which shows a faint check before the tap so the circle reads as a control. The `phone` Playwright project runs the specs of these pages at phone size, and the `/today` spec fails on a control under that size or a page wider than the screen. It also runs `shell.spec.ts`, which fails on a sidebar link that cannot be scrolled into view and on a phone that opens anywhere but Today.
 
+## Themes
+
+`web/src/composables/themes.json` is the one definition of life's look, read by every build that draws it. The phone app takes its look from the web app, so its build reads the same file rather than a copy that would drift from it.
+
+| Reader | What it reads |
+| --- | --- |
+| `useTheme.ts` | `themes` and `fonts`, and each role's `cssVariable`, which a named theme overrides |
+| `abstracts/_colors.scss` | `roles`, `fixedColors`, `shadowHighlights`, `defaultTheme` and `defaultAccentHue`, generating every color variable |
+| `abstracts/_touch.scss` | `touchTargetPoints`, as `$touch-target` |
+| `_fonts.scss` | each self-hosted font's `files`, generating its `@font-face` rules |
+| `life/models/user.py` | each theme's `id`, which `theme_color` must name, and the two defaults |
+| the phone app's build | all of it |
+
+Sass reads the file through `web/sass-json-importer.ts`, which Vite registers in `vite.config.ts`. An `@use '<path>.json' as themes` loads the file as a module whose top-level keys are its variables, so `roles` reads as `themes.$roles`. Objects become maps, keyed by quoted strings, and arrays become lists.
+
+A role is a formula rather than a color, so a hue theme and the person's accent hue work the same in every build:
+
+```json
+"secondary": { "cssVariable": "--clr-secondary", "lightness": 0.65, "chroma": 0.12, "hueSource": "accent", "hueTurn": 120 }
+```
+
+Its color is `oklch(lightness chroma hue)`, where the hue is the source's hue plus `hueTurn` degrees. The `base` hue is the color theme's `hue`. The `accent` hue is the person's `custom_accent_hue` preference, or `defaultAccentHue` where none is set. The stylesheet writes that hue as `var(--base-hue)` or `var(--accent-hue)`, which `useTheme.ts` sets on the page.
+
+- **A fixed color** in `fixedColors` has a `hue` of its own, so no theme moves it.
+- **A shadow highlight** in `shadowHighlights` is the role `fromRole` names, with `lightnessAdded` added to its lightness, its chroma times `chromaScale`, and `alpha` as its opacity.
+- **A named theme** gives a fixed color, as hex, for each role in its `colors`. A role it leaves out, such as `accentDark`, keeps its formula at `defaultAccentHue`.
+- **A font's `files`** name each weight's file by its stem. The web app adds `.woff2` and the phone app `.ttf`. A Google font loads from Google on the web, so only the phone app reads its files.
+- **`touchTargetPoints`** is Apple's minimum touch target, in iOS points, which the web reads as CSS px.
+
 ## Pre-commit Hooks
 
 The hooks in `.pre-commit-config.yaml` whose ids start with `vue-` gate Vue code quality. Each hook's `entry` is the command it runs, and its `files` pattern names the changes that trigger it. The patterns differ, so one change can trigger some of the hooks and not others.

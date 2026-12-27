@@ -1,6 +1,7 @@
 import { defineConfig, type ProxyOptions } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
+import { jsonImporter } from './sass-json-importer'
 
 // The dev server stands where production's web container does: it serves the
 // page and sends the API's paths to the API, so the page calls `/api/v1` on its
@@ -25,6 +26,7 @@ export default defineConfig({
     preprocessorOptions: {
       scss: {
         loadPaths: [fileURLToPath(new URL('./src/assets/sass', import.meta.url))],
+        importers: [jsonImporter],
       },
     },
   },
