@@ -99,10 +99,10 @@
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
-import { applyTheme, themes } from '@/composables/useTheme'
+import { applyTheme, defaultThemeId, themes } from '@/composables/useTheme'
 
 const allThemes = themes
-const currentTheme = ref('turquoise')
+const currentTheme = ref(defaultThemeId)
 const pressedButtons = reactive<Record<string, boolean>>({})
 
 function switchTheme(themeId: string) {

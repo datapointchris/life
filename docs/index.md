@@ -46,7 +46,7 @@ Welcome to the Life application documentation.
 
 The frontend is a Vue 3 SPA (TypeScript) in `web/`. In production the web image's Caddy serves it and proxies the API's paths to the API, and in dev it is a Vite dev server at `http://127.0.0.1:5173` that proxies the same paths.
 
-- [Vue Frontend](vue-frontend.md) - Vue 3 architecture, testing, migration patterns, and the phone layout with the page a phone opens on
+- [Vue Frontend](vue-frontend.md) - Vue 3 architecture, testing, migration patterns, the phone layout with the page a phone opens on, and `themes.json`, the look the web and phone apps share
 - [CSS](css.md) - Styling guidelines and SCSS architecture (ITCSS)
 - [CSS BEM](css_bem.md) - BEM methodology for CSS
 - [HTML5 Semantic](html5_semantic.md) - Semantic HTML structure

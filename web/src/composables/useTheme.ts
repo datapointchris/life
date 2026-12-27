@@ -1,323 +1,91 @@
 import { watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { createLogger } from '@/utils/logger'
+import themesFile from './themes.json'
 
 const logger = createLogger('Theme')
 
+// themes.json is the look's one definition, and the stylesheet generates its color variables from it.
+
+// JSON widens each string to `string`, so a field holding one of a few words is checked as it is read.
+function oneOf<T extends string>(field: string, value: string, allowed: readonly T[]): T {
+  const match = allowed.find((word) => word === value)
+  if (match === undefined) {
+    throw new Error(`themes.json gives ${field} as ${JSON.stringify(value)}, where one of ${allowed.join(', ')} belongs`)
+  }
+  return match
+}
+
 // --- Theme System ---
+
+export interface ThemeColors {
+  primaryDarker: string
+  primary: string
+  primaryLighter: string
+  text: string
+  accent: string
+  accentLight: string
+  secondary: string
+  tertiary: string
+  info: string
+  subtle: string
+  error: string
+  warning: string
+  success: string
+}
 
 export interface ThemeDefinition {
   id: string
   name: string
   type: 'color' | 'named'
-  // For 'color' themes: OKLCH hue rotation
+  // For 'color' themes: the OKLCH hue every role whose hueSource is `base` takes
   hue?: number
-  // For 'named' themes: specific color overrides from theme.yml
-  colors?: {
-    primaryDarker: string
-    primary: string
-    primaryLighter: string
-    text: string
-    accent: string
-    accentLight: string
-    secondary: string
-    tertiary: string
-    info: string
-    subtle: string
-    error: string
-    warning: string
-    success: string
-  }
+  // For 'named' themes: a fixed color for each role it lists
+  colors?: ThemeColors
   // Preview swatch color for the selector
   swatch: string
 }
 
-// CSS variables that named themes override (cleared when switching away)
-const NAMED_THEME_VARS = [
-  '--clr-primary--darker',
-  '--clr-primary',
-  '--clr-primary--lighter',
-  '--clr-text',
-  '--clr-accent',
-  '--clr-accent-light',
-  '--clr-secondary',
-  '--clr-tertiary',
-  '--clr-info',
-  '--clr-subtle',
-  '--clr-error',
-  '--clr-warning',
-  '--clr-success',
-] as const
+// A person with no saved preference starts on these, as the API's defaults do.
+export const defaultThemeId: string = themesFile.defaultTheme
+export const defaultAccentHue: number = themesFile.defaultAccentHue
+export const defaultFontId: string = themesFile.defaultFont
+
+export type ColorRole = keyof typeof themesFile.roles
+
+// The color a role takes at these hues, by the rule _colors.scss's role-color writes with CSS variables
+export function roleColor(role: ColorRole, hues: { baseHue: number; accentHue: number }): string {
+  const { lightness, chroma, hueSource, hueTurn } = themesFile.roles[role]
+  const source = oneOf(`the hueSource of role ${role}`, hueSource, ['base', 'accent'] as const)
+  const hue = source === 'base' ? hues.baseHue : hues.accentHue
+  return `oklch(${lightness} ${chroma} ${(hue + hueTurn) % 360})`
+}
+
+const colorRoles = { ...themesFile.roles, ...themesFile.fixedColors }
+
+// Typed by ThemeColors, so a named theme's role that themes.json does not define fails the type check.
+function roleVariable(role: keyof ThemeColors): string {
+  return colorRoles[role].cssVariable
+}
+
+// Every variable a named theme may override, cleared when switching away
+const NAMED_THEME_VARS = Object.values(colorRoles).map((role) => role.cssVariable)
 
 // CSS variables for custom accent/tertiary hues (cleared when switching to named themes)
 const CUSTOM_HUE_VARS = ['--accent-hue'] as const
 
-export const themes: ThemeDefinition[] = [
-  // Simple color themes — OKLCH hue rotation
-  { id: 'turquoise', name: 'Turquoise', type: 'color', hue: 224, swatch: '#00363f' },
-  { id: 'blue', name: 'Blue', type: 'color', hue: 260, swatch: '#17263e' },
-  { id: 'green', name: 'Green', type: 'color', hue: 155, swatch: '#0e2d1b' },
-  { id: 'orange', name: 'Orange', type: 'color', hue: 62, swatch: '#372009' },
-  { id: 'red', name: 'Red', type: 'color', hue: 27, swatch: '#3b1b18' },
-  { id: 'purple', name: 'Purple', type: 'color', hue: 303, swatch: '#2b1f3a' },
-  { id: 'yellow', name: 'Yellow', type: 'color', hue: 104, swatch: '#2a2705' },
-  { id: 'pink', name: 'Pink', type: 'color', hue: 350, swatch: '#381b29' },
-  { id: 'random', name: 'Random', type: 'color', swatch: 'linear-gradient(135deg, #e74c3c, #f1c40f, #27ae60, #2980b9, #8e44ad)' },
+export const themes: ThemeDefinition[] = themesFile.themes.map((theme) => ({
+  ...theme,
+  type: oneOf(`the type of theme ${theme.id}`, theme.type, ['color', 'named'] as const),
+}))
 
-  // Named themes — bespoke palettes from theme.yml
-  {
-    id: 'charcoal-ember',
-    name: 'Charcoal Ember',
-    type: 'named',
-    swatch: '#1d1f21',
-    colors: {
-      primaryDarker: '#1d1f21',
-      primary: '#2d2d2d',
-      primaryLighter: '#373b41',
-      text: '#c5c8c6',
-      accent: '#4eb6fe',
-      accentLight: '#ffc400',
-      secondary: '#b294bb',
-      tertiary: '#b5bd68',
-      info: '#8abeb7',
-      subtle: '#969896',
-      error: '#cc6666',
-      warning: '#f0c674',
-      success: '#b5bd68',
-    },
-  },
-  {
-    id: 'kanagawa',
-    name: 'Kanagawa',
-    type: 'named',
-    swatch: '#1f1f28',
-    colors: {
-      primaryDarker: '#1f1f28',
-      primary: '#16161d',
-      primaryLighter: '#2a2a37',
-      text: '#dcd7ba',
-      accent: '#7e9cd8',
-      accentLight: '#e6c384',
-      secondary: '#957fb8',
-      tertiary: '#98bb6c',
-      info: '#7aa89f',
-      subtle: '#727169',
-      error: '#c34043',
-      warning: '#ff9e64',
-      success: '#76946a',
-    },
-  },
-  {
-    id: 'rose-pine',
-    name: 'Rose Pine',
-    type: 'named',
-    swatch: '#191724',
-    colors: {
-      primaryDarker: '#191724',
-      primary: '#1f1d2e',
-      primaryLighter: '#26233a',
-      text: '#e0def4',
-      accent: '#c4a7e7',
-      accentLight: '#ebbcba',
-      secondary: '#eb6f92',
-      tertiary: '#9ccfd8',
-      info: '#31748f',
-      subtle: '#6e6a86',
-      error: '#eb6f92',
-      warning: '#f6c177',
-      success: '#9ccfd8',
-    },
-  },
-  {
-    id: 'gruvbox',
-    name: 'Gruvbox',
-    type: 'named',
-    swatch: '#1d2021',
-    colors: {
-      primaryDarker: '#1d2021',
-      primary: '#282828',
-      primaryLighter: '#3c3836',
-      text: '#ebdbb2',
-      accent: '#83a598',
-      accentLight: '#fabd2f',
-      secondary: '#d3869b',
-      tertiary: '#b8bb26',
-      info: '#8ec07c',
-      subtle: '#928374',
-      error: '#fb4934',
-      warning: '#fabd2f',
-      success: '#b8bb26',
-    },
-  },
-  {
-    id: 'nord',
-    name: 'Nordic',
-    type: 'named',
-    swatch: '#242933',
-    colors: {
-      primaryDarker: '#242933',
-      primary: '#191d24',
-      primaryLighter: '#2e3440',
-      text: '#bbc3d4',
-      accent: '#88c0d0',
-      accentLight: '#ebcb8b',
-      secondary: '#b48ead',
-      tertiary: '#a3be8c',
-      info: '#8fbcbb',
-      subtle: '#616e88',
-      error: '#bf616a',
-      warning: '#ebcb8b',
-      success: '#a3be8c',
-    },
-  },
-  {
-    id: 'nightfox',
-    name: 'Nightfox',
-    type: 'named',
-    swatch: '#192330',
-    colors: {
-      primaryDarker: '#192330',
-      primary: '#131a24',
-      primaryLighter: '#212e3f',
-      text: '#cdcecf',
-      accent: '#719cd6',
-      accentLight: '#dbc074',
-      secondary: '#c397d8',
-      tertiary: '#81b29a',
-      info: '#63cdcf',
-      subtle: '#738091',
-      error: '#c94f6d',
-      warning: '#dbc074',
-      success: '#81b29a',
-    },
-  },
-  {
-    id: 'everforest',
-    name: 'Everforest',
-    type: 'named',
-    swatch: '#1e2326',
-    colors: {
-      primaryDarker: '#1e2326',
-      primary: '#272e33',
-      primaryLighter: '#2e383c',
-      text: '#d3c6aa',
-      accent: '#a7c080',
-      accentLight: '#dbbc7f',
-      secondary: '#d699b6',
-      tertiary: '#7fbbb3',
-      info: '#83c092',
-      subtle: '#859289',
-      error: '#e67e80',
-      warning: '#dbbc7f',
-      success: '#a7c080',
-    },
-  },
-  {
-    id: 'solarized-osaka',
-    name: 'Solarized Osaka',
-    type: 'named',
-    swatch: '#001419',
-    colors: {
-      primaryDarker: '#001419',
-      primary: '#001419',
-      primaryLighter: '#002b36',
-      text: '#93a1a1',
-      accent: '#268bd2',
-      accentLight: '#b58900',
-      secondary: '#d33682',
-      tertiary: '#859900',
-      info: '#2aa198',
-      subtle: '#657b83',
-      error: '#dc322f',
-      warning: '#b58900',
-      success: '#859900',
-    },
-  },
-  {
-    id: 'terafox',
-    name: 'Terafox',
-    type: 'named',
-    swatch: '#152528',
-    colors: {
-      primaryDarker: '#152528',
-      primary: '#0f1c1e',
-      primaryLighter: '#1d3337',
-      text: '#e6eaea',
-      accent: '#5a93aa',
-      accentLight: '#ead49b',
-      secondary: '#ad5c7c',
-      tertiary: '#7aa4a1',
-      info: '#a1cdd8',
-      subtle: '#6d7f8b',
-      error: '#e85c51',
-      warning: '#fda47f',
-      success: '#7aa4a1',
-    },
-  },
-  {
-    id: 'oceanic-next',
-    name: 'Oceanic Next',
-    type: 'named',
-    swatch: '#162c35',
-    colors: {
-      primaryDarker: '#162c35',
-      primary: '#1b2b34',
-      primaryLighter: '#343d46',
-      text: '#c0c5ce',
-      accent: '#6699cc',
-      accentLight: '#fac863',
-      secondary: '#c594c5',
-      tertiary: '#99c794',
-      info: '#5fb3b3',
-      subtle: '#65737e',
-      error: '#ec5f67',
-      warning: '#fac863',
-      success: '#99c794',
-    },
-  },
-  {
-    id: 'flexoki',
-    name: 'Flexoki Moon',
-    type: 'named',
-    swatch: '#100f0f',
-    colors: {
-      primaryDarker: '#100f0f',
-      primary: '#1c1b1a',
-      primaryLighter: '#282726',
-      text: '#cecdc3',
-      accent: '#3aa99f',
-      accentLight: '#d0a215',
-      secondary: '#ce5d97',
-      tertiary: '#879a39',
-      info: '#4385be',
-      subtle: '#878580',
-      error: '#d14d41',
-      warning: '#d0a215',
-      success: '#879a39',
-    },
-  },
-  {
-    id: 'retrobox',
-    name: 'Retrobox',
-    type: 'named',
-    swatch: '#1c1c1c',
-    colors: {
-      primaryDarker: '#1c1c1c',
-      primary: '#282828',
-      primaryLighter: '#3c3836',
-      text: '#ebdbb2',
-      accent: '#83a598',
-      accentLight: '#fabd2f',
-      secondary: '#d3869b',
-      tertiary: '#b8bb26',
-      info: '#8ec07c',
-      subtle: '#928374',
-      error: '#fb4934',
-      warning: '#fabd2f',
-      success: '#b8bb26',
-    },
-  },
-]
+const defaultTheme = themes.find((theme) => theme.id === defaultThemeId)
+if (defaultTheme?.hue === undefined) {
+  throw new Error(`themes.json gives defaultTheme as ${defaultThemeId}, and no color theme with a hue has that id`)
+}
+
+// The base hue a color preview takes when the chosen theme has none
+export const defaultThemeHue: number = defaultTheme.hue
 
 function clearNamedThemeOverrides() {
   const el = document.documentElement
@@ -357,19 +125,9 @@ export function applyTheme(themeName: string) {
   } else if (theme.type === 'named' && theme.colors) {
     clearCustomHueOverrides()
     const el = document.documentElement
-    el.style.setProperty('--clr-primary--darker', theme.colors.primaryDarker)
-    el.style.setProperty('--clr-primary', theme.colors.primary)
-    el.style.setProperty('--clr-primary--lighter', theme.colors.primaryLighter)
-    el.style.setProperty('--clr-text', theme.colors.text)
-    el.style.setProperty('--clr-accent', theme.colors.accent)
-    el.style.setProperty('--clr-accent-light', theme.colors.accentLight)
-    el.style.setProperty('--clr-secondary', theme.colors.secondary)
-    el.style.setProperty('--clr-tertiary', theme.colors.tertiary)
-    el.style.setProperty('--clr-info', theme.colors.info)
-    el.style.setProperty('--clr-subtle', theme.colors.subtle)
-    el.style.setProperty('--clr-error', theme.colors.error)
-    el.style.setProperty('--clr-warning', theme.colors.warning)
-    el.style.setProperty('--clr-success', theme.colors.success)
+    for (const role of Object.keys(theme.colors) as (keyof ThemeColors)[]) {
+      el.style.setProperty(roleVariable(role), theme.colors[role])
+    }
     logger.info('theme_applied', { theme: theme.id, type: 'named' })
   }
 }
@@ -394,55 +152,51 @@ export function getThemeHue(themeName: string): number | null {
 
 // --- Font System ---
 
+// One weight's files in web/public/fonts/. A Google font has no web file, because the web loads it from Google.
+export interface FontFile {
+  weight: number
+  webFile: string | null
+  phoneFile: string
+}
+
 export interface FontDefinition {
   id: string
   name: string
+  // The family name the @font-face rules and the font's own files declare
   family: string
+  // The CSS font-family stack: the family, then its generic fallback
+  cssFontFamily: string
   category: 'monospace' | 'sans-serif'
   source: 'google' | 'self-hosted'
+  files: FontFile[]
 }
 
-export const fonts: FontDefinition[] = [
-  // Google Fonts — monospace
-  { id: 'ubuntu-mono', name: 'Ubuntu Mono', family: '"Ubuntu Mono", monospace', category: 'monospace', source: 'google' },
-  { id: 'fira-code', name: 'Fira Code', family: '"Fira Code", monospace', category: 'monospace', source: 'google' },
-  { id: 'jetbrains-mono', name: 'JetBrains Mono', family: '"JetBrains Mono", monospace', category: 'monospace', source: 'google' },
-  { id: 'roboto-mono', name: 'Roboto Mono', family: '"Roboto Mono", monospace', category: 'monospace', source: 'google' },
-  // Google Fonts — proportional
-  { id: 'inter', name: 'Inter', family: '"Inter", sans-serif', category: 'sans-serif', source: 'google' },
-  { id: 'space-grotesk', name: 'Space Grotesk', family: '"Space Grotesk", sans-serif', category: 'sans-serif', source: 'google' },
-  // Self-hosted — monospace
-  { id: 'hack', name: 'Hack', family: '"Hack", monospace', category: 'monospace', source: 'self-hosted' },
-  { id: 'commit-mono', name: 'Commit Mono', family: '"CommitMono", monospace', category: 'monospace', source: 'self-hosted' },
-  { id: 'comic-mono', name: 'Comic Mono', family: '"Comic Mono", monospace', category: 'monospace', source: 'self-hosted' },
-  { id: 'iosevka', name: 'Iosevka', family: '"Iosevka", monospace', category: 'monospace', source: 'self-hosted' },
-  { id: 'meslo', name: 'Meslo LG M', family: '"Meslo LG M", monospace', category: 'monospace', source: 'self-hosted' },
-  { id: 'monaspace-neon', name: 'Monaspace Neon', family: '"Monaspace Neon", monospace', category: 'monospace', source: 'self-hosted' },
-  { id: 'serious-shanns', name: 'Serious Shanns', family: '"Serious Shanns", monospace', category: 'monospace', source: 'self-hosted' },
-  { id: 'comic-shanns', name: 'Comic Shanns', family: '"Comic Shanns", monospace', category: 'monospace', source: 'self-hosted' },
-]
+export const fonts: FontDefinition[] = themesFile.fonts.map((font) => {
+  const category = oneOf(`the category of font ${font.id}`, font.category, ['monospace', 'sans-serif'] as const)
+  return {
+    ...font,
+    category,
+    source: oneOf(`the source of font ${font.id}`, font.source, ['google', 'self-hosted'] as const),
+    cssFontFamily: `"${font.family}", ${category}`,
+  }
+})
 
-const googleFontUrls: Record<string, string> = {
-  'ubuntu-mono': 'https://fonts.googleapis.com/css2?family=Ubuntu+Mono:wght@400;700&display=swap',
-  'fira-code': 'https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&display=swap',
-  'jetbrains-mono': 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap',
-  'roboto-mono': 'https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap',
-  inter: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap',
-  'space-grotesk': 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&display=swap',
+function googleFontsUrl(font: FontDefinition): string {
+  const family = font.family.replace(/ /g, '+')
+  const weights = font.files.map((file) => file.weight).join(';')
+  return `https://fonts.googleapis.com/css2?family=${family}:wght@${weights}&display=swap`
 }
 
 const loadedGoogleFonts = new Set<string>()
 
-function loadGoogleFont(fontId: string) {
-  if (loadedGoogleFonts.has(fontId)) return
-  const url = googleFontUrls[fontId]
-  if (!url) return
+function loadGoogleFont(font: FontDefinition) {
+  if (loadedGoogleFonts.has(font.id)) return
 
   const link = document.createElement('link')
   link.rel = 'stylesheet'
-  link.href = url
+  link.href = googleFontsUrl(font)
   document.head.appendChild(link)
-  loadedGoogleFonts.add(fontId)
+  loadedGoogleFonts.add(font.id)
 }
 
 export function applyFont(fontId: string) {
@@ -453,11 +207,11 @@ export function applyFont(fontId: string) {
   }
 
   if (font.source === 'google') {
-    loadGoogleFont(font.id)
+    loadGoogleFont(font)
   }
 
-  document.documentElement.style.setProperty('--ff-base', font.family)
-  logger.info('font_applied', { fontId: font.id, family: font.family })
+  document.documentElement.style.setProperty('--ff-base', font.cssFontFamily)
+  logger.info('font_applied', { fontId: font.id, family: font.cssFontFamily })
 }
 
 export function getFontById(fontId: string): FontDefinition | undefined {

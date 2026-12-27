@@ -246,9 +246,14 @@ A highlight is `--clr-shadow-highlight-*` (`abstracts/_colors.scss`), derived fr
 OKLCH, because a neutral gray highlight on a saturated surface reads as its complement. `/admin/design`
 (`AdminDesignView.vue`) renders every shadow state, so a shadow token is tuned there by eye.
 
-**A theme is declared twice**: in `themes` in `composables/useTheme.ts`, and in `ThemeColor` in
-`life/models/user.py`, which refuses a saved preference it does not name. A font is a woff2 in
-`web/public/fonts/`, an `@font-face` in `sass/_fonts.scss` and an entry in `fonts` in `useTheme.ts`.
+**The look is declared once, in `web/src/composables/themes.json`**: each theme, each color role's
+OKLCH formula, the default preferences, the touch target and the fonts. `useTheme.ts` reads it, the
+stylesheet generates its color variables, `$touch-target` and `@font-face` rules from it through
+`web/sass-json-importer.ts`, and the API checks `theme_color` and `font_family` against its ids. A
+view that previews a role's color calls `roleColor` in `useTheme.ts` rather than writing the formula. A font is an
+entry in `fonts` in `themes.json` and its files in `web/public/fonts/`: a WOFF2 for the web, unless
+Google serves it, and a TTF or OTF for the phone, because iOS registers no WOFF2. Each file's license
+sits in `web/public/fonts/LICENSES/`. `docs/vue-frontend.md` § "Themes" gives the file's shape.
 
 **Shape variables** (`abstracts/_shape.scss`): the `--radius-*` scale, the `--border-card`, `--border-input` and `--border-subnav` roles, and the `--transition-*` durations. A corner takes a step of the scale, never a literal.
 

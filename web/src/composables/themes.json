@@ -1,0 +1,461 @@
+{
+  "defaultTheme": "turquoise",
+  "defaultAccentHue": 62,
+  "defaultFont": "ubuntu-mono",
+  "roles": {
+    "primaryDarker": { "cssVariable": "--clr-primary--darker", "lightness": 0.254, "chroma": 0.05, "hueSource": "base", "hueTurn": 0 },
+    "primary": { "cssVariable": "--clr-primary", "lightness": 0.269, "chroma": 0.05, "hueSource": "base", "hueTurn": 0 },
+    "primaryLighter": { "cssVariable": "--clr-primary--lighter", "lightness": 0.298, "chroma": 0.05, "hueSource": "base", "hueTurn": 0 },
+    "accent": { "cssVariable": "--clr-accent", "lightness": 0.75, "chroma": 0.157, "hueSource": "accent", "hueTurn": 0 },
+    "accentLight": { "cssVariable": "--clr-accent-light", "lightness": 0.94, "chroma": 0.045, "hueSource": "accent", "hueTurn": 0 },
+    "accentDark": { "cssVariable": "--clr-accent-dark", "lightness": 0.34, "chroma": 0.076, "hueSource": "accent", "hueTurn": 0 },
+    "secondary": { "cssVariable": "--clr-secondary", "lightness": 0.65, "chroma": 0.12, "hueSource": "accent", "hueTurn": 120 },
+    "tertiary": { "cssVariable": "--clr-tertiary", "lightness": 0.65, "chroma": 0.1, "hueSource": "accent", "hueTurn": 240 },
+    "info": { "cssVariable": "--clr-info", "lightness": 0.7, "chroma": 0.08, "hueSource": "accent", "hueTurn": 180 },
+    "subtle": { "cssVariable": "--clr-subtle", "lightness": 0.55, "chroma": 0.04, "hueSource": "base", "hueTurn": 0 }
+  },
+  "fixedColors": {
+    "text": { "cssVariable": "--clr-text", "lightness": 0.9001, "chroma": 0, "hue": 0 },
+    "error": { "cssVariable": "--clr-error", "lightness": 0.63, "chroma": 0.25, "hue": 29 },
+    "warning": { "cssVariable": "--clr-warning", "lightness": 0.75, "chroma": 0.15, "hue": 85 },
+    "success": { "cssVariable": "--clr-success", "lightness": 0.55, "chroma": 0.15, "hue": 145 },
+    "overdue": { "cssVariable": "--clr-overdue", "lightness": 0.58, "chroma": 0.2, "hue": 35 }
+  },
+  "shadowHighlights": {
+    "small": {
+      "cssVariable": "--clr-shadow-highlight-sm",
+      "fromRole": "primary",
+      "lightnessAdded": 0.2,
+      "chromaScale": 0.5,
+      "alpha": 0.12
+    },
+    "medium": {
+      "cssVariable": "--clr-shadow-highlight-md",
+      "fromRole": "primary",
+      "lightnessAdded": 0.2,
+      "chromaScale": 0.5,
+      "alpha": 0.25
+    },
+    "large": { "cssVariable": "--clr-shadow-highlight-lg", "fromRole": "primary", "lightnessAdded": 0.2, "chromaScale": 0.5, "alpha": 0.35 }
+  },
+  "touchTargetPoints": 44,
+  "themes": [
+    { "id": "turquoise", "name": "Turquoise", "type": "color", "hue": 224, "swatch": "#00363f" },
+    { "id": "blue", "name": "Blue", "type": "color", "hue": 260, "swatch": "#17263e" },
+    { "id": "green", "name": "Green", "type": "color", "hue": 155, "swatch": "#0e2d1b" },
+    { "id": "orange", "name": "Orange", "type": "color", "hue": 62, "swatch": "#372009" },
+    { "id": "red", "name": "Red", "type": "color", "hue": 27, "swatch": "#3b1b18" },
+    { "id": "purple", "name": "Purple", "type": "color", "hue": 303, "swatch": "#2b1f3a" },
+    { "id": "yellow", "name": "Yellow", "type": "color", "hue": 104, "swatch": "#2a2705" },
+    { "id": "pink", "name": "Pink", "type": "color", "hue": 350, "swatch": "#381b29" },
+    { "id": "random", "name": "Random", "type": "color", "swatch": "linear-gradient(135deg, #e74c3c, #f1c40f, #27ae60, #2980b9, #8e44ad)" },
+    {
+      "id": "charcoal-ember",
+      "name": "Charcoal Ember",
+      "type": "named",
+      "swatch": "#1d1f21",
+      "colors": {
+        "primaryDarker": "#1d1f21",
+        "primary": "#2d2d2d",
+        "primaryLighter": "#373b41",
+        "text": "#c5c8c6",
+        "accent": "#4eb6fe",
+        "accentLight": "#ffc400",
+        "secondary": "#b294bb",
+        "tertiary": "#b5bd68",
+        "info": "#8abeb7",
+        "subtle": "#969896",
+        "error": "#cc6666",
+        "warning": "#f0c674",
+        "success": "#b5bd68"
+      }
+    },
+    {
+      "id": "kanagawa",
+      "name": "Kanagawa",
+      "type": "named",
+      "swatch": "#1f1f28",
+      "colors": {
+        "primaryDarker": "#1f1f28",
+        "primary": "#16161d",
+        "primaryLighter": "#2a2a37",
+        "text": "#dcd7ba",
+        "accent": "#7e9cd8",
+        "accentLight": "#e6c384",
+        "secondary": "#957fb8",
+        "tertiary": "#98bb6c",
+        "info": "#7aa89f",
+        "subtle": "#727169",
+        "error": "#c34043",
+        "warning": "#ff9e64",
+        "success": "#76946a"
+      }
+    },
+    {
+      "id": "rose-pine",
+      "name": "Rose Pine",
+      "type": "named",
+      "swatch": "#191724",
+      "colors": {
+        "primaryDarker": "#191724",
+        "primary": "#1f1d2e",
+        "primaryLighter": "#26233a",
+        "text": "#e0def4",
+        "accent": "#c4a7e7",
+        "accentLight": "#ebbcba",
+        "secondary": "#eb6f92",
+        "tertiary": "#9ccfd8",
+        "info": "#31748f",
+        "subtle": "#6e6a86",
+        "error": "#eb6f92",
+        "warning": "#f6c177",
+        "success": "#9ccfd8"
+      }
+    },
+    {
+      "id": "gruvbox",
+      "name": "Gruvbox",
+      "type": "named",
+      "swatch": "#1d2021",
+      "colors": {
+        "primaryDarker": "#1d2021",
+        "primary": "#282828",
+        "primaryLighter": "#3c3836",
+        "text": "#ebdbb2",
+        "accent": "#83a598",
+        "accentLight": "#fabd2f",
+        "secondary": "#d3869b",
+        "tertiary": "#b8bb26",
+        "info": "#8ec07c",
+        "subtle": "#928374",
+        "error": "#fb4934",
+        "warning": "#fabd2f",
+        "success": "#b8bb26"
+      }
+    },
+    {
+      "id": "nord",
+      "name": "Nordic",
+      "type": "named",
+      "swatch": "#242933",
+      "colors": {
+        "primaryDarker": "#242933",
+        "primary": "#191d24",
+        "primaryLighter": "#2e3440",
+        "text": "#bbc3d4",
+        "accent": "#88c0d0",
+        "accentLight": "#ebcb8b",
+        "secondary": "#b48ead",
+        "tertiary": "#a3be8c",
+        "info": "#8fbcbb",
+        "subtle": "#616e88",
+        "error": "#bf616a",
+        "warning": "#ebcb8b",
+        "success": "#a3be8c"
+      }
+    },
+    {
+      "id": "nightfox",
+      "name": "Nightfox",
+      "type": "named",
+      "swatch": "#192330",
+      "colors": {
+        "primaryDarker": "#192330",
+        "primary": "#131a24",
+        "primaryLighter": "#212e3f",
+        "text": "#cdcecf",
+        "accent": "#719cd6",
+        "accentLight": "#dbc074",
+        "secondary": "#c397d8",
+        "tertiary": "#81b29a",
+        "info": "#63cdcf",
+        "subtle": "#738091",
+        "error": "#c94f6d",
+        "warning": "#dbc074",
+        "success": "#81b29a"
+      }
+    },
+    {
+      "id": "everforest",
+      "name": "Everforest",
+      "type": "named",
+      "swatch": "#1e2326",
+      "colors": {
+        "primaryDarker": "#1e2326",
+        "primary": "#272e33",
+        "primaryLighter": "#2e383c",
+        "text": "#d3c6aa",
+        "accent": "#a7c080",
+        "accentLight": "#dbbc7f",
+        "secondary": "#d699b6",
+        "tertiary": "#7fbbb3",
+        "info": "#83c092",
+        "subtle": "#859289",
+        "error": "#e67e80",
+        "warning": "#dbbc7f",
+        "success": "#a7c080"
+      }
+    },
+    {
+      "id": "solarized-osaka",
+      "name": "Solarized Osaka",
+      "type": "named",
+      "swatch": "#001419",
+      "colors": {
+        "primaryDarker": "#001419",
+        "primary": "#001419",
+        "primaryLighter": "#002b36",
+        "text": "#93a1a1",
+        "accent": "#268bd2",
+        "accentLight": "#b58900",
+        "secondary": "#d33682",
+        "tertiary": "#859900",
+        "info": "#2aa198",
+        "subtle": "#657b83",
+        "error": "#dc322f",
+        "warning": "#b58900",
+        "success": "#859900"
+      }
+    },
+    {
+      "id": "terafox",
+      "name": "Terafox",
+      "type": "named",
+      "swatch": "#152528",
+      "colors": {
+        "primaryDarker": "#152528",
+        "primary": "#0f1c1e",
+        "primaryLighter": "#1d3337",
+        "text": "#e6eaea",
+        "accent": "#5a93aa",
+        "accentLight": "#ead49b",
+        "secondary": "#ad5c7c",
+        "tertiary": "#7aa4a1",
+        "info": "#a1cdd8",
+        "subtle": "#6d7f8b",
+        "error": "#e85c51",
+        "warning": "#fda47f",
+        "success": "#7aa4a1"
+      }
+    },
+    {
+      "id": "oceanic-next",
+      "name": "Oceanic Next",
+      "type": "named",
+      "swatch": "#162c35",
+      "colors": {
+        "primaryDarker": "#162c35",
+        "primary": "#1b2b34",
+        "primaryLighter": "#343d46",
+        "text": "#c0c5ce",
+        "accent": "#6699cc",
+        "accentLight": "#fac863",
+        "secondary": "#c594c5",
+        "tertiary": "#99c794",
+        "info": "#5fb3b3",
+        "subtle": "#65737e",
+        "error": "#ec5f67",
+        "warning": "#fac863",
+        "success": "#99c794"
+      }
+    },
+    {
+      "id": "flexoki",
+      "name": "Flexoki Moon",
+      "type": "named",
+      "swatch": "#100f0f",
+      "colors": {
+        "primaryDarker": "#100f0f",
+        "primary": "#1c1b1a",
+        "primaryLighter": "#282726",
+        "text": "#cecdc3",
+        "accent": "#3aa99f",
+        "accentLight": "#d0a215",
+        "secondary": "#ce5d97",
+        "tertiary": "#879a39",
+        "info": "#4385be",
+        "subtle": "#878580",
+        "error": "#d14d41",
+        "warning": "#d0a215",
+        "success": "#879a39"
+      }
+    },
+    {
+      "id": "retrobox",
+      "name": "Retrobox",
+      "type": "named",
+      "swatch": "#1c1c1c",
+      "colors": {
+        "primaryDarker": "#1c1c1c",
+        "primary": "#282828",
+        "primaryLighter": "#3c3836",
+        "text": "#ebdbb2",
+        "accent": "#83a598",
+        "accentLight": "#fabd2f",
+        "secondary": "#d3869b",
+        "tertiary": "#b8bb26",
+        "info": "#8ec07c",
+        "subtle": "#928374",
+        "error": "#fb4934",
+        "warning": "#fabd2f",
+        "success": "#b8bb26"
+      }
+    }
+  ],
+  "fonts": [
+    {
+      "id": "ubuntu-mono",
+      "name": "Ubuntu Mono",
+      "family": "Ubuntu Mono",
+      "category": "monospace",
+      "source": "google",
+      "files": [
+        { "weight": 400, "webFile": null, "phoneFile": "UbuntuMono-Regular.ttf" },
+        { "weight": 700, "webFile": null, "phoneFile": "UbuntuMono-Bold.ttf" }
+      ]
+    },
+    {
+      "id": "fira-code",
+      "name": "Fira Code",
+      "family": "Fira Code",
+      "category": "monospace",
+      "source": "google",
+      "files": [
+        { "weight": 400, "webFile": null, "phoneFile": "FiraCode-Regular.ttf" },
+        { "weight": 700, "webFile": null, "phoneFile": "FiraCode-Bold.ttf" }
+      ]
+    },
+    {
+      "id": "jetbrains-mono",
+      "name": "JetBrains Mono",
+      "family": "JetBrains Mono",
+      "category": "monospace",
+      "source": "google",
+      "files": [
+        { "weight": 400, "webFile": null, "phoneFile": "JetBrainsMono-Regular.ttf" },
+        { "weight": 700, "webFile": null, "phoneFile": "JetBrainsMono-Bold.ttf" }
+      ]
+    },
+    {
+      "id": "roboto-mono",
+      "name": "Roboto Mono",
+      "family": "Roboto Mono",
+      "category": "monospace",
+      "source": "google",
+      "files": [
+        { "weight": 400, "webFile": null, "phoneFile": "RobotoMono-Regular.ttf" },
+        { "weight": 700, "webFile": null, "phoneFile": "RobotoMono-Bold.ttf" }
+      ]
+    },
+    {
+      "id": "inter",
+      "name": "Inter",
+      "family": "Inter",
+      "category": "sans-serif",
+      "source": "google",
+      "files": [
+        { "weight": 400, "webFile": null, "phoneFile": "Inter-Regular.ttf" },
+        { "weight": 700, "webFile": null, "phoneFile": "Inter-Bold.ttf" }
+      ]
+    },
+    {
+      "id": "space-grotesk",
+      "name": "Space Grotesk",
+      "family": "Space Grotesk",
+      "category": "sans-serif",
+      "source": "google",
+      "files": [
+        { "weight": 400, "webFile": null, "phoneFile": "SpaceGrotesk-Regular.ttf" },
+        { "weight": 700, "webFile": null, "phoneFile": "SpaceGrotesk-Bold.ttf" }
+      ]
+    },
+    {
+      "id": "hack",
+      "name": "Hack",
+      "family": "Hack",
+      "category": "monospace",
+      "source": "self-hosted",
+      "files": [
+        { "weight": 400, "webFile": "HackNerdFont-Regular.woff2", "phoneFile": "Hack-Regular.ttf" },
+        { "weight": 700, "webFile": "HackNerdFont-Bold.woff2", "phoneFile": "Hack-Bold.ttf" }
+      ]
+    },
+    {
+      "id": "commit-mono",
+      "name": "Commit Mono",
+      "family": "CommitMono",
+      "category": "monospace",
+      "source": "self-hosted",
+      "files": [
+        { "weight": 400, "webFile": "CommitMono-Regular.woff2", "phoneFile": "CommitMono-Regular.ttf" },
+        { "weight": 700, "webFile": "CommitMono-Bold.woff2", "phoneFile": "CommitMono-Bold.ttf" }
+      ]
+    },
+    {
+      "id": "comic-mono",
+      "name": "Comic Mono",
+      "family": "Comic Mono",
+      "category": "monospace",
+      "source": "self-hosted",
+      "files": [
+        { "weight": 400, "webFile": "ComicMono-Regular.woff2", "phoneFile": "ComicMono-Regular.ttf" },
+        { "weight": 700, "webFile": "ComicMono-Bold.woff2", "phoneFile": "ComicMono-Bold.ttf" }
+      ]
+    },
+    {
+      "id": "iosevka",
+      "name": "Iosevka",
+      "family": "Iosevka",
+      "category": "monospace",
+      "source": "self-hosted",
+      "files": [
+        { "weight": 400, "webFile": "Iosevka-Regular.woff2", "phoneFile": "Iosevka-Regular.ttf" },
+        { "weight": 700, "webFile": "Iosevka-Bold.woff2", "phoneFile": "Iosevka-Bold.ttf" }
+      ]
+    },
+    {
+      "id": "meslo",
+      "name": "Meslo LG M",
+      "family": "Meslo LG M",
+      "category": "monospace",
+      "source": "self-hosted",
+      "files": [
+        { "weight": 400, "webFile": "MesloLGM-Regular.woff2", "phoneFile": "MesloLGM-Regular.ttf" },
+        { "weight": 700, "webFile": "MesloLGM-Bold.woff2", "phoneFile": "MesloLGM-Bold.ttf" }
+      ]
+    },
+    {
+      "id": "monaspace-neon",
+      "name": "Monaspace Neon",
+      "family": "Monaspace Neon",
+      "category": "monospace",
+      "source": "self-hosted",
+      "files": [
+        { "weight": 400, "webFile": "MonaspaceNeon-Regular.woff2", "phoneFile": "MonaspaceNeon-Regular.otf" },
+        { "weight": 700, "webFile": "MonaspaceNeon-Bold.woff2", "phoneFile": "MonaspaceNeon-Bold.otf" }
+      ]
+    },
+    {
+      "id": "serious-shanns",
+      "name": "Serious Shanns",
+      "family": "Serious Shanns",
+      "category": "monospace",
+      "source": "self-hosted",
+      "files": [
+        { "weight": 400, "webFile": "SeriousShanns-Regular.woff2", "phoneFile": "SeriousShanns-Regular.otf" },
+        { "weight": 700, "webFile": "SeriousShanns-Bold.woff2", "phoneFile": "SeriousShanns-Bold.otf" }
+      ]
+    },
+    {
+      "id": "comic-shanns",
+      "name": "Comic Shanns",
+      "family": "Comic Shanns",
+      "category": "monospace",
+      "source": "self-hosted",
+      "files": [
+        { "weight": 400, "webFile": "ComicShanns-Regular.woff2", "phoneFile": "ComicShanns-Regular.otf" },
+        { "weight": 700, "webFile": "ComicShanns-Bold.woff2", "phoneFile": "ComicShanns-Bold.otf" }
+      ]
+    }
+  ]
+}

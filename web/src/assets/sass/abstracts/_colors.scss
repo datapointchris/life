@@ -1,37 +1,60 @@
+@use 'sass:map';
+@use 'sass:string';
+@use '../../../composables/themes.json' as themes;
+
+// Every color below is generated from themes.json.
+// A role's color is OKLCH at its lightness and chroma, at the hue its source names turned by its hueTurn.
+// --base-hue is the color theme's hue, and --accent-hue the person's accent hue.
+// A named theme sets each role it lists as a fixed color, from useTheme.ts.
+@function role-color($role) {
+  $hue: 'var(--#{map.get($role, 'hueSource')}-hue)';
+  $turn: map.get($role, 'hueTurn');
+  @if $turn != 0 {
+    $hue: 'calc(#{$hue} + #{$turn})';
+  }
+  @return 'oklch(#{map.get($role, 'lightness')} #{map.get($role, 'chroma')} #{$hue})';
+}
+
+@function fixed-color($color) {
+  @return 'oklch(#{map.get($color, 'lightness')} #{map.get($color, 'chroma')} #{map.get($color, 'hue')})';
+}
+
+// A shadow highlight is a lighter, less chromatic version of a role, through OKLCH relative color syntax.
+// A neutral gray highlight on a saturated surface reads as its complement, and these follow every theme instead.
+@function shadow-highlight($highlight) {
+  $from: map.get(map.get(themes.$roles, map.get($highlight, 'fromRole')), 'cssVariable');
+  $lightness: 'calc(l + #{map.get($highlight, 'lightnessAdded')})';
+  $chroma: 'calc(c * #{map.get($highlight, 'chromaScale')})';
+  @return 'oklch(from var(#{$from}) #{$lightness} #{$chroma} h / #{map.get($highlight, 'alpha')})';
+}
+
+@function default-theme-hue() {
+  @each $theme in themes.$themes {
+    @if map.get($theme, 'id') == themes.$defaultTheme {
+      @return map.get($theme, 'hue');
+    }
+  }
+  @error 'themes.json names defaultTheme #{themes.$defaultTheme}, and no theme has that id';
+}
+
+// The custom property's name after its leading `--`, so the declaration stays a custom property that Sass passes through.
+@function custom-property-name($color) {
+  @return string.slice(map.get($color, 'cssVariable'), 3);
+}
+
 :root {
-  // Theme hue — change this single value to shift the entire primary palette
-  // Default: 224 (turquoise in OKLCH space, equivalent to HSL 194)
-  --base-hue: 224;
+  --base-hue: #{default-theme-hue()};
+  --accent-hue: #{themes.$defaultAccentHue};
 
-  // Primary colors generated from --base-hue using OKLCH
-  // Lightness and chroma are fixed; hue rotates with the theme
-  --clr-primary--darker: oklch(0.254 0.05 var(--base-hue));
-  --clr-primary: oklch(0.269 0.05 var(--base-hue));
-  --clr-primary--lighter: oklch(0.298 0.05 var(--base-hue));
+  @each $name, $role in themes.$roles {
+    --#{custom-property-name($role)}: #{role-color($role)};
+  }
 
-  // Accent colors generated from --accent-hue using OKLCH
-  // Default: 62 (orange in OKLCH space, equivalent to HSL 31)
-  --accent-hue: 62;
-  --clr-accent: oklch(0.75 0.157 var(--accent-hue));
-  --clr-accent-light: oklch(0.94 0.045 var(--accent-hue));
-  --clr-accent-dark: oklch(0.34 0.076 var(--accent-hue));
+  @each $name, $color in themes.$fixedColors {
+    --#{custom-property-name($color)}: #{fixed-color($color)};
+  }
 
-  // Semantic palette — foreground colors derive from accent-hue, overridden by named themes
-  // Neovim role mapping: Type (secondary), String (tertiary), DiagInfo (info), Comment (subtle)
-  --clr-secondary: oklch(0.65 0.12 calc(var(--accent-hue) + 120));
-  --clr-tertiary: oklch(0.65 0.1 calc(var(--accent-hue) + 240));
-  --clr-info: oklch(0.7 0.08 calc(var(--accent-hue) + 180));
-  --clr-subtle: oklch(0.55 0.04 var(--base-hue));
-
-  --clr-text: hsl(0 0% 87%);
-
-  // Theme-aware status colors — full brightness, named themes override with palette-matched values
-  // Glow consumers (box-shadows) apply their own dimming via oklch(from var(...) ...)
-  --clr-error: oklch(0.63 0.25 29);
-  --clr-warning: oklch(0.75 0.15 85);
-  --clr-success: oklch(0.55 0.15 145);
   --clr-critical: var(--clr-error);
-  --clr-overdue: oklch(0.58 0.2 35);
 
   // DEPRECATED — aliases for backwards compatibility with durations color data stored in DB
   // These will be removed after a data migration. Do not use in new code.
@@ -64,12 +87,9 @@
   --clr-gray-trans-875: hsla(0 0% 50% / 0.1);
   --clr-gray-trans-900: hsla(0 0% 15% / 0.95);
 
-  // Shadow highlights — derived from theme primary via OKLCH relative color syntax
-  // Lighter, less chromatic version of primary for natural neumorphic highlights
-  // that adapt to every theme hue without simultaneous contrast artifacts
-  --clr-shadow-highlight-sm: oklch(from var(--clr-primary) calc(l + 0.2) calc(c * 0.5) h / 0.12);
-  --clr-shadow-highlight-md: oklch(from var(--clr-primary) calc(l + 0.2) calc(c * 0.5) h / 0.25);
-  --clr-shadow-highlight-lg: oklch(from var(--clr-primary) calc(l + 0.2) calc(c * 0.5) h / 0.35);
+  @each $name, $highlight in themes.$shadowHighlights {
+    --#{custom-property-name($highlight)}: #{shadow-highlight($highlight)};
+  }
 
   --clr-black-trans-200: hsl(0 0% 5% / 0.2);
   --clr-black-trans-400: hsl(0 0% 5% / 0.4);
