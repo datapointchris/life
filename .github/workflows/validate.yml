@@ -104,6 +104,61 @@ jobs:
         if: always()
         run: ./ops/lifeops testing stop
 
+  # Each phone app's client is generated from openapi.json, and an installed
+  # app keeps calling the routes it was built with. So this job fails where the
+  # committed document is stale, and where the document breaks a route that the
+  # base served.
+  openapi-document:
+    # forge guard: the job's own condition is the last term
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.validate.outputs.passed != 'true' && needs.validate.result == 'success' }}
+    needs: validate
+    name: OpenAPI document
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: "0.12.24"
+
+      - name: Refuse a stale openapi.json
+        run: uv run python -m scripts.write_openapi_document --check
+
+      - name: Install the Go tools/go.mod names
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: tools/go.mod
+          cache-dependency-path: tools/go.sum
+
+      # BASE is the base of the pull request, or the commit before the push. A
+      # branch's first push names none, so the newest app release stands in.
+      # The checkout is shallow, so the base is fetched, and a failed fetch
+      # fails the step rather than skipping the check. Only a base that holds
+      # no openapi.json has nothing to compare.
+      - name: Refuse a change to openapi.json that breaks an installed app
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -o pipefail
+          if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then
+            BASE=$(git ls-remote --tags --refs origin 'refs/tags/v*' | cut -f2 | sort -V | sed -n '$s|^refs/tags/||p')
+            if [ -z "$BASE" ]; then
+              echo "::notice::no release exists yet, so no breaking change is checked"
+              exit 0
+            fi
+            git fetch --quiet --no-tags --depth=1 origin "refs/tags/$BASE:refs/tags/$BASE"
+          else
+            git fetch --quiet --no-tags --depth=1 origin "$BASE"
+          fi
+          if ! git cat-file -e "$BASE:openapi.json" 2>/dev/null; then
+            echo "::notice::$BASE holds no openapi.json, so no breaking change is checked"
+            exit 0
+          fi
+          git show "$BASE:openapi.json" >"$RUNNER_TEMP/base-openapi.json"
+          go -C tools tool oasdiff breaking --fail-on ERR "$RUNNER_TEMP/base-openapi.json" "$GITHUB_WORKSPACE/openapi.json"
+
   # Dev and test bind-mount the source, so neither exercises the COPY in the
   # production stage. These two calls build both images as release.yml's calls
   # do, reading the layers its pushes cached in ghcr.io. production-build then

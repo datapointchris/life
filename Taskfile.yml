@@ -105,6 +105,17 @@ tasks:
       - uv run ruff format .
       - uv run ruff check --fix .
 
+  # Each phone app's client is generated from openapi.json, so CI runs the check.
+  api-spec-write:
+    desc: Write the API's OpenAPI document to openapi.json at the repo's root
+    cmds:
+      - uv run python -m scripts.write_openapi_document
+
+  api-spec-check:
+    desc: Fail where the committed openapi.json differs from the API's routes
+    cmds:
+      - uv run python -m scripts.write_openapi_document --check
+
   web:test:
     desc: Run the frontend's TypeScript build check and unit tests
     dir: web
