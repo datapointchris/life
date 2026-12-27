@@ -2,7 +2,7 @@
 @use '../../composables/themes.json' as themes;
 
 // Each self-hosted font in themes.json loads its webFile, a WOFF2, from /fonts/ in the Vue public directory.
-// The phone app bundles each phoneFile instead, and Google fonts load from Google, in useTheme.ts.
+// Google fonts load from Google, in useTheme.ts.
 @each $font in themes.$fonts {
   @if map.get($font, 'source') == 'self-hosted' {
     @each $file in map.get($font, 'files') {

@@ -79,13 +79,14 @@
               max="360"
               :value="accentHue"
               class="hue-slider__input"
+              :style="{ background: accentHueTrack }"
               @input="onAccentHueInput"
               @change="saveAccentHue"
             />
             <div class="hue-slider__swatches">
               <div
                 class="hue-slider__swatch"
-                :style="{ background: `oklch(0.75 0.157 ${accentHue})` }"
+                :style="{ background: accentPreview }"
                 title="Accent"
               ></div>
               <div
@@ -198,7 +199,19 @@
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useNotifications } from '@/composables/useNotifications'
-import { applyTheme, applyFont, applyAccentHue, fonts, themes } from '@/composables/useTheme'
+import {
+  applyTheme,
+  applyFont,
+  applyAccentHue,
+  defaultAccentHue,
+  defaultFontId,
+  defaultThemeHue,
+  defaultThemeId,
+  fonts,
+  roleColor,
+  themes,
+  type ColorRole,
+} from '@/composables/useTheme'
 import { ApiError } from '@/api/errors'
 import { allMainLinks, orderedMainLinks, type NavLink } from '@/components/sidebarLinks'
 import draggable from 'vuedraggable'
@@ -217,22 +230,29 @@ const timezoneOptions = computed(() => zoneOptions(browserTimezone(), selectedTi
 const colorThemes = themes.filter((t) => t.type === 'color')
 const namedThemes = themes.filter((t) => t.type === 'named')
 
-const selectedThemeColor = ref(auth.preferences?.theme_color ?? 'turquoise')
+const selectedThemeColor = ref(auth.preferences?.theme_color ?? defaultThemeId)
 const darkMode = ref(auth.preferences?.dark_mode ?? true)
-const selectedFont = ref((auth.preferences?.font_family as string) ?? 'ubuntu-mono')
-const accentHue = ref(Number(auth.preferences?.custom_accent_hue) || 62)
+const selectedFont = ref((auth.preferences?.font_family as string) ?? defaultFontId)
+const accentHue = ref(Number(auth.preferences?.custom_accent_hue) || defaultAccentHue)
 const isColorTheme = computed(() => {
   const t = themes.find((th) => th.id === selectedThemeColor.value)
   return t?.type === 'color' && t.id !== 'random'
 })
 const baseHue = computed(() => {
   const t = themes.find((th) => th.id === selectedThemeColor.value)
-  return t?.hue ?? 224
+  return t?.hue ?? defaultThemeHue
 })
-const secondaryPreview = computed(() => `oklch(0.65 0.12 ${(accentHue.value + 120) % 360})`)
-const tertiaryPreview = computed(() => `oklch(0.65 0.10 ${(accentHue.value + 240) % 360})`)
-const infoPreview = computed(() => `oklch(0.70 0.08 ${(accentHue.value + 180) % 360})`)
-const subtlePreview = computed(() => `oklch(0.55 0.04 ${baseHue.value})`)
+const preview = (role: ColorRole) => roleColor(role, { baseHue: baseHue.value, accentHue: accentHue.value })
+const accentPreview = computed(() => preview('accent'))
+const secondaryPreview = computed(() => preview('secondary'))
+const tertiaryPreview = computed(() => preview('tertiary'))
+const infoPreview = computed(() => preview('info'))
+const subtlePreview = computed(() => preview('subtle'))
+// The slider's track runs the accent role around the hue circle
+const accentHueTrack = computed(() => {
+  const stops = [0, 60, 120, 180, 240, 300, 360].map((hue) => roleColor('accent', { baseHue: baseHue.value, accentHue: hue }))
+  return `linear-gradient(to right, ${stops.join(', ')})`
+})
 const availableFonts = [...fonts].sort((a, b) => a.name.localeCompare(b.name))
 
 // Sidebar ordering — vuedraggable mutates sidebarLinks directly via :list
@@ -419,16 +439,6 @@ onMounted(async () => {
   height: 0.5rem;
   appearance: none;
   border-radius: var(--radius-sm);
-  background: linear-gradient(
-    to right,
-    oklch(0.75 0.157 0),
-    oklch(0.75 0.157 60),
-    oklch(0.75 0.157 120),
-    oklch(0.75 0.157 180),
-    oklch(0.75 0.157 240),
-    oklch(0.75 0.157 300),
-    oklch(0.75 0.157 360)
-  );
   cursor: pointer;
 }
 

@@ -2,7 +2,7 @@
 @use 'sass:string';
 @use '../../../composables/themes.json' as themes;
 
-// Every color below is generated from themes.json, which the phone app's build reads too.
+// Every color below is generated from themes.json.
 // A role's color is OKLCH at its lightness and chroma, at the hue its source names turned by its hueTurn.
 // --base-hue is the color theme's hue, and --accent-hue the person's accent hue.
 // A named theme sets each role it lists as a fixed color, from useTheme.ts.

@@ -5,8 +5,7 @@ import themesFile from './themes.json'
 
 const logger = createLogger('Theme')
 
-// themes.json is the look's one definition: the stylesheet generates its color variables from it,
-// the API checks theme_color against its ids, and the phone app's build reads it too.
+// themes.json is the look's one definition, and the stylesheet generates its color variables from it.
 
 // JSON widens each string to `string`, so a field holding one of a few words is checked as it is read.
 function oneOf<T extends string>(field: string, value: string, allowed: readonly T[]): T {
@@ -47,6 +46,21 @@ export interface ThemeDefinition {
   swatch: string
 }
 
+// A person with no saved preference starts on these, as the API's defaults do.
+export const defaultThemeId: string = themesFile.defaultTheme
+export const defaultAccentHue: number = themesFile.defaultAccentHue
+export const defaultFontId: string = themesFile.defaultFont
+
+export type ColorRole = keyof typeof themesFile.roles
+
+// The color a role takes at these hues, by the rule _colors.scss's role-color writes with CSS variables
+export function roleColor(role: ColorRole, hues: { baseHue: number; accentHue: number }): string {
+  const { lightness, chroma, hueSource, hueTurn } = themesFile.roles[role]
+  const source = oneOf(`the hueSource of role ${role}`, hueSource, ['base', 'accent'] as const)
+  const hue = source === 'base' ? hues.baseHue : hues.accentHue
+  return `oklch(${lightness} ${chroma} ${(hue + hueTurn) % 360})`
+}
+
 const colorRoles = { ...themesFile.roles, ...themesFile.fixedColors }
 
 // Typed by ThemeColors, so a named theme's role that themes.json does not define fails the type check.
@@ -64,6 +78,14 @@ export const themes: ThemeDefinition[] = themesFile.themes.map((theme) => ({
   ...theme,
   type: oneOf(`the type of theme ${theme.id}`, theme.type, ['color', 'named'] as const),
 }))
+
+const defaultTheme = themes.find((theme) => theme.id === defaultThemeId)
+if (defaultTheme?.hue === undefined) {
+  throw new Error(`themes.json gives defaultTheme as ${defaultThemeId}, and no color theme with a hue has that id`)
+}
+
+// The base hue a color preview takes when the chosen theme has none
+export const defaultThemeHue: number = defaultTheme.hue
 
 function clearNamedThemeOverrides() {
   const el = document.documentElement

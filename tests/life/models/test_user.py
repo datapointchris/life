@@ -25,9 +25,10 @@ class TestValidatePreferences:
         with pytest.raises(ValueError, match="Invalid preference: 'non_existent_key'.*"):
             test_user.validate_preferences(key='preferences', updated_preferences=update)
 
-    def test_invalid_enum_value(self, test_user):
-        update = {'theme_color': 'not_a_color'}
-        with pytest.raises(ValueError, match="Invalid value for 'theme_color'.*"):
+    @pytest.mark.parametrize('key', ['theme_color', 'font_family'])
+    def test_invalid_enum_value(self, test_user, key):
+        update = {key: 'not_in_themes_json'}
+        with pytest.raises(ValueError, match=f"Invalid value for '{key}'.*"):
             test_user.validate_preferences(key='preferences', updated_preferences=update)
 
     def test_valid_update_nested(self, test_user):

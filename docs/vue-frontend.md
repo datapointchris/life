@@ -111,16 +111,15 @@ A control on a page built for the phone is at least `touch.$touch-target` (`abst
 
 ## Themes
 
-`web/src/composables/themes.json` is the one definition of life's look, read by every build that draws it. The phone app takes its look from the web app, so its build reads the same file rather than a copy that would drift from it.
+`web/src/composables/themes.json` is the one definition of life's look. A phone build takes its look from this file, never from a copy. A key renamed here breaks that build.
 
 | Reader | What it reads |
 | --- | --- |
-| `useTheme.ts` | `themes` and `fonts`, and each role's `cssVariable`, which a named theme overrides |
+| `useTheme.ts` | `themes`, `fonts`, the three defaults, each role's `cssVariable`, which a named theme overrides, and each role's formula, which `roleColor` gives the profile page's previews |
 | `abstracts/_colors.scss` | `roles`, `fixedColors`, `shadowHighlights`, `defaultTheme` and `defaultAccentHue`, generating every color variable |
 | `abstracts/_touch.scss` | `touchTargetPoints`, as `$touch-target` |
 | `_fonts.scss` | each self-hosted font's `files`, generating its `@font-face` rules |
-| `life/models/user.py` | each theme's `id`, which `theme_color` must name, and the two defaults |
-| the phone app's build | all of it |
+| `life/models/user.py` | each theme's and font's `id`, which `theme_color` and `font_family` must name, and the three defaults |
 
 Sass reads the file through `web/sass-json-importer.ts`, which Vite registers in `vite.config.ts`. An `@use '<path>.json' as themes` loads the file as a module whose top-level keys are its variables, so `roles` reads as `themes.$roles`. Objects become maps, keyed by quoted strings, and arrays become lists.
 
@@ -135,7 +134,9 @@ Its color is `oklch(lightness chroma hue)`, where the hue is the source's hue pl
 - **A fixed color** in `fixedColors` has a `hue` of its own, so no theme moves it.
 - **A shadow highlight** in `shadowHighlights` is the role `fromRole` names, with `lightnessAdded` added to its lightness, its chroma times `chromaScale`, and `alpha` as its opacity.
 - **A named theme** gives a fixed color, as hex, for each role in its `colors`. A role it leaves out, such as `accentDark`, keeps its formula at `defaultAccentHue`.
-- **A font's `files`** name each weight's two files in `web/public/fonts/`. The web app loads `webFile`, a WOFF2. The phone app bundles `phoneFile`, a TTF or an OTF, because iOS registers no WOFF2. A Google font loads from Google on the web, so its `webFile` is null. `family` is the family name inside each `phoneFile`, so the phone app finds the font by it.
+- **A named theme's `colors` are copied by hand** from the same theme's palette in `datapointchris/theme`, at `themes/<id>/theme.yml`. Nothing compares the copy with its source. Three ids differ there: `nord` is `nordic`, `everforest` is `everforest-dark-hard`, and `flexoki` is `flexoki-moon-black`.
+- **`defaultTheme`, `defaultAccentHue` and `defaultFont`** are the preferences a person starts with. The API's defaults and the web app's fallbacks both read them.
+- **A font's `files`** name each weight's two files in `web/public/fonts/`. The web app loads `webFile`, a WOFF2. `phoneFile` is a TTF or an OTF, because iOS registers no WOFF2. A Google font loads from Google on the web, so its `webFile` is null. `family` is the family name each `phoneFile` declares.
 - **`touchTargetPoints`** is Apple's minimum touch target, in iOS points, which the web reads as CSS px.
 
 ## Pre-commit Hooks

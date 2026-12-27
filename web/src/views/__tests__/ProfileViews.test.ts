@@ -18,7 +18,8 @@ vi.mock('@/composables/formatDate', () => ({
   formatDate: (date: string) => `formatted:${date}`,
 }))
 
-vi.mock('@/composables/useTheme', () => ({
+vi.mock('@/composables/useTheme', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/composables/useTheme')>()),
   applyTheme: vi.fn(),
   applyFont: vi.fn(),
   applyAccentHue: vi.fn(),

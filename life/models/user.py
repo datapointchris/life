@@ -25,14 +25,16 @@ class AppView(enum.StrEnum):
     COMPACT = 'compact'
 
 
-# The web app's themes.json defines every theme, so a theme it adds is a valid preference with no change here.
+# The web app's themes.json defines every theme and font, so one it adds is a valid preference with no change here.
 THEMES_FILE = Path(__file__).resolve().parents[2] / 'web' / 'src' / 'composables' / 'themes.json'
 THEMES = json.loads(THEMES_FILE.read_text())
 THEME_IDS = tuple(theme['id'] for theme in THEMES['themes'])
+FONT_IDS = tuple(font['id'] for font in THEMES['fonts'])
 
 PREFERENCE_VALUE_CHECKS: dict[str, tuple[str, ...]] = {
     'view_type': tuple(view.value for view in AppView),
     'theme_color': THEME_IDS,
+    'font_family': FONT_IDS,
 }
 
 
@@ -52,7 +54,7 @@ CALENDAR_FALLBACK_ZONE = 'UTC'
 
 DEFAULT_USER_PREFERENCES = {
     'theme_color': THEMES['defaultTheme'],
-    'font_family': 'ubuntu-mono',
+    'font_family': THEMES['defaultFont'],
     'custom_accent_hue': THEMES['defaultAccentHue'],
     'dashboard_widgets': [
         {

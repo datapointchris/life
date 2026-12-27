@@ -1,6 +1,7 @@
 {
   "defaultTheme": "turquoise",
   "defaultAccentHue": 62,
+  "defaultFont": "ubuntu-mono",
   "roles": {
     "primaryDarker": { "cssVariable": "--clr-primary--darker", "lightness": 0.254, "chroma": 0.05, "hueSource": "base", "hueTurn": 0 },
     "primary": { "cssVariable": "--clr-primary", "lightness": 0.269, "chroma": 0.05, "hueSource": "base", "hueTurn": 0 },
