@@ -36,6 +36,20 @@
         </div>
 
         <div class="add-edit-modal__form-item">
+          <label for="habit-minutes">Minutes a day</label>
+          <input
+            id="habit-minutes"
+            v-model.number="form.minutes"
+            data-testid="habit-minutes-input"
+            type="number"
+            min="1"
+            step="1"
+            class="textbox"
+            placeholder="Untimed"
+          />
+        </div>
+
+        <div class="add-edit-modal__form-item">
           <div class="habit-checklist-editor__header">
             <label>Checklist</label>
             <button
@@ -127,6 +141,7 @@ const props = defineProps<{
     id: number
     name: string
     category_id: number
+    minutes: number | null
     items: HabitChecklistItem[]
   } | null
 }>()
@@ -145,9 +160,11 @@ const categoryOptions = computed(() => props.categories.map((cat) => ({ value: c
 type ItemRow = ChecklistItemDraft & { key: number }
 let nextKey = 0
 
+// An emptied number input reads as '' through v-model.number.
 const form = reactive({
   name: '',
   category_id: null as number | null,
+  minutes: '' as number | '',
   items: [] as ItemRow[],
 })
 
@@ -157,6 +174,7 @@ watch(
     if (val && props.editData) {
       form.name = props.editData.name
       form.category_id = props.editData.category_id
+      form.minutes = props.editData.minutes ?? ''
       form.items = props.editData.items.map((i) => ({ id: i.id, name: i.name, daily_target: i.daily_target, key: nextKey++ }))
     }
   }
@@ -173,6 +191,7 @@ function removeItem(idx: number) {
 function resetForm() {
   form.name = ''
   form.category_id = null
+  form.minutes = ''
   form.items = []
 }
 
@@ -185,7 +204,9 @@ function handleSubmit(handleSuccess: () => void) {
   if (!form.name.trim() || !form.category_id) return
   const checklist = form.items.map((i) => ({ id: i.id, name: i.name.trim(), daily_target: Number(i.daily_target) }))
   if (checklist.some((i) => !i.name || !Number.isInteger(i.daily_target) || i.daily_target < 1)) return
-  const fields = { name: form.name.trim(), category_id: Number(form.category_id) }
+  const minutes = form.minutes === '' ? null : Number(form.minutes)
+  if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1)) return
+  const fields = { name: form.name.trim(), category_id: Number(form.category_id), minutes }
   if (props.editData) {
     emit('update', props.editData.id, fields, checklist)
   } else {

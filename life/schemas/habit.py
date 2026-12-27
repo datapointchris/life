@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from pydantic import ConfigDict
+from pydantic import PositiveInt
 
 from life import models
 from life.schemas.habitcategory import HabitCategory
@@ -14,6 +15,7 @@ class HabitCreate(HabitConfig):
     name: str
     category_id: int
     is_current: bool = True
+    minutes: PositiveInt | None = None
 
 
 class Habit(HabitConfig):
@@ -22,6 +24,7 @@ class Habit(HabitConfig):
     category_id: int
     category: HabitCategory
     is_current: bool
+    minutes: int | None
 
 
 class HabitUpdate(HabitConfig, PartialUpdate):
@@ -30,3 +33,4 @@ class HabitUpdate(HabitConfig, PartialUpdate):
     name: str | None = None
     category_id: int | None = None
     is_current: bool | None = None
+    minutes: PositiveInt | None = None

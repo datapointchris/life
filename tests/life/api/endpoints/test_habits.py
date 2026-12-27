@@ -141,6 +141,27 @@ class TestHabits:
         assert habit.status_code == status.HTTP_200_OK, show_status_and_response(habit)
         assert habit.json()['is_current'] is True
 
+    def test_a_habit_carries_its_minutes(self, habit_test_data):
+        client = habit_test_data
+        category_id = get_first_category_id(client)
+        created = client.post(self.ENDPOINT, json={'name': 'Stretch', 'category_id': category_id, 'minutes': 20})
+        assert created.status_code == status.HTTP_201_CREATED, show_status_and_response(created)
+        habit_id = created.json()['id']
+        assert client.get(f'{self.ENDPOINT}/{habit_id}').json()['minutes'] == 20
+
+        changed = client.patch(f'{self.ENDPOINT}/{habit_id}', json={'minutes': 30})
+        assert changed.status_code == status.HTTP_200_OK, show_status_and_response(changed)
+        assert changed.json()['minutes'] == 30
+
+        cleared = client.patch(f'{self.ENDPOINT}/{habit_id}', json={'minutes': None})
+        assert cleared.status_code == status.HTTP_200_OK, show_status_and_response(cleared)
+        listed = {h['id']: h for h in client.get(self.ENDPOINT).json()}
+        assert listed[habit_id]['minutes'] is None
+
+        refused = client.patch(f'{self.ENDPOINT}/{habit_id}', json={'minutes': 0})
+        assert refused.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(refused)
+        assert refused.json()['errors'][0]['loc'] == ['body', 'minutes']
+
 
 class TestHabitCategories:
     ENDPOINT = '/habits/categories'

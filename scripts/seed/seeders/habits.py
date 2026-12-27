@@ -21,21 +21,22 @@ CATEGORIES = [
     ('Productivity', False),
 ]
 
-# (name, category_name, is_current, frequency)
+# (name, category_name, is_current, frequency, minutes)
 # frequency: avg completions per week (higher = more consistent habit)
+# minutes: how long one day's doing takes, None for a habit nobody has timed
 # Realistic: ~8 current habits across ~4 active categories
 HABITS = [
-    ('Morning run', 'Exercise', True, 4.0),
-    ('Stretching', 'Exercise', True, 5.5),
-    ('Read 30 minutes', 'Learning', True, 6.0),
-    ('Duolingo lesson', 'Learning', True, 5.0),
-    ('10 minute meditation', 'Wellness', True, 4.5),
-    ('Take vitamins', 'Wellness', True, 6.0),
-    ('Practice guitar', 'Music', True, 3.0),
-    ('Ear training', 'Music', True, 2.0),
-    ('Cold shower', 'Wellness', True, 0.0),
-    ('Journal entry', 'Productivity', False, 1.5),
-    ('Code review', 'Productivity', False, 0.5),
+    ('Morning run', 'Exercise', True, 4.0, 40),
+    ('Stretching', 'Exercise', True, 5.5, 15),
+    ('Read 30 minutes', 'Learning', True, 6.0, 30),
+    ('Duolingo lesson', 'Learning', True, 5.0, 10),
+    ('10 minute meditation', 'Wellness', True, 4.5, 10),
+    ('Take vitamins', 'Wellness', True, 6.0, None),
+    ('Practice guitar', 'Music', True, 3.0, 45),
+    ('Ear training', 'Music', True, 2.0, 20),
+    ('Cold shower', 'Wellness', True, 0.0, None),
+    ('Journal entry', 'Productivity', False, 1.5, 15),
+    ('Code review', 'Productivity', False, 0.5, None),
 ]
 
 
@@ -64,13 +65,14 @@ def seed(session: Session, scale: int = 1) -> SeedResult:
     # Create habits
     habits = []
     for rep in range(scale):
-        for name, cat_name, is_current, _freq in HABITS:
+        for name, cat_name, is_current, _freq, minutes in HABITS:
             habit_name = name if scale == 1 else f'{name} #{rep + 1}'
             habits.append(
                 Habit(
                     name=habit_name,
                     category_id=cat_map[cat_name].id,
                     is_current=is_current,
+                    minutes=minutes,
                 )
             )
     session.add_all(habits)
@@ -81,7 +83,7 @@ def seed(session: Session, scale: int = 1) -> SeedResult:
     history_days = 540  # 18 months
 
     for habit in habits:
-        _name, _cat, _current, freq = next((n, c, cur, f) for n, c, cur, f in HABITS if habit.name.startswith(n))
+        freq = next(f for n, _c, _cur, f, _minutes in HABITS if habit.name.startswith(n))
 
         # Non-current habits only have sparse old completions
         if not habit.is_current:

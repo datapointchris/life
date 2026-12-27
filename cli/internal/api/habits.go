@@ -16,13 +16,16 @@ type HabitCategory struct {
 }
 
 // Habit mirrors the habits JSON. Category is the embedded category row; IsCurrent
-// marks whether the habit is actively tracked.
+// marks whether the habit is actively tracked. Minutes is how long one day's
+// doing takes. It carries no omitempty, so --json prints null for a habit with
+// none.
 type Habit struct {
 	ID         int           `json:"id"`
 	Name       string        `json:"name"`
 	CategoryID int           `json:"category_id"`
 	Category   HabitCategory `json:"category"`
 	IsCurrent  bool          `json:"is_current"`
+	Minutes    *int          `json:"minutes"`
 }
 
 // HabitCompleted is a recorded completion of a habit on a day. CompleteDate is
@@ -43,6 +46,7 @@ type HabitCreateInput struct {
 	Name       string `json:"name"`
 	CategoryID int    `json:"category_id"`
 	IsCurrent  *bool  `json:"is_current,omitempty"`
+	Minutes    *int   `json:"minutes,omitempty"`
 }
 
 // HabitUpdateInput is a partial update (PATCH /habits/{id}).
@@ -50,6 +54,7 @@ type HabitUpdateInput struct {
 	Name       *string `json:"name,omitempty"`
 	CategoryID *int    `json:"category_id,omitempty"`
 	IsCurrent  *bool   `json:"is_current,omitempty"`
+	Minutes    *int    `json:"minutes,omitempty"`
 }
 
 // HabitCompletedCreateInput records a completion (POST /habits/completed).
@@ -127,10 +132,15 @@ func (c *Client) CreateHabit(ctx context.Context, in HabitCreateInput) (Habit, e
 	return habit, nil
 }
 
-// UpdateHabit applies a partial update (PATCH /habits/{id}).
-func (c *Client) UpdateHabit(ctx context.Context, id int, in HabitUpdateInput) (Habit, error) {
+// UpdateHabit applies a partial update (PATCH /habits/{id}), sending each field
+// in clear as null.
+func (c *Client) UpdateHabit(ctx context.Context, id int, in HabitUpdateInput, clear []string) (Habit, error) {
+	body, err := mergeClearNulls(in, clear)
+	if err != nil {
+		return Habit{}, err
+	}
 	var habit Habit
-	if err := c.send(ctx, http.MethodPatch, fmt.Sprintf("/habits/%d", id), in, &habit); err != nil {
+	if err := c.send(ctx, http.MethodPatch, fmt.Sprintf("/habits/%d", id), body, &habit); err != nil {
 		return Habit{}, err
 	}
 	return habit, nil

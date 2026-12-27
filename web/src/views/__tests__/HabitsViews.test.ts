@@ -40,9 +40,9 @@ const catWork: HabitCategory = { id: 2, name: 'Work', is_current: true }
 const catOld: HabitCategory = { id: 3, name: 'Old', is_current: false }
 
 const testHabits: Habit[] = [
-  { id: 1, name: 'Exercise', category_id: 1, category: catHealth, is_current: true },
-  { id: 2, name: 'Read', category_id: 2, category: catWork, is_current: true },
-  { id: 3, name: 'Nap', category_id: 3, category: catOld, is_current: false },
+  { id: 1, name: 'Exercise', category_id: 1, category: catHealth, is_current: true, minutes: 20 },
+  { id: 2, name: 'Read', category_id: 2, category: catWork, is_current: true, minutes: null },
+  { id: 3, name: 'Nap', category_id: 3, category: catOld, is_current: false, minutes: null },
 ]
 
 const testCompleted: HabitCompleted[] = [{ id: 10, name: 'Exercise', category_id: 1, category: catHealth, complete_date: '2026-03-29' }]
@@ -408,7 +408,7 @@ describe('HabitsManageView', () => {
 
     const modal = wrapper.findComponent({ name: 'AddEditHabitModal' })
     expect(modal.props('visible')).toBe(true)
-    expect(modal.props('editData')).toEqual({ id: 1, name: 'Exercise', category_id: 1, items })
+    expect(modal.props('editData')).toEqual({ id: 1, name: 'Exercise', category_id: 1, minutes: 20, items })
   })
 
   it('opens add category modal', async () => {

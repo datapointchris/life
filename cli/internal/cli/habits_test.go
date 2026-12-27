@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -232,5 +233,38 @@ func TestHabitsCreate_ResolvesTheCategoryNameToItsID(t *testing.T) {
 				t.Errorf("category_id = %v, want %v", created["category_id"], c.wantID)
 			}
 		})
+	}
+}
+
+// doit prices each habit from `life habits list --json`, so a habit with no
+// minutes prints null rather than dropping the key.
+func TestHabitsListJSON_PrintsMinutesOrNull(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[` +
+			`{"id":1,"name":"Meditate","category_id":2,"category":{"id":2,"name":"Health","is_current":true},"is_current":true,"minutes":20},` +
+			`{"id":2,"name":"Floss","category_id":2,"category":{"id":2,"name":"Health","is_current":true},"is_current":true,"minutes":null}]`))
+	}))
+	t.Cleanup(api.Close)
+	asService(t, serviceIDP(t).URL, api.URL, serviceSecret)
+
+	root := NewRootCommand()
+	var stdout bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetErr(io.Discard)
+	root.SetArgs([]string{"habits", "list", "--json"})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+
+	var printed []map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &printed); err != nil {
+		t.Fatalf("decoding %q: %v", stdout.String(), err)
+	}
+	if got := printed[0]["minutes"]; got != float64(20) {
+		t.Errorf("Meditate minutes = %v, want 20", got)
+	}
+	if got, present := printed[1]["minutes"]; !present || got != nil {
+		t.Errorf("Floss minutes = %v (present %v), want null", got, present)
 	}
 }

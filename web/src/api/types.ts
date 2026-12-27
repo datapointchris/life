@@ -379,18 +379,23 @@ export interface Habit {
   category_id: number
   category: HabitCategory
   is_current: boolean
+  /** How long one day's doing takes. Null until the person enters it. */
+  minutes: number | null
 }
 
 export interface HabitCreate {
   name: string
   category_id: number
   is_current?: boolean
+  minutes?: number | null
 }
 
 export interface HabitUpdate {
   name?: string
   category_id?: number
   is_current?: boolean
+  /** Null clears the habit's minutes. */
+  minutes?: number | null
 }
 
 export interface HabitCompleted {

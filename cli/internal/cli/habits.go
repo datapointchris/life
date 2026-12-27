@@ -241,12 +241,13 @@ func newHabitsCreateCommand() *cobra.Command {
 		name      string
 		category  string
 		isCurrent bool
+		minutes   int
 		asJSON    bool
 	)
 	cmd := &cobra.Command{
 		Use:     "create --name <name> --category <category> [flags]",
 		Short:   "Create a new habit",
-		Example: "  life habits create --name \"Stretch\" --category Health",
+		Example: "  life habits create --name \"Stretch\" --category Health\n  life habits create --name Meditate --category Health --minutes 20",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if name == "" {
@@ -263,7 +264,7 @@ func newHabitsCreateCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			in := api.HabitCreateInput{Name: name, CategoryID: categoryID}
+			in := api.HabitCreateInput{Name: name, CategoryID: categoryID, Minutes: intFlag(cmd.Flags(), "minutes", &minutes)}
 			if cmd.Flags().Changed("is-current") {
 				in.IsCurrent = &isCurrent
 			}
@@ -281,6 +282,7 @@ func newHabitsCreateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "Habit name (required)")
 	cmd.Flags().StringVar(&category, "category", "", "Category name (required) — life habits categories prints them")
 	cmd.Flags().BoolVar(&isCurrent, "is-current", true, "Whether the habit is currently tracked")
+	cmd.Flags().IntVar(&minutes, "minutes", 0, habitMinutesUsage)
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the created habit as JSON to stdout")
 	return cmd
 }
@@ -290,13 +292,15 @@ func newHabitsEditCommand() *cobra.Command {
 		name      string
 		category  string
 		isCurrent bool
+		minutes   int
+		clear     []string
 		asJSON    bool
 	)
 	cmd := &cobra.Command{
 		Use:     "edit <habit-id> [flags]",
 		Short:   "Change fields on an existing habit",
-		Long:    "Update only the fields whose flags you pass.",
-		Example: "  life habits edit 5 --is-current=false\n  life habits edit 5 --category Health",
+		Long:    "Update only the fields whose flags you pass. --clear minutes empties a habit's minutes.",
+		Example: "  life habits edit 5 --is-current=false\n  life habits edit 5 --category Health\n  life habits edit 5 --minutes 30\n  life habits edit 5 --clear minutes",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseIntArg("habit id", args[0])
@@ -304,14 +308,18 @@ func newHabitsEditCommand() *cobra.Command {
 				return err
 			}
 			f := cmd.Flags()
-			if !f.Changed("name") && !f.Changed("category") && !f.Changed("is-current") {
-				return goclikit.UsageError(fmt.Errorf("nothing to change — pass at least one of --name/--category/--is-current"))
+			clearing, err := resolveEditClears(cmd, "habits edit", habitClearable, clear)
+			if err != nil {
+				return goclikit.UsageError(err)
+			}
+			if !f.Changed("name") && !f.Changed("category") && !f.Changed("is-current") && !f.Changed("minutes") && len(clearing) == 0 {
+				return goclikit.UsageError(fmt.Errorf("nothing to change — pass at least one of --name/--category/--is-current/--minutes or --clear"))
 			}
 			client, err := newAPIClient(cmd.Context())
 			if err != nil {
 				return handleAPIError(err)
 			}
-			in := api.HabitUpdateInput{}
+			in := api.HabitUpdateInput{Minutes: intFlag(f, "minutes", &minutes)}
 			if f.Changed("name") {
 				in.Name = &name
 			}
@@ -325,7 +333,7 @@ func newHabitsEditCommand() *cobra.Command {
 			if f.Changed("is-current") {
 				in.IsCurrent = &isCurrent
 			}
-			habit, err := client.UpdateHabit(cmd.Context(), id, in)
+			habit, err := client.UpdateHabit(cmd.Context(), id, in, clearing)
 			if err != nil {
 				return handleAPIError(err)
 			}
@@ -339,9 +347,17 @@ func newHabitsEditCommand() *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "New habit name")
 	cmd.Flags().StringVar(&category, "category", "", "New category name — life habits categories prints them")
 	cmd.Flags().BoolVar(&isCurrent, "is-current", true, "Set current-tracking status")
+	cmd.Flags().IntVar(&minutes, "minutes", 0, habitMinutesUsage)
+	cmd.Flags().StringArrayVar(&clear, "clear", nil, clearFlagUsage)
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the updated habit as JSON to stdout")
 	return cmd
 }
+
+// habitMinutesUsage is the help line of --minutes on create and edit.
+const habitMinutesUsage = "Minutes one day's doing of the habit takes, 1 or more"
+
+// habitClearable is every field `habits edit --clear` can empty.
+var habitClearable = []clearableField{{"minutes", "minutes"}}
 
 // habitCategoryID resolves --category to the id the habits API takes. The flag
 // holds a category name, matched case-insensitively, as every --category in this
@@ -687,6 +703,9 @@ func printHabitDetail(out io.Writer, h api.Habit) {
 	_, _ = fmt.Fprintf(out, "  id:       %d\n", h.ID)
 	_, _ = fmt.Fprintf(out, "  category: %s (id %d)\n", h.Category.Name, h.CategoryID)
 	_, _ = fmt.Fprintf(out, "  current:  %s\n", yesNo(h.IsCurrent))
+	if h.Minutes != nil {
+		_, _ = fmt.Fprintf(out, "  minutes:  %d\n", *h.Minutes)
+	}
 }
 
 func printHabitCategoriesTable(out io.Writer, categories []api.HabitCategory) {

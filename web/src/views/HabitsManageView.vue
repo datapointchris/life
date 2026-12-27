@@ -218,7 +218,9 @@ const store = useHabitsStore()
 const { show: notify } = useNotifications()
 
 const showHabitModal = ref(false)
-const editHabitTarget = ref<{ id: number; name: string; category_id: number; items: HabitChecklistItem[] } | null>(null)
+const editHabitTarget = ref<{ id: number; name: string; category_id: number; minutes: number | null; items: HabitChecklistItem[] } | null>(
+  null
+)
 const showCategoryModal = ref(false)
 const editCategoryTarget = ref<{ id: number; name: string } | null>(null)
 
@@ -229,7 +231,7 @@ onMounted(() => {
 async function openEditHabit(habit: Habit) {
   try {
     const items = await store.fetchChecklistItems(habit.id)
-    editHabitTarget.value = { id: habit.id, name: habit.name, category_id: habit.category_id, items }
+    editHabitTarget.value = { id: habit.id, name: habit.name, category_id: habit.category_id, minutes: habit.minutes, items }
     showHabitModal.value = true
   } catch (e) {
     const detail = e instanceof ApiError ? e.userMessage : String(e)
