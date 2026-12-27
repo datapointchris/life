@@ -5,7 +5,9 @@
     "GET /api/v1/books/{id}"
   ],
   "life.habits.read": [
-    "GET /api/v1/habits/completed"
+    "GET /api/v1/habits",
+    "GET /api/v1/habits/completed",
+    "GET /api/v1/habits/{id}"
   ],
   "life.overview.read": [
     "GET /api/v1/overview"

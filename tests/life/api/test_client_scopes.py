@@ -15,6 +15,7 @@ from life.api import API_PREFIX
 from life.api.client_scopes import SCOPE_ROUTES
 from life.api.exceptions import Refusal
 from tests.factories import BookFactory
+from tests.factories import HabitFactory
 from tests.util import show_status_and_response
 
 OVERVIEW = 'life.overview.read'
@@ -25,12 +26,14 @@ SCOPES_DOCUMENT = Path(__file__).parent / 'testdata' / 'client-scopes.json'
 
 # One request per route any scope lists, keyed by its template. The windowed lists carry the
 # `--since` and `--until` a day's or a week's history is read with. `{book_id}` is a book the test
-# creates.
+# creates, and `{habit_id}` a habit.
 SCOPED_URLS = {
     f'{API_PREFIX}/books': f'/books?{SINCE}',
     f'{API_PREFIX}/books/search': '/books/search?q=Test',
     f'{API_PREFIX}/books/{{id}}': '/books/{book_id}',
+    f'{API_PREFIX}/habits': '/habits?current=true',
     f'{API_PREFIX}/habits/completed': f'/habits/completed?{SINCE}',
+    f'{API_PREFIX}/habits/{{id}}': '/habits/{habit_id}',
     f'{API_PREFIX}/overview': '/overview?timezone=America/New_York',
     f'{API_PREFIX}/tasks': f'/tasks?status=completed&{SINCE}',
 }
@@ -62,6 +65,8 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_service, scope, 
     url = SCOPED_URLS[template]
     if '{book_id}' in url:
         url = url.format(book_id=BookFactory.create().id)
+    if '{habit_id}' in url:
+        url = url.format(habit_id=HabitFactory.create().id)
     response = as_service(scope)(method, url)
     assert response.is_success, show_status_and_response(response)
 
@@ -70,7 +75,7 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_service, scope, 
     ('scope', 'method', 'url'),
     [
         (OVERVIEW, 'POST', '/tasks'),
-        (OVERVIEW, 'GET', '/habits'),
+        (OVERVIEW, 'GET', '/habits/day'),
         (OVERVIEW, 'GET', '/recipes'),
         (OVERVIEW, 'GET', '/users/me'),
         (TASKS, 'GET', '/tasks/completed'),
