@@ -14,9 +14,13 @@ let package = Package(
     products: [
         .library(name: "LifeKit", targets: ["LifeKit", "LifeAPI"])
     ],
+    // Every pin is exact, because the app's generated project carries no Package.resolved and Xcode reads none of a
+    // local package's. So these requirements hold the app build at the releases the tests here run. swiftappkit pins
+    // swift-openapi-generator exactly itself.
     dependencies: [
         .package(url: "https://github.com/apple/swift-http-types", exact: "1.9.0"),
         .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
+        .package(url: "https://github.com/apple/swift-openapi-urlsession", exact: "1.4.0"),
         .package(url: "https://github.com/datapointchris/swiftapplogin", exact: "0.1.0"),
         // project.yml names the same revision, because the app target imports SwiftAppKit too.
         .package(url: "https://github.com/datapointchris/swiftappkit", revision: "cc115a90072089981f565d9fb1db85dc5082050a"),
@@ -42,6 +46,8 @@ let package = Package(
             dependencies: [
                 "LifeAPI",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                // Linked only so the transport's pin above reaches the app build.
+                .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
                 .product(name: "AppLogin", package: "swiftapplogin"),
                 .product(name: "SwiftAppKit", package: "swiftappkit"),
             ],
