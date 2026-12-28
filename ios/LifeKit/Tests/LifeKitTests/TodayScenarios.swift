@@ -10,22 +10,26 @@ struct TodayScenarios {
     let choices = UserDefaults(suiteName: "lifekit-\(UUID().uuidString)")!
     let calendar = PersonCalendar(zone: TimeZone(identifier: "America/New_York")!)
 
-    func today() -> TodayModel {
-        TodayModel(api: api, lastReads: lastReads, choices: choices, calendar: calendar, now: { FakeLifeAPI.opened })
+    func today(at moment: Date = FakeLifeAPI.opened) -> TodayModel {
+        TodayModel(
+            api: api, lastReads: lastReads, shopping: ShoppingModel(api: api, lastReads: lastReads), choices: choices,
+            calendar: calendar, now: { moment })
     }
 
-    @Test func aShoppingAddLandsInUnsortedAndAFailedAddKeepsTheText() async {
+    @Test func aShoppingAddFromTodayShowsOnTheShoppingTabAndAFailedAddKeepsTheText() async {
         let model = today()
         await model.read()
+        await model.shopping.read()
         model.mode = .shopping
-        #expect(model.shoppingCount.value == 7)
+        #expect(model.shopping.count == 7)
 
         model.typed = "umbrella stand"
         await model.add()
         #expect(model.addNote == "umbrella stand → Unsorted")
-        #expect(model.shoppingCount.value == 8)
+        #expect(model.shopping.count == 8)
+        #expect(model.shopping.groups.first?.items.last?.name == "umbrella stand")
 
-        await api.set(addsRefusedWith: (status: 400, detail: "A name is at most 200 characters."))
+        await api.set(addsRefusedWith: (status: 400, message: "A name is at most 200 characters."))
         model.typed = "a name the API refuses"
         await model.add()
         #expect(model.typed == "a name the API refuses")
@@ -81,6 +85,25 @@ struct TodayScenarios {
         await model.undo.take()
         #expect(model.habitsLeft == 1)
         #expect(model.habitsDone.isEmpty)
+
+        // Offline, a check leaves the habit due and says why under Habits.
+        await api.set(readsFailWith: 503)
+        await api.set(writesFailWith: 503)
+        await model.check(try #require(model.habitsDue.first?.habits.first))
+        #expect(model.habitsLeft == 1)
+        #expect(model.habitFailure == "down")
+        #expect(model.actionFailure == nil)
+    }
+
+    @Test func aHabitTappedOnYesterdaysKeptBoardPostsNothingAndReadsToday() async throws {
+        await today(at: FakeLifeAPI.opened - 86_400).read()
+        let morning = today()
+        #expect(morning.habits.value?.date != morning.today)
+
+        await morning.check(try #require(morning.habitsDue.first?.habits.first))
+        #expect(await api.habitsDone.isEmpty)
+        #expect(morning.habits.value?.date == morning.today)
+        #expect(morning.habitsLeft == 1)
     }
 
     @Test func comingUpMergesCountdownsAndEventsByWhenTheyFall() async throws {

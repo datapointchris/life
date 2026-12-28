@@ -1,12 +1,13 @@
 import AppLogin
 import Foundation
+import HTTPTypes
 import LifeAPI
 import OpenAPIRuntime
 
 /// An answer from life's API other than the one the screen asked for, with the reason the API gave.
 public struct APIRefusal: Error, Sendable, Equatable {
     public let status: Int
-    /// The API's `detail`, which says why it refused, or the status alone where it sent none.
+    /// The API's `message`, which says why it refused, or the status alone where it sent none.
     public let message: String
 
     public init(status: Int, message: String) {
@@ -14,45 +15,59 @@ public struct APIRefusal: Error, Sendable, Equatable {
         self.message = message
     }
 
-    /// A 422, whose detail lists each field the API refused.
-    init(validation: Components.Schemas.HTTPValidationError) {
-        let reasons = (validation.detail ?? []).map { problem in
-            let field = problem.loc.last.flatMap { $0.value1 }
-            return field.map { "\($0): \(problem.msg)" } ?? problem.msg
-        }
-        self.init(status: 422, message: reasons.isEmpty ? "The API refused the request." : reasons.joined(separator: "; "))
+    /// A refusal whose body was never read, so its status is all it can say.
+    init(status: Int) {
+        self.init(status: status, message: "The API answered \(status).")
     }
 
-    /// A status the document does not list, whose body FastAPI writes as `{"detail": ...}`.
-    init(status: Int, payload: UndocumentedPayload) async {
-        var message = "The API answered \(status)."
-        if let body = payload.body, let text = try? await String(collecting: body, upTo: 64 * 1024),
-            let detail = Self.detail(in: Data(text.utf8))
-        {
-            message = detail
+    /// A refusal whose body life writes as `{"error": <status phrase>, "message": <reason>}`.
+    init(status: Int, body: HTTPBody?) async {
+        var reason: String?
+        if let body, let text = try? await String(collecting: body, upTo: 64 * 1024) {
+            reason = Self.reason(in: Data(text.utf8))
         }
-        self.init(status: status, message: message)
+        self.init(status: status, message: reason ?? "The API answered \(status).")
     }
 
-    static func detail(in body: Data) -> String? {
-        guard let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
-            return nil
+    static func reason(in body: Data) -> String? {
+        let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        return object?["message"] as? String
+    }
+
+    /// The refusal inside an error the client threw. The client wraps a middleware's error in a `ClientError`.
+    public static func of(_ error: any Error) -> APIRefusal? {
+        if let refusal = error as? APIRefusal {
+            return refusal
         }
-        if let detail = object["detail"] as? String {
-            return detail
-        }
-        if let problems = object["detail"] as? [[String: Any]] {
-            let reasons = problems.compactMap { $0["msg"] as? String }
-            return reasons.isEmpty ? nil : reasons.joined(separator: "; ")
+        if let client = error as? ClientError {
+            return of(client.underlyingError)
         }
         return nil
+    }
+}
+
+/// Throws every answer outside 2xx as an ``APIRefusal`` before the generated client decodes it. The document
+/// declares FastAPI's default 422 shape, and life answers its own.
+struct RefusalMiddleware: ClientMiddleware {
+    func intercept(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let (response, responseBody) = try await next(request, body, baseURL)
+        guard response.status.kind == .successful else {
+            throw await APIRefusal(status: response.status.code, body: responseBody)
+        }
+        return (response, responseBody)
     }
 }
 
 /// The sentence a screen shows for a failed request.
 public enum FailureText {
     public static func of(_ error: any Error) -> String {
-        if let refusal = error as? APIRefusal {
+        if let refusal = APIRefusal.of(error) {
             return refusal.message
         }
         if let login = error as? AppLoginError {
@@ -60,6 +75,16 @@ public enum FailureText {
         }
         if let client = error as? ClientError {
             return of(client.underlyingError)
+        }
+        if let unreached = error as? URLError {
+            switch unreached.code {
+            case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
+                return "The phone is offline, so the API was not reached."
+            case .timedOut:
+                return "The API did not answer in time."
+            default:
+                return unreached.localizedDescription
+            }
         }
         if let described = error as? LocalizedError, let text = described.errorDescription {
             return text

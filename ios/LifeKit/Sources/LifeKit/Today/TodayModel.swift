@@ -4,7 +4,7 @@ import LifeAPI
 import Observation
 
 /// The Today screen, carrying the web page's add box and its four blocks: tasks, habits, the shopping count and
-/// what is coming up.
+/// what is coming up. The shopping count reads the list ``ShoppingModel`` owns, so both tabs show one list.
 @MainActor
 @Observable
 public final class TodayModel {
@@ -45,7 +45,6 @@ public final class TodayModel {
     public private(set) var tasks: ShownList<TasksPart>
     public private(set) var habits: ShownList<HabitsDay>
     public private(set) var comingUp: ShownList<ComingUpPart>
-    public private(set) var shoppingCount: ShownList<Int>
     /// The category chips, as `life tasks categories list` names them.
     public private(set) var categories: [String]
 
@@ -69,11 +68,15 @@ public final class TodayModel {
     public private(set) var addRefusal: String?
     /// Where the last add landed, as `Bathe Dingo → Dingo`.
     public private(set) var addNote: String?
-    /// Why the last check-off, reopen or undo failed.
+    /// Why the last task completion, reopen or undo failed.
     public private(set) var actionFailure: String?
+    /// Why the last habit check, uncheck or undo failed, shown under Habits.
+    public private(set) var habitFailure: String?
     /// The person's calendar, which the app moves to their `timezone` preference once it is read.
     public var calendar: PersonCalendar
     public let undo: UndoSlot
+    /// The shopping list both tabs show, whose count the shopping block reads.
+    public let shopping: ShoppingModel
 
     @ObservationIgnored private let api: any APIProtocol
     @ObservationIgnored private let lastReads: LastReads
@@ -87,6 +90,7 @@ public final class TodayModel {
     public init(
         api: any APIProtocol,
         lastReads: LastReads,
+        shopping: ShoppingModel,
         choices: UserDefaults = .standard,
         calendar: PersonCalendar = PersonCalendar(zone: .current),
         undo: UndoSlot = UndoSlot(),
@@ -97,11 +101,11 @@ public final class TodayModel {
         self.choices = choices
         self.calendar = calendar
         self.undo = undo
+        self.shopping = shopping
         self.now = now
         tasks = ShownList(last: lastReads.load("today-tasks"))
         habits = ShownList(last: lastReads.load("today-habits"))
         comingUp = ShownList(last: lastReads.load("today-coming-up"))
-        shoppingCount = ShownList(last: lastReads.load("today-shopping-count"))
         categories = lastReads.load("task-categories", as: [String].self)?.value ?? []
         mode = choices.string(forKey: Self.modeKey).flatMap(AddMode.init(rawValue:)) ?? .task
         category = choices.string(forKey: Self.categoryKey)
@@ -149,7 +153,8 @@ public final class TodayModel {
 
     // MARK: Reading
 
-    /// Reads every block at once. A block whose read fails keeps the list it read last, with the failure beside it.
+    /// Reads every block but shopping at once, whose list ``LifeScreens/refresh()`` reads beside it. A block whose
+    /// read fails keeps the list it read last, with the failure beside it.
     public func read() async {
         let api = api
         let calendar = calendar
@@ -161,7 +166,6 @@ public final class TodayModel {
         async let habitsDay = api.habitsDay(day, zone: calendar.zone)
         async let countdowns = api.countdowns()
         async let events = api.upcomingEvents(zone: calendar.zone)
-        async let needed = api.neededItems()
         async let categoryNames = api.taskCategories()
 
         do {
@@ -189,14 +193,6 @@ public final class TodayModel {
             comingUp.failure = describe(error)
         }
         comingUp.isLoading = false
-
-        do {
-            shoppingCount.last = LastRead(value: try await needed.count, readAt: moment)
-            shoppingCount.failure = nil
-        } catch {
-            shoppingCount.failure = describe(error)
-        }
-        shoppingCount.isLoading = false
 
         if let names = try? await categoryNames {
             categories = names
@@ -233,13 +229,9 @@ public final class TodayModel {
                 addNote = "\(task.name) → \(task.category)"
                 await readOpenTasks()
             case .shopping:
-                let item = try await api.addShoppingItem(named: name)
+                let item = try await shopping.put(name)
                 typed = ""
                 addNote = "\(item.name) → \(item.sectionName ?? ShoppingModel.unsortedName)"
-                if let needed = try? await api.neededItems() {
-                    shoppingCount.last = LastRead(value: needed.count, readAt: now())
-                    keep()
-                }
             }
         } catch {
             addRefusal = describe(error)
@@ -248,9 +240,11 @@ public final class TodayModel {
 
     // MARK: Checking off
 
-    /// Completes the task, which moves it to Done today, and offers to take it back.
+    /// Completes the task, which moves it to Done today, and offers to take it back. A failure puts the row back
+    /// where it was before reading the list again, so a failed read still leaves it there.
     public func complete(_ task: LifeTask) async {
         actionFailure = nil
+        let index = tasks.value?.open.firstIndex { $0.id == task.id }
         tasks.last?.value.open.removeAll { $0.id == task.id }
         do {
             _ = try await api.completeTask(task.id)
@@ -260,8 +254,11 @@ public final class TodayModel {
                 await self?.reopen(DoneTask(id: task.id, name: task.name, category: task.category))
             }
         } catch {
-            await readOpenTasks()
+            if let index, let count = tasks.value?.open.count {
+                tasks.last?.value.open.insert(task, at: min(index, count))
+            }
             actionFailure = describe(error)
+            await readOpenTasks()
         }
     }
 
@@ -277,32 +274,40 @@ public final class TodayModel {
         }
     }
 
-    /// Checks the habit off for today, and offers to take it back.
+    /// Checks the habit off for today, and offers to take it back. A board kept from an earlier day is read again
+    /// and nothing is posted, so a tap never records a habit on a day that has passed.
     public func check(_ habit: Habit) async {
-        actionFailure = nil
-        let day = habits.value?.date ?? today
+        habitFailure = nil
+        guard let board = habits.value, board.date == today else {
+            await readHabits()
+            return
+        }
+        let index = board.due.firstIndex { $0.id == habit.id }
         habits.last?.value.due.removeAll { $0.id == habit.id }
         do {
-            let completion = try await api.checkHabit(habit, on: day)
+            let completion = try await api.checkHabit(habit, on: board.date)
             habits.last?.value.completed.append(completion)
             keep()
             undo.offer("Checked \(habit.name)") { [weak self] in
                 await self?.uncheck(completion)
             }
         } catch {
+            if let index, let count = habits.value?.due.count {
+                habits.last?.value.due.insert(habit, at: min(index, count))
+            }
+            habitFailure = describe(error)
             await readHabits()
-            actionFailure = describe(error)
         }
     }
 
     /// Undoes a habit done today, which puts it back among the habits due.
     public func uncheck(_ completion: HabitCompleted) async {
-        actionFailure = nil
+        habitFailure = nil
         do {
             try await api.uncheckHabit(completion.id)
             await readHabits()
         } catch {
-            actionFailure = describe(error)
+            habitFailure = describe(error)
         }
     }
 
@@ -321,7 +326,6 @@ public final class TodayModel {
         if let last = tasks.last { lastReads.save(last.value, as: "today-tasks", at: last.readAt) }
         if let last = habits.last { lastReads.save(last.value, as: "today-habits", at: last.readAt) }
         if let last = comingUp.last { lastReads.save(last.value, as: "today-coming-up", at: last.readAt) }
-        if let last = shoppingCount.last { lastReads.save(last.value, as: "today-shopping-count", at: last.readAt) }
     }
 
     private func describe(_ error: any Error) -> String {

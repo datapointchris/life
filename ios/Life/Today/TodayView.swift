@@ -109,6 +109,7 @@ struct TodayView: View {
                     }
                 }
             }
+            ActionFailure(text: model.habitFailure)
         }
     }
 
@@ -119,11 +120,11 @@ struct TodayView: View {
                     .font(look.text(TypeSize.block, bold: true, relativeTo: .headline))
                     .foregroundStyle(Color(look[.accentLight]))
                 Spacer()
-                if let count = model.shoppingCount.value {
-                    Text("\(count) on the list ›")
+                if model.shopping.list.value != nil {
+                    Text("\(model.shopping.count) on the list ›")
                         .font(look.text(TypeSize.row))
                         .foregroundStyle(Color(look.gray(400)))
-                } else if let failure = model.shoppingCount.failure {
+                } else if let failure = model.shopping.list.failure {
                     Text(failure)
                         .font(look.text(TypeSize.heading))
                         .foregroundStyle(Color(look[.error]))

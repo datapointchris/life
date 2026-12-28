@@ -107,13 +107,19 @@ public final class ShoppingModel {
         addRefusal = nil
         defer { adding = false }
         do {
-            let item = try await api.addShoppingItem(named: name)
+            let item = try await put(name)
             typed = ""
-            place(item)
             lastAdded = "\(item.name) → \(item.sectionName ?? Self.unsortedName)"
         } catch {
             addRefusal = describe(error)
         }
+    }
+
+    /// Puts a name on the list and places the item the API answers, so every screen counting the list sees it.
+    public func put(_ name: String) async throws -> ShoppingItem {
+        let item = try await api.addShoppingItem(named: name)
+        place(item)
+        return item
     }
 
     /// Takes the row off at once and records the purchase. A 409 says the item was already off the list, so the row
@@ -126,7 +132,7 @@ public final class ShoppingModel {
             undo.offer("Checked off \(item.name)") { [weak self] in
                 await self?.undoPurchase(purchase, of: item)
             }
-        } catch let refusal as APIRefusal where refusal.status == 409 {
+        } catch  where APIRefusal.of(error)?.status == 409 {
             return
         } catch {
             place(item)
@@ -134,12 +140,22 @@ public final class ShoppingModel {
         }
     }
 
+    /// Deletes the purchase and puts the row back as it was. A failed delete offers the undo again, because no
+    /// screen lists purchases. The read after it only refreshes the row, so its failure leaves the row as held.
     private func undoPurchase(_ purchase: ShoppingPurchase, of item: ShoppingItem) async {
+        actionFailure = nil
         do {
             try await api.undoPurchase(purchase.id)
-            place(try await api.shoppingItem(purchase.itemId ?? item.id))
         } catch {
             actionFailure = describe(error)
+            undo.offer("Checked off \(item.name)") { [weak self] in
+                await self?.undoPurchase(purchase, of: item)
+            }
+            return
+        }
+        place(item)
+        if let fresh = try? await api.shoppingItem(purchase.itemId ?? item.id) {
+            place(fresh)
         }
     }
 

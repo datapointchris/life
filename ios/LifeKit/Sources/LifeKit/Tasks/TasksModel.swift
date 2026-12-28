@@ -43,6 +43,7 @@ public final class TasksModel {
 
     public func complete(_ task: LifeTask) async {
         actionFailure = nil
+        let index = list.value?.firstIndex { $0.id == task.id }
         list.last?.value.removeAll { $0.id == task.id }
         do {
             _ = try await api.completeTask(task.id)
@@ -51,8 +52,11 @@ public final class TasksModel {
                 await self?.reopen(task)
             }
         } catch {
-            await read()
+            if let index, let count = list.value?.count {
+                list.last?.value.insert(task, at: min(index, count))
+            }
             actionFailure = describe(error)
+            await read()
         }
     }
 

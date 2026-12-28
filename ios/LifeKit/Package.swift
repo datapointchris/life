@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "LifeKit", targets: ["LifeKit", "LifeAPI"])
     ],
     dependencies: [
+        .package(url: "https://github.com/apple/swift-http-types", exact: "1.9.0"),
         .package(url: "https://github.com/apple/swift-openapi-generator", exact: "1.14.4"),
         .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
         .package(url: "https://github.com/apple/swift-openapi-urlsession", exact: "1.4.0"),
@@ -46,6 +47,7 @@ let package = Package(
             name: "LifeKit",
             dependencies: [
                 "LifeAPI",
+                .product(name: "HTTPTypes", package: "swift-http-types"),
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
                 .product(name: "AppLogin", package: "swiftapplogin"),
@@ -57,6 +59,7 @@ let package = Package(
             dependencies: [
                 "LifeKit",
                 "LifeAPI",
+                .product(name: "HTTPTypes", package: "swift-http-types"),
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
             ]
         ),

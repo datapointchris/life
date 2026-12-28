@@ -35,6 +35,12 @@ struct RootView: View {
                 Task { await screens.refresh() }
             }
         }
+        // Today's blocks belong to one day, so a screen left open past midnight reads the new one.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            if case .signedIn = screens.session.state {
+                Task { await screens.refresh() }
+            }
+        }
     }
 }
 

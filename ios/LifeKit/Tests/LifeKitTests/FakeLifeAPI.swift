@@ -1,4 +1,5 @@
 import Foundation
+import HTTPTypes
 import LifeAPI
 import LifeKit
 import OpenAPIRuntime
@@ -22,8 +23,10 @@ actor FakeLifeAPI: APIProtocol {
 
     /// Every read answers this status, as an API that is down does.
     var readsFailWith: Int?
-    /// Each add answers this status and detail, as the API's refusal.
-    var addsRefusedWith: (status: Int, detail: String)?
+    /// Each add answers this status and message, as the API's refusal.
+    var addsRefusedWith: (status: Int, message: String)?
+    /// Every task completion, habit check, check-off and undo answers this status, as an API that is down does.
+    var writesFailWith: Int?
     /// Items another device has already checked off, whose check-off answers 409.
     var checkedOffElsewhere: Set<String> = []
 
@@ -74,7 +77,8 @@ actor FakeLifeAPI: APIProtocol {
     }
 
     func set(readsFailWith status: Int?) { readsFailWith = status }
-    func set(addsRefusedWith refusal: (status: Int, detail: String)?) { addsRefusedWith = refusal }
+    func set(addsRefusedWith refusal: (status: Int, message: String)?) { addsRefusedWith = refusal }
+    func set(writesFailWith status: Int?) { writesFailWith = status }
     func set(checkedOffElsewhere ids: Set<String>) { checkedOffElsewhere = ids }
     func set(preferences: [String: (any Sendable)?]) { self.preferences = preferences }
     func set(countdowns: [Countdown], events: [Event]) {
@@ -82,8 +86,10 @@ actor FakeLifeAPI: APIProtocol {
         self.events = events
     }
 
-    private func refused(_ status: Int, _ detail: String) -> UndocumentedPayload {
-        UndocumentedPayload(body: HTTPBody(#"{"detail": "\#(detail)"}"#))
+    /// The body life's error handlers write, as `error_response` in `life/api/main.py` does.
+    private func refused(_ status: Int, _ message: String) -> UndocumentedPayload {
+        let phrase = HTTPResponse.Status(code: status).reasonPhrase
+        return UndocumentedPayload(body: HTTPBody(#"{"error": "\#(phrase)", "message": "\#(message)"}"#))
     }
 
     private func newID() -> Int {
@@ -122,7 +128,7 @@ actor FakeLifeAPI: APIProtocol {
 
     func createApiV1TasksPost(_ input: Operations.CreateApiV1TasksPost.Input) async throws -> Operations.CreateApiV1TasksPost.Output {
         guard case .json(let create) = input.body else { throw CancellationError() }
-        if let refusal = addsRefusedWith { return .undocumented(statusCode: refusal.status, refused(refusal.status, refusal.detail)) }
+        if let refusal = addsRefusedWith { return .undocumented(statusCode: refusal.status, refused(refusal.status, refusal.message)) }
         createdTasks.append(create)
         let task = Self.task(newID(), create.name, create.category)
         tasks.append(task)
@@ -132,6 +138,7 @@ actor FakeLifeAPI: APIProtocol {
     func completeApiV1TasksTaskIdCompletePatch(_ input: Operations.CompleteApiV1TasksTaskIdCompletePatch.Input) async throws
         -> Operations.CompleteApiV1TasksTaskIdCompletePatch.Output
     {
+        if let status = writesFailWith { return .undocumented(statusCode: status, refused(status, "down")) }
         guard let index = tasks.firstIndex(where: { $0.id == input.path.taskId }) else {
             return .undocumented(statusCode: 404, refused(404, "no such task"))
         }
@@ -171,6 +178,7 @@ actor FakeLifeAPI: APIProtocol {
     func createCompletedApiV1HabitsCompletedPost(_ input: Operations.CreateCompletedApiV1HabitsCompletedPost.Input) async throws
         -> Operations.CreateCompletedApiV1HabitsCompletedPost.Output
     {
+        if let status = writesFailWith { return .undocumented(statusCode: status, refused(status, "down")) }
         guard case .json(let create) = input.body, let habit = due.first(where: { $0.id == create.habitId }) else {
             return .undocumented(statusCode: 404, refused(404, "no such habit"))
         }
@@ -231,15 +239,15 @@ actor FakeLifeAPI: APIProtocol {
         return .ok(.init(body: .json(item)))
     }
 
-    /// As the route does: a known name goes back on the list in its section, and a new one lands in Unsorted.
+    /// As the route does: a known name goes back on the list in its section (200), and a new one lands in Unsorted (201).
     func addItemApiV1ShoppingItemsPost(_ input: Operations.AddItemApiV1ShoppingItemsPost.Input) async throws
         -> Operations.AddItemApiV1ShoppingItemsPost.Output
     {
         guard case .json(let create) = input.body else { throw CancellationError() }
-        if let refusal = addsRefusedWith { return .undocumented(statusCode: refusal.status, refused(refusal.status, refusal.detail)) }
+        if let refusal = addsRefusedWith { return .undocumented(statusCode: refusal.status, refused(refusal.status, refusal.message)) }
         if let index = items.firstIndex(where: { $0.name.lowercased() == create.name.lowercased() }) {
             items[index].isNeeded = true
-            return .created(.init(body: .json(items[index])))
+            return .ok(.init(body: .json(items[index])))
         }
         let item = Self.item("i-\(newID())", create.name, rank: 9)
         items.append(item)
@@ -250,6 +258,7 @@ actor FakeLifeAPI: APIProtocol {
         -> Operations.CheckOffApiV1ShoppingItemsIdPurchasesPost.Output
     {
         let id = input.path.id
+        if let status = writesFailWith { return .undocumented(statusCode: status, refused(status, "down")) }
         guard let index = items.firstIndex(where: { $0.id == id }), items[index].isNeeded, !checkedOffElsewhere.contains(id) else {
             return .undocumented(statusCode: 409, refused(409, "'\(id)' is not on the list. Add it before checking it off."))
         }
@@ -267,6 +276,7 @@ actor FakeLifeAPI: APIProtocol {
     func undoPurchaseApiV1ShoppingPurchasesIdDelete(_ input: Operations.UndoPurchaseApiV1ShoppingPurchasesIdDelete.Input) async throws
         -> Operations.UndoPurchaseApiV1ShoppingPurchasesIdDelete.Output
     {
+        if let status = writesFailWith { return .undocumented(statusCode: status, refused(status, "down")) }
         guard let purchase = purchases.first(where: { $0.id == input.path.id }) else {
             return .undocumented(statusCode: 404, refused(404, "no such purchase"))
         }

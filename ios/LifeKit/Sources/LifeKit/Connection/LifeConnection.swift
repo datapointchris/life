@@ -19,11 +19,16 @@ public struct LifeConnection: Sendable {
     public init(api: URL, store: any TokenStore, refreshLock: RefreshLock?) {
         let login = Login(deployment: Deployment(api: api, product: Self.product), store: store, refreshLock: refreshLock)
         self.login = login
-        self.api = Client(
+        self.api = Self.client(api: api, transport: URLSessionTransport(), signedInBy: BearerMiddleware(login: login))
+    }
+
+    /// The generated client as the app sends with it: life's dates, and every refusal read for its reason.
+    static func client(api: URL, transport: any ClientTransport, signedInBy bearer: (any ClientMiddleware)?) -> Client {
+        Client(
             serverURL: api,
             configuration: Configuration(dateTranscoder: LifeDateTranscoder()),
-            transport: URLSessionTransport(),
-            middlewares: [BearerMiddleware(login: login)]
+            transport: transport,
+            middlewares: [RefusalMiddleware()] + (bearer.map { [$0] } ?? [])
         )
     }
 }

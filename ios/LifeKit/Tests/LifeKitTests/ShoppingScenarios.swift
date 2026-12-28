@@ -45,8 +45,9 @@ struct ShoppingScenarios {
         model.typed = "work gloves"
         await model.add()
         #expect(names(model).last == ["Home Depot", "bark remover", "bar oil", "work gloves"])
+        #expect(model.lastAdded == "work gloves → Home Depot")
 
-        await api.set(addsRefusedWith: (status: 400, detail: "A name is at most 200 characters."))
+        await api.set(addsRefusedWith: (status: 400, message: "A name is at most 200 characters."))
         model.typed = "a name the API refuses"
         await model.add()
         #expect(model.typed == "a name the API refuses")
@@ -74,6 +75,14 @@ struct ShoppingScenarios {
         await model.checkOff(bark)
         #expect(names(model).last == ["Home Depot", "bar oil"])
 
+        // No screen lists purchases, so a failed undo is offered again.
+        await api.set(writesFailWith: 503)
+        await model.undo.take()
+        #expect(model.actionFailure == "down")
+        #expect(model.undo.offer?.text == "Checked off bark remover")
+        #expect(names(model).last == ["Home Depot", "bar oil"])
+
+        await api.set(writesFailWith: nil)
         await model.undo.take()
         #expect(names(model).last == ["Home Depot", "bark remover", "bar oil"])
         #expect(model.groups.last?.items.first?.note == "see https://example.com/bark.")

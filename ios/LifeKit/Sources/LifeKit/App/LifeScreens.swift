@@ -25,8 +25,10 @@ public final class LifeScreens {
         self.undo = undo
         self.session = session
         self.appearance = appearance
-        today = TodayModel(api: api, lastReads: lastReads, choices: choices, calendar: appearance.calendar, undo: undo)
-        shopping = ShoppingModel(api: api, lastReads: lastReads, undo: undo)
+        let shopping = ShoppingModel(api: api, lastReads: lastReads, undo: undo)
+        self.shopping = shopping
+        today = TodayModel(
+            api: api, lastReads: lastReads, shopping: shopping, choices: choices, calendar: appearance.calendar, undo: undo)
         tasks = TasksModel(api: api, lastReads: lastReads, undo: undo)
 
         let ended: @MainActor () -> Void = { [session] in session.signInEnded() }
