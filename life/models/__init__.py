@@ -25,7 +25,6 @@ from life.models.habitcompleted import HabitCompleted
 from life.models.job import Job
 from life.models.job import JobKindPause
 from life.models.money_wasted import MoneyWasted
-from life.models.pattern import Pattern
 from life.models.recipe import CookingTechnique
 from life.models.recipe import CookingTechniqueCategory
 from life.models.recipe import Recipe
@@ -78,7 +77,6 @@ __all__ = [
     'Job',
     'JobKindPause',
     'MoneyWasted',
-    'Pattern',
     'CookingTechnique',
     'CookingTechniqueCategory',
     'Recipe',
