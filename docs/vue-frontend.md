@@ -116,7 +116,7 @@ A control on a page built for the phone is at least `touch.$touch-target` (`abst
 | Reader | What it reads |
 | --- | --- |
 | `useTheme.ts` | `themes`, `fonts`, the three defaults, each role's `cssVariable`, which a named theme overrides, and each role's formula, which `roleColor` gives the profile page's previews |
-| `abstracts/_colors.scss` | `roles`, `fixedColors`, `shadowHighlights`, `defaultTheme` and `defaultAccentHue`, generating every color variable |
+| `abstracts/_colors.scss` | `roles`, `fixedColors`, `grays`, `shades`, `shadowHighlights`, `defaultTheme` and `defaultAccentHue`, generating every color variable but the `--clr-gray-trans-*` set |
 | `abstracts/_touch.scss` | `touchTargetPoints`, as `$touch-target` |
 | `_fonts.scss` | each self-hosted font's `files`, generating its `@font-face` rules |
 | `life/models/user.py` | each theme's and font's `id`, which `theme_color` and `font_family` must name, and the three defaults |
@@ -132,8 +132,10 @@ A role is a formula rather than a color, so a hue theme and the person's accent 
 Its color is `oklch(lightness chroma hue)`, where the hue is the source's hue plus `hueTurn` degrees. The `base` hue is the color theme's `hue`. The `accent` hue is the person's `custom_accent_hue` preference, or `defaultAccentHue` where none is set. The stylesheet writes that hue as `var(--base-hue)` or `var(--accent-hue)`, which `useTheme.ts` sets on the page.
 
 - **A fixed color** in `fixedColors` has a `hue` of its own, so no theme moves it.
+- **A gray** in `grays` is `--clr-gray-<step>`, a neutral at its `lightness` percent. **A shade** in `shades` is `--clr-black-trans-<step>`, the near-black at its `lightness` percent with `alpha` as its opacity, which the raised and sunken surfaces cast. No theme moves either. Each step is a quoted key such as `"050"`, which the phone reads as a number.
 - **A shadow highlight** in `shadowHighlights` is the role `fromRole` names, with `lightnessAdded` added to its lightness, its chroma times `chromaScale`, and `alpha` as its opacity.
 - **A named theme** gives a fixed color, as hex, for each role in its `colors`. A role it leaves out, such as `accentDark`, keeps its formula at `defaultAccentHue`.
+- **Random** is the color theme with the id `random` and no `hue`, and each open picks one of the other themes. Every reader knows it by that id, and the phone's build refuses any other color theme with no hue. The person's `custom_accent_hue` applies while their preferred theme's `type` is `color`, Random included. So a named theme that Random picks draws the roles it leaves out at the custom hue.
 - **A named theme's `colors` are copied by hand** from the same theme's palette in `datapointchris/theme`, at `themes/<id>/theme.yml`. Nothing compares the copy with its source. Three ids differ there: `nord` is `nordic`, `everforest` is `everforest-dark-hard`, and `flexoki` is `flexoki-moon-black`.
 - **`defaultTheme`, `defaultAccentHue` and `defaultFont`** are the preferences a person starts with. The API's defaults and the web app's fallbacks both read them.
 - **A font's `files`** name each weight's two files in `web/public/fonts/`. The web app loads `webFile`, a WOFF2. `phoneFile` is a TTF or an OTF, because iOS registers no WOFF2. A Google font loads from Google on the web, so its `webFile` is null. `family` is the family name each `phoneFile` declares.

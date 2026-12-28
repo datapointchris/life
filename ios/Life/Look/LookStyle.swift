@@ -85,8 +85,8 @@ struct RaisedSurface: ViewModifier {
             RoundedRectangle(cornerRadius: radius)
                 .fill(Color(look[.primary]))
                 .shadow(color: Color(look.highlight(.medium)), radius: 1, x: 0, y: -2)
-                .shadow(color: Color(Look.shade(0.4)), radius: 2, x: 0, y: 4)
-                .shadow(color: Color(Look.shade(0.6)), radius: 8, x: 8, y: 8)
+                .shadow(color: Color(look.shade(400)), radius: 2, x: 0, y: 4)
+                .shadow(color: Color(look.shade(600)), radius: 8, x: 8, y: 8)
         }
     }
 }
@@ -101,7 +101,7 @@ struct SunkenSurface: ViewModifier {
             RoundedRectangle(cornerRadius: radius)
                 .fill(
                     Color(look[.primaryDarker])
-                        .shadow(.inner(color: Color(Look.shade(0.8)), radius: 3, x: 2, y: 2))
+                        .shadow(.inner(color: Color(look.shade(800)), radius: 3, x: 2, y: 2))
                         .shadow(.inner(color: Color(look.highlight(.small)), radius: 2, x: -1, y: -1))
                 )
         }

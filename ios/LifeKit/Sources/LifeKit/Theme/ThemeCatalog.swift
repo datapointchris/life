@@ -37,6 +37,12 @@ public struct RoleFormula: Sendable, Hashable {
     public let hueTurn: Double
 }
 
+/// A shadow tint, `--clr-black-trans-<step>`: a near-black at the shade's lightness, at the step's opacity.
+public struct Shade: Sendable, Hashable {
+    public let lightness: Double
+    public let alpha: Double
+}
+
 /// The highlight sizes the neumorphic shadows take, from the stylesheet's `--clr-shadow-highlight-*`.
 public enum ShadowHighlightSize: String, Sendable, Hashable {
     case small, medium, large
@@ -64,6 +70,9 @@ public struct ThemeDefinition: Sendable, Hashable, Identifiable {
     public let id: String
     public let name: String
     public let kind: Kind
+    /// Whether the person's custom accent hue applies while this theme is their preference. It is themes.json's
+    /// `type: color`, which the web app's accent watch reads, so Random takes the custom hue whatever it picks.
+    public let takesAccentHue: Bool
 }
 
 /// One weight of a font, by the file the app bundles from `web/public/fonts/`.
@@ -91,6 +100,10 @@ public struct ThemeCatalog: Sendable {
     public let touchTarget: Double
     public let formulas: [ColorRole: RoleFormula]
     public let fixedColors: [ColorRole: OKLCH]
+    /// The neutral grays, `--clr-gray-<step>`, by step, as the lightness of an sRGB gray from 0 to 1.
+    public let grays: [Int: Double]
+    /// The shadow tints the raised and sunken surfaces cast, by step.
+    public let shades: [Int: Shade]
     public let shadowHighlights: [ShadowHighlightSize: ShadowHighlight]
     public let themes: [ThemeDefinition]
     public let fonts: [FontDefinition]

@@ -18,7 +18,7 @@ struct CheckRow<Detail: View>: View {
         } label: {
             HStack(spacing: 12) {
                 Circle()
-                    .strokeBorder(Color(checking ? look[.success] : Look.Gray.g600.color), lineWidth: 2)
+                    .strokeBorder(Color(checking ? look[.success] : look.gray(600)), lineWidth: 2)
                     .frame(width: 22, height: 22)
                     .sunken(radius: 11)
                 if pinned {
@@ -67,7 +67,7 @@ struct Block<Content: View>: View {
                 if let count {
                     Text(count)
                         .font(look.text(TypeSize.row))
-                        .foregroundStyle(Color(Look.Gray.g400.color))
+                        .foregroundStyle(Color(look.gray(400)))
                 }
             }
             content()
@@ -91,7 +91,7 @@ struct EmptyLine: View {
         Text(text)
             .font(look.text(TypeSize.row))
             .italic()
-            .foregroundStyle(Color(Look.Gray.g500.color))
+            .foregroundStyle(Color(look.gray(500)))
             .frame(minHeight: look.touchTarget, alignment: .leading)
     }
 }
@@ -108,7 +108,7 @@ struct Heading: View {
     var body: some View {
         Text(text.uppercased())
             .font(look.text(TypeSize.heading, bold: true, relativeTo: .caption))
-            .foregroundStyle(Color(Look.Gray.g400.color))
+            .foregroundStyle(Color(look.gray(400)))
             .padding(.top, 6)
     }
 }
@@ -128,7 +128,7 @@ struct ReadFailure<Value: Codable & Sendable>: View {
                     Text(
                         "Showing the list read \(readAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: zone)))"
                     )
-                    .foregroundStyle(Color(Look.Gray.g400.color))
+                    .foregroundStyle(Color(look.gray(400)))
                 }
             }
             .font(look.text(TypeSize.heading, relativeTo: .footnote))
@@ -187,7 +187,7 @@ struct NoteText: View {
     var body: some View {
         Text(attributed)
             .font(look.text(TypeSize.heading, relativeTo: .footnote))
-            .foregroundStyle(Color(Look.Gray.g400.color))
+            .foregroundStyle(Color(look.gray(400)))
             .tint(Color(look[.accentLight]))
     }
 

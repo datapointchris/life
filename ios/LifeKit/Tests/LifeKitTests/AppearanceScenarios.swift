@@ -24,6 +24,15 @@ struct AppearanceScenarios {
         #expect(nextOpen.look == model.look)
     }
 
+    @Test func randomKeepsTheCustomAccentWhicheverThemeItPicks() {
+        // The web app applies the accent while the preference is Random, so a named pick keeps it where it sets no color.
+        let look = ThemeCatalog.webApp.look(for: LookPreferences(themeID: "random", accentHue: 200)) { themes in
+            themes.first { $0.id == "nord" }
+        }
+        #expect(look.themeID == "nord")
+        #expect(look[.accentDark] == OKLCH(lightness: 0.34, chroma: 0.076, hue: 200).displayP3())
+    }
+
     @Test func aThemesPrimaryReadsBackAsTheWebSwatch() throws {
         // The web app draws the green theme's swatch, #0e2d1b, from primary's formula at hue 155.
         let swatch = OKLCH(sRGB: try #require(ScreenColor(hex: "#0e2d1b")))

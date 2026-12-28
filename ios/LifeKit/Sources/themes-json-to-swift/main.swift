@@ -22,6 +22,15 @@ struct ThemesFile: Decodable {
         let hue: Double
     }
 
+    struct Gray: Decodable {
+        let lightness: Double
+    }
+
+    struct Shade: Decodable {
+        let lightness: Double
+        let alpha: Double
+    }
+
     struct ShadowHighlight: Decodable {
         let fromRole: String
         let lightnessAdded: Double
@@ -55,6 +64,8 @@ struct ThemesFile: Decodable {
     let defaultFont: String
     let roles: [String: Role]
     let fixedColors: [String: FixedColor]
+    let grays: [String: Gray]
+    let shades: [String: Shade]
     let shadowHighlights: [String: ShadowHighlight]
     let touchTargetPoints: Double
     let themes: [Theme]
@@ -87,6 +98,14 @@ func hueSource(_ word: String, role: String) throws -> String {
     }
 }
 
+/// A gray's or a shade's step, as `--clr-gray-050` names it with `"050"`.
+func step(_ key: String, of set: String) throws -> Int {
+    guard let step = Int(key) else {
+        throw Refusal(description: "themes.json's \(set) has the step \(literal(key)), where a number belongs")
+    }
+    return step
+}
+
 func swiftSource(of file: ThemesFile) throws -> String {
     var lines = [
         "// Written at build by themes-json-to-swift from web/src/composables/themes.json.",
@@ -112,6 +131,16 @@ func swiftSource(of file: ThemesFile) throws -> String {
         lines.append("            .\(role): OKLCH(lightness: \(color.lightness), chroma: \(color.chroma), hue: \(color.hue)),")
     }
     lines.append("        ],")
+    lines.append("        grays: [")
+    for (step, gray) in try file.grays.map({ (try step($0.key, of: "grays"), $0.value) }).sorted(by: { $0.0 < $1.0 }) {
+        lines.append("            \(step): \(gray.lightness / 100),")
+    }
+    lines.append("        ],")
+    lines.append("        shades: [")
+    for (step, shade) in try file.shades.map({ (try step($0.key, of: "shades"), $0.value) }).sorted(by: { $0.0 < $1.0 }) {
+        lines.append("            \(step): Shade(lightness: \(shade.lightness / 100), alpha: \(shade.alpha)),")
+    }
+    lines.append("        ],")
     lines.append("        shadowHighlights: [")
     for (size, highlight) in file.shadowHighlights.sorted(by: { $0.key < $1.key }) {
         lines.append(
@@ -125,8 +154,11 @@ func swiftSource(of file: ThemesFile) throws -> String {
         switch (theme.type, theme.hue, theme.colors) {
         case ("color", .some(let hue), nil):
             kind = ".hue(\(hue))"
-        case ("color", nil, nil):
+        case ("color", nil, nil) where theme.id == "random":
+            // The web app's useTheme.ts knows Random by this id, so the phone reads it the same way.
             kind = ".random"
+        case ("color", nil, _):
+            throw Refusal(description: "themes.json's color theme \(theme.id) has no hue, and only random may have none")
         case ("named", nil, .some(let colors)):
             let entries = colors.sorted(by: { $0.key < $1.key }).map { ".\($0.key): \(literal($0.value))" }
             kind = ".named([\(entries.joined(separator: ", "))])"
@@ -134,7 +166,9 @@ func swiftSource(of file: ThemesFile) throws -> String {
             throw Refusal(
                 description: "themes.json's theme \(theme.id) is a \(literal(theme.type)) theme of a shape this tool does not read")
         }
-        lines.append("            ThemeDefinition(id: \(literal(theme.id)), name: \(literal(theme.name)), kind: \(kind)),")
+        lines.append(
+            "            ThemeDefinition(id: \(literal(theme.id)), name: \(literal(theme.name)), kind: \(kind), "
+                + "takesAccentHue: \(theme.type == "color")),")
     }
     lines.append("        ],")
     lines.append("        fonts: [")

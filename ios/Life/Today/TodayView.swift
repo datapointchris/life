@@ -41,13 +41,13 @@ struct TodayView: View {
                 .foregroundStyle(Color(look[.accentLight]))
             Text(Date.now.formatted(Date.FormatStyle(timeZone: model.calendar.zone).weekday(.abbreviated).month(.abbreviated).day()))
                 .font(look.text(TypeSize.row))
-                .foregroundStyle(Color(Look.Gray.g400.color))
+                .foregroundStyle(Color(look.gray(400)))
             Spacer()
             Button(action: showSettings) {
                 Image(systemName: "gearshape")
                     .frame(width: look.touchTarget, height: look.touchTarget)
             }
-            .foregroundStyle(Color(Look.Gray.g400.color))
+            .foregroundStyle(Color(look.gray(400)))
             .accessibilityLabel("Settings")
         }
     }
@@ -122,7 +122,7 @@ struct TodayView: View {
                 if let count = model.shoppingCount.value {
                     Text("\(count) on the list ›")
                         .font(look.text(TypeSize.row))
-                        .foregroundStyle(Color(Look.Gray.g400.color))
+                        .foregroundStyle(Color(look.gray(400)))
                 } else if let failure = model.shoppingCount.failure {
                     Text(failure)
                         .font(look.text(TypeSize.heading))
@@ -145,14 +145,14 @@ struct TodayView: View {
             ForEach(model.comingUpRows) { row in
                 HStack(alignment: .firstTextBaseline) {
                     Image(systemName: row.kind == .event ? "calendar" : "hourglass")
-                        .foregroundStyle(Color(row.attending ? look[.accent] : Look.Gray.g400.color))
+                        .foregroundStyle(Color(row.attending ? look[.accent] : look.gray(400)))
                     Text(row.name)
                         .font(look.text(TypeSize.row))
                         .foregroundStyle(Color(look[.text]))
                     Spacer()
                     Text(row.whenText(today: model.today, calendar: model.calendar))
                         .font(look.text(TypeSize.row))
-                        .foregroundStyle(Color(Look.Gray.g400.color))
+                        .foregroundStyle(Color(look.gray(400)))
                 }
                 .frame(minHeight: look.touchTarget)
             }
@@ -179,10 +179,10 @@ struct DoneRow: View {
                 Text(name)
                     .font(look.text(TypeSize.row))
                     .strikethrough()
-                    .foregroundStyle(Color(Look.Gray.g400.color))
+                    .foregroundStyle(Color(look.gray(400)))
                 Spacer()
                 Image(systemName: "arrow.uturn.backward")
-                    .foregroundStyle(Color(Look.Gray.g400.color))
+                    .foregroundStyle(Color(look.gray(400)))
             }
             .frame(minHeight: look.touchTarget)
             .contentShape(Rectangle())
@@ -222,7 +222,7 @@ struct AddBox: View {
                         .frame(width: look.touchTarget, height: look.touchTarget)
                 }
                 .disabled(!model.canAdd)
-                .foregroundStyle(Color(model.canAdd ? look[.accent] : Look.Gray.g600.color))
+                .foregroundStyle(Color(model.canAdd ? look[.accent] : look.gray(600)))
                 .raised(radius: Radius.small)
                 .accessibilityLabel("Add")
             }
@@ -245,7 +245,7 @@ struct AddBox: View {
             } else if let note = model.addNote {
                 Text(note)
                     .font(look.text(TypeSize.heading, relativeTo: .footnote))
-                    .foregroundStyle(Color(Look.Gray.g400.color))
+                    .foregroundStyle(Color(look.gray(400)))
             }
         }
     }

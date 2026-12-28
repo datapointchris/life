@@ -19,7 +19,7 @@ struct ShoppingView: View {
                     if model.list.value != nil {
                         Text("\(model.count)")
                             .font(look.text(TypeSize.block))
-                            .foregroundStyle(Color(Look.Gray.g400.color))
+                            .foregroundStyle(Color(look.gray(400)))
                     }
                 }
                 ReadFailure(list: model.list, zone: zone)
@@ -80,7 +80,7 @@ struct ShoppingView: View {
                         .frame(width: look.touchTarget, height: look.touchTarget)
                 }
                 .disabled(!model.canAdd)
-                .foregroundStyle(Color(model.canAdd ? look[.accent] : Look.Gray.g600.color))
+                .foregroundStyle(Color(model.canAdd ? look[.accent] : look.gray(600)))
                 .raised(radius: Radius.small)
                 .accessibilityLabel("Add")
             }
@@ -91,7 +91,7 @@ struct ShoppingView: View {
             } else if let added = model.lastAdded {
                 Text(added)
                     .font(look.text(TypeSize.heading, relativeTo: .footnote))
-                    .foregroundStyle(Color(Look.Gray.g400.color))
+                    .foregroundStyle(Color(look.gray(400)))
             }
         }
         .padding(10)

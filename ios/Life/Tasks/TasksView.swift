@@ -23,7 +23,7 @@ struct TasksView: View {
                     } detail: {
                         Text(task.category)
                             .font(look.text(TypeSize.heading, relativeTo: .footnote))
-                            .foregroundStyle(Color(Look.Gray.g400.color))
+                            .foregroundStyle(Color(look.gray(400)))
                     }
                 }
                 ActionFailure(text: model.actionFailure)

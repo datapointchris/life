@@ -19,6 +19,8 @@ public struct Look: Sendable, Hashable {
     public let themeID: String
     public let colors: [ColorRole: ScreenColor]
     public let highlights: [ShadowHighlightSize: ScreenColor]
+    public let grays: [Int: ScreenColor]
+    public let shades: [Int: ScreenColor]
     public let font: FontDefinition
     public let touchTarget: Double
 
@@ -30,20 +32,14 @@ public struct Look: Sendable, Hashable {
         highlights[size] ?? ScreenColor(space: .sRGB, red: 1, green: 1, blue: 1, opacity: 0.2)
     }
 
-    /// The stylesheet's neutral grays, `--clr-gray-*` in `_colors.scss`, which no theme changes.
-    public enum Gray: Double, Sendable {
-        case g400 = 0.47
-        case g500 = 0.40
-        case g600 = 0.33
-
-        public var color: ScreenColor {
-            ScreenColor(space: .sRGB, red: rawValue, green: rawValue, blue: rawValue)
-        }
+    /// The neutral gray `--clr-gray-<step>`, which no theme changes.
+    public func gray(_ step: Int) -> ScreenColor {
+        grays[step] ?? ScreenColor(space: .sRGB, red: 1, green: 0, blue: 1)
     }
 
-    /// The `--clr-black-trans-*` shadows the raised and sunken surfaces cast.
-    public static func shade(_ opacity: Double) -> ScreenColor {
-        ScreenColor(space: .sRGB, red: 0.05, green: 0.05, blue: 0.05, opacity: opacity)
+    /// The shadow tint `--clr-black-trans-<step>`.
+    public func shade(_ step: Int) -> ScreenColor {
+        shades[step] ?? ScreenColor(space: .sRGB, red: 1, green: 0, blue: 1)
     }
 }
 
@@ -51,14 +47,15 @@ extension ThemeCatalog {
     /// The look the preferences name, resolved as the web app's useTheme resolves it.
     ///
     /// An unknown theme or font falls back to the default, as the API's own defaults do. Random picks one of the
-    /// other themes, and `pick` chooses it, so a test can fix the choice. A custom accent hue applies to a hue theme
-    /// alone, because a named theme fixes its accent.
+    /// other themes, and `pick` chooses it, so a test can fix the choice. A custom accent hue applies where the
+    /// preferred theme takes one, as ``ThemeDefinition/takesAccentHue`` says, whatever Random picked.
     public func look(
         for preferences: LookPreferences,
         pick: ([ThemeDefinition]) -> ThemeDefinition? = { $0.randomElement() }
     ) -> Look {
-        var theme = preferences.themeID.flatMap(theme(id:)) ?? theme(id: defaultThemeID)
-        if case .random = theme?.kind {
+        let preferred = preferences.themeID.flatMap(theme(id:)) ?? theme(id: defaultThemeID)
+        var theme = preferred
+        if case .random = preferred?.kind {
             theme = pick(themes.filter { if case .random = $0.kind { false } else { true } })
         }
         var baseHue = defaultThemeHue
@@ -67,11 +64,13 @@ extension ThemeCatalog {
         switch theme?.kind {
         case .hue(let hue):
             baseHue = hue
-            accentHue = preferences.accentHue ?? defaultAccentHue
         case .named(let colors):
             fixed = colors
         case .random, nil:
             break
+        }
+        if preferred?.takesAccentHue == true, let custom = preferences.accentHue {
+            accentHue = custom
         }
 
         var formulaColors: [ColorRole: OKLCH] = fixedColors
@@ -103,6 +102,10 @@ extension ThemeCatalog {
             themeID: theme?.id ?? defaultThemeID,
             colors: colors,
             highlights: highlights,
+            grays: grays.mapValues { ScreenColor(space: .sRGB, red: $0, green: $0, blue: $0) },
+            shades: shades.mapValues {
+                ScreenColor(space: .sRGB, red: $0.lightness, green: $0.lightness, blue: $0.lightness, opacity: $0.alpha)
+            },
             font: font,
             touchTarget: touchTarget
         )
