@@ -6,10 +6,13 @@ version: '3'
 # logs belong to ops/lifeops and are not duplicated here.
 
 vars:
-  # Match only the CLI's own tags and strip the prefix, so a local build reports
-  # the same shape as a release (v0.2.0-3-gabc1234) instead of the app's tags.
+  # Match only the CLI's own tags, never the app's. The cli/ prefix stays on
+  # purpose: cli/v0.2.0-3-gabc1234 is not a semantic version, so a local build
+  # reports itself as a development build and `life update` refuses to replace
+  # it. Only the release workflow strips the prefix, so only a released binary
+  # can update itself.
   VERSION:
-    sh: git describe --tags --match 'cli/v*' --always --dirty 2>/dev/null | sed 's|^cli/||' || echo dev
+    sh: git describe --tags --match 'cli/v*' --always --dirty 2>/dev/null || echo dev
   # ~/.local/bin, not $GOBIN: that is where the released binary installs, and
   # it precedes $GOPATH/bin on PATH — a $GOBIN install would sit there
   # shadowed by the released binary and look like the build never took effect.
