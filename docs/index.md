@@ -58,7 +58,7 @@ The frontend is a Vue 3 SPA (TypeScript) in `web/`. In production the web image'
 - [Tasks](tasks.md) - Why the task list sorts by a silent sort date and per-category windows
 - [Shopping List](shopping.md) - Why an item outlives the trip, why order is a float rank, and what a purchase copies
 - [Documentation Tools](documentation_tools.md) - Docs generation and maintenance
-- [Documentation](documentation.md) - How MkDocs builds these pages and publishes them to gh-pages
+- [Documentation](documentation.md) - How MkDocs builds these pages and the docs hub serves them
 - [Troubleshooting](troubleshooting.md) - Common issues and solutions
 - [Troubleshooting Guide](troubleshooting/index.md) - Symptoms indexed by component, with root causes and fixes
 

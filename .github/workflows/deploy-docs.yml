@@ -1,5 +1,10 @@
 name: Deploy Docs
 
+# Builds the MkDocs site and uploads it as the `site` artifact. On main, the
+# docs.ichrisbirch.com/life/ hub subsite pulls it from the run, through the
+# app-ops webhook. Nothing publishes to GitHub Pages. The hook matches this
+# file's path, so renaming or moving it stops the deploy without failing anything.
+
 on:
   push:
     branches: [main]
@@ -18,19 +23,9 @@ on:
 permissions:
   contents: read
 
-# Serialize gh-pages force-pushes: a second docs push waits for the first to
-# finish instead of racing it and losing the ref-lock compare-and-swap.
-concurrency:
-  group: deploy-docs
-  cancel-in-progress: false
-
 jobs:
   deploy-docs:
     uses: datapointchris/reusable-workflows/.github/workflows/docs-deploy.yml@v1
-    permissions:
-      contents: write # gh-deploy pushes to the gh-pages branch
     with:
-      # On a pull request the run builds and uploads the site. Only main's
-      # runs push it to gh-pages.
-      deploy-target: gh-pages
+      deploy-target: artifact
       python: "3.14" # .python-version
