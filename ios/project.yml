@@ -1,0 +1,59 @@
+# The life iPhone app. `xcodegen generate --spec ios/project.yml` writes Life.xcodeproj, which git ignores.
+# The screens live in Life/, and everything they draw from lives in the LifeKit package beside it, which builds and
+# tests on Linux as well. CI tests the Life scheme on the newest iPhone simulator.
+name: Life
+options:
+  bundleIdPrefix: com.datapointchris
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  LifeKit:
+    path: LifeKit
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # The API the app signs in to and calls. The sign-in finds its issuer in the API's
+    # /.well-known/oauth-protected-resource, so another address works only where that deployment serves the metadata.
+    LIFE_API_URL: https://life.ichrisbirch.com
+targets:
+  Life:
+    type: application
+    platform: iOS
+    sources:
+      - path: Life
+      # The web app's fonts, each in the TTF or OTF the phone registers, bundled from the one copy the web serves.
+      - path: ../web/public/fonts
+        name: Fonts
+        includes: ["*.ttf", "*.otf"]
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.datapointchris.life
+        # The simulator signs ad hoc, which needs no team and gives the app the entitlements its Keychain items need.
+        # This sits on the target, because XcodeGen's iOS preset sets the identity there. The device's team, App
+        # Group and Keychain access group come with the signing and TestFlight work.
+        CODE_SIGN_STYLE: Manual
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+        INFOPLIST_FILE: Life/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Life
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - package: LifeKit
+        product: LifeKit
+schemes:
+  Life:
+    build:
+      targets:
+        Life: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - package: LifeKit/LifeKitTests

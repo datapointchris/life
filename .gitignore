@@ -90,3 +90,13 @@ bin/
 deploy-containers/traefik/dynamic/prod/services.yml
 
 coverage.xml
+/ios/.build
+/ios/Packages
+xcuserdata/
+DerivedData/
+.swiftpm/configuration/registries.json
+.swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
+.netrc
+/ios/*.xcodeproj
+/ios/LifeKit/.build
+/ios/LifeKit/Packages

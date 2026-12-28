@@ -1,0 +1,30 @@
+# swift-openapi-generator's config for life's client. openapi.json beside it is a link to the one that
+# life's API writes at the repo's root, so the app reads the contract the API checks in CI.
+#
+# The filter keeps the client to the operations the app calls, so the generated code stays small and
+# the fake in the tests implements only those. A screen that calls another operation adds it here.
+generate:
+  - types
+  - client
+accessModifier: public
+namingStrategy: idiomatic
+filter:
+  operations:
+    - me_api_v1_users_me_get
+    - read_many_api_v1_tasks_get
+    - completed_api_v1_tasks_completed_get
+    - read_categories_api_v1_tasks_categories_get
+    - create_api_v1_tasks_post
+    - complete_api_v1_tasks__task_id__complete_patch
+    - reopen_api_v1_tasks__task_id__reopen_patch
+    - read_day_api_v1_habits_day_get
+    - create_completed_api_v1_habits_completed_post
+    - delete_completed_api_v1_habits_completed__completed_id__delete
+    - read_many_api_v1_countdowns_get
+    - read_many_api_v1_events_get
+    - read_sections_api_v1_shopping_sections_get
+    - read_items_api_v1_shopping_items_get
+    - add_item_api_v1_shopping_items_post
+    - read_item_api_v1_shopping_items__id__get
+    - check_off_api_v1_shopping_items__id__purchases_post
+    - undo_purchase_api_v1_shopping_purchases__id__delete

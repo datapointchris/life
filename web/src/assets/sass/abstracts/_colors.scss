@@ -28,6 +28,15 @@
   @return 'oklch(from var(#{$from}) #{$lightness} #{$chroma} h / #{map.get($highlight, 'alpha')})';
 }
 
+// A gray and a shade carry no hue, so no theme moves them.
+@function gray($gray) {
+  @return 'hsl(0, 0%, #{map.get($gray, 'lightness')}%)';
+}
+
+@function shade($shade) {
+  @return 'hsl(0 0% #{map.get($shade, 'lightness')}% / #{map.get($shade, 'alpha')})';
+}
+
 @function default-theme-hue() {
   @each $theme in themes.$themes {
     @if map.get($theme, 'id') == themes.$defaultTheme {
@@ -66,17 +75,9 @@
   --clr-accent--green-bright: var(--clr-tertiary);
   --clr-accent--purple: var(--clr-secondary);
 
-  --clr-gray-050: hsl(0, 0%, 87%);
-  --clr-gray-100: hsl(0, 0%, 67%);
-  --clr-gray-200: hsl(0, 0%, 60%);
-  --clr-gray-300: hsl(0, 0%, 53%);
-  --clr-gray-400: hsl(0, 0%, 47%);
-  --clr-gray-500: hsl(0, 0%, 40%);
-  --clr-gray-600: hsl(0, 0%, 33%);
-  --clr-gray-700: hsl(0, 0%, 27%);
-  --clr-gray-800: hsl(0, 0%, 20%);
-  --clr-gray-900: hsl(0, 0%, 13%);
-  --clr-gray-1000: hsl(0, 0%, 7%);
+  @each $name, $gray in themes.$grays {
+    --#{custom-property-name($gray)}: #{gray($gray)};
+  }
 
   --clr-gray-trans-400: hsla(0 0% 100% / 0.5);
   --clr-gray-trans-500: hsla(0 0% 100% / 0.5);
@@ -91,9 +92,7 @@
     --#{custom-property-name($highlight)}: #{shadow-highlight($highlight)};
   }
 
-  --clr-black-trans-200: hsl(0 0% 5% / 0.2);
-  --clr-black-trans-400: hsl(0 0% 5% / 0.4);
-  --clr-black-trans-600: hsl(0 0% 5% / 0.6);
-  --clr-black-trans-800: hsl(0 0% 5% / 0.8);
-  --clr-black-trans-1000: hsl(0 0% 5% / 1);
+  @each $name, $shade in themes.$shades {
+    --#{custom-property-name($shade)}: #{shade($shade)};
+  }
 }

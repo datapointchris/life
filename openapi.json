@@ -5722,6 +5722,16 @@
               }
             }
           },
+          "200": {
+            "description": "A known name, listed again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingItem"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {

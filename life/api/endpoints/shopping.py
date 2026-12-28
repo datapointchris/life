@@ -242,7 +242,12 @@ def read_items(
     return item_views(session, list(session.scalars(apply_row_limit(query, limit)).all()))
 
 
-@router.post('/items', response_model=schemas.ShoppingItem, status_code=status.HTTP_201_CREATED)
+@router.post(
+    '/items',
+    response_model=schemas.ShoppingItem,
+    status_code=status.HTTP_201_CREATED,
+    responses={status.HTTP_200_OK: {'model': schemas.ShoppingItem, 'description': 'A known name, listed again'}},
+)
 def add_item(new: schemas.ShoppingItemCreate, response: Response, session: DbSession):
     """Put a name on the list. A new name is created (201); a known one is listed again (200).
 

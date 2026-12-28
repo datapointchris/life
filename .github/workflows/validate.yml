@@ -34,9 +34,9 @@ jobs:
       contents: read
       id-token: write
     with:
-      stacks: '["python","go","vue","docker","terraform"]'
-      components: '{"docker":[{"dir":"."}],"go":[{"dir":"cli"}],"python":[{"dir":"."}],"terraform":[{"dir":"."}],"vue":[{"dir":"web"}]}'
-      hooks: '["check-yaml","check-toml","check-json","end-of-file-fixer","trailing-whitespace","check-executables-have-shebangs","check-shebang-scripts-are-executable","check-added-large-files","check-merge-conflict","mixed-line-ending","check-case-conflict","detect-private-key","gitleaks","check-json5","markdownlint","shellcheck","shfmt","bats","codespell","uv-lock","ruff-format","ruff-check","mypy","gofumpt","golangci-lint","go-vet-repo-mod","go-build-repo-mod","go-mod-tidy-repo","vue-eslint","vue-prettier","vue-typecheck","hadolint","docker-compose-config","docker-compose-projects","jactionlint","terraform_validate","terraform_fmt","tflint","terraform-docs","sqlfluff-lint","kubernetes-manifests","openapi-breaking","code-sync","validate-html","validate-markdown-links"]'
+      stacks: '["python","go","vue","swift","docker","terraform"]'
+      components: '{"docker":[{"dir":"."}],"go":[{"dir":"cli"}],"python":[{"dir":"."}],"swift":[{"dir":"ios","runs-on":["xcode-27"]},{"dir":"ios/LifeKit","runs-on":["xcode-27"]},{"dir":"ios/LifeKit"}],"terraform":[{"dir":"."}],"vue":[{"dir":"web"}]}'
+      hooks: '["check-yaml","check-toml","check-json","end-of-file-fixer","trailing-whitespace","check-executables-have-shebangs","check-shebang-scripts-are-executable","check-added-large-files","check-merge-conflict","mixed-line-ending","check-case-conflict","detect-private-key","gitleaks","check-json5","markdownlint","shellcheck","shfmt","bats","codespell","uv-lock","ruff-format","ruff-check","mypy","gofumpt","golangci-lint","go-vet-repo-mod","go-build-repo-mod","go-mod-tidy-repo","swift-format","vue-eslint","vue-prettier","vue-typecheck","hadolint","docker-compose-config","docker-compose-projects","jactionlint","terraform_validate","terraform_fmt","tflint","terraform-docs","sqlfluff-lint","kubernetes-manifests","openapi-breaking","code-sync","validate-html","validate-markdown-links"]'
       uv-python: "3.14"
       runs-on: '["ubuntu-26.04"]'
 
