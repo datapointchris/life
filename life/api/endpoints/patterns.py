@@ -14,7 +14,8 @@ from life.services.row_limit import apply_row_limit
 from life.services.time_window import apply_time_window
 
 logger = structlog.get_logger()
-router = APIRouter()
+# The patterns are moving to the content library. Each route is deprecated before it goes, because CI refuses a route removed without that.
+router = APIRouter(deprecated=True)
 
 
 @router.get('', response_model=list[schemas.Pattern], status_code=status.HTTP_200_OK)

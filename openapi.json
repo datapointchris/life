@@ -2764,6 +2764,7 @@
         "summary": "Read Many",
         "description": "List patterns newest first, narrowed on `recorded_at`, the moment each was noticed.",
         "operationId": "read_many_api_v1_patterns_get",
+        "deprecated": true,
         "parameters": [
           {
             "name": "search",
@@ -2869,6 +2870,7 @@
       "post": {
         "summary": "Create",
         "operationId": "create_api_v1_patterns_post",
+        "deprecated": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -2907,6 +2909,7 @@
       "get": {
         "summary": "Read One",
         "operationId": "read_one_api_v1_patterns__id__get",
+        "deprecated": true,
         "parameters": [
           {
             "name": "id",
@@ -2944,6 +2947,7 @@
       "delete": {
         "summary": "Delete",
         "operationId": "delete_api_v1_patterns__id__delete",
+        "deprecated": true,
         "parameters": [
           {
             "name": "id",
@@ -2974,6 +2978,7 @@
       "patch": {
         "summary": "Update",
         "operationId": "update_api_v1_patterns__id__patch",
+        "deprecated": true,
         "parameters": [
           {
             "name": "id",
