@@ -289,7 +289,6 @@ def get_test_data() -> dict[str, dict[str, Any]]:
         'habits': {'model': models.Habit, 'data': []},  # Inserted via HabitCategory.habits relationship
         'habitscompleted': {'model': models.HabitCompleted, 'data': []},  # Inserted via HabitCategory.completed_habits relationship
         'money_wasted': {'model': models.MoneyWasted, 'data': tests.test_data.money_wasted.BASE_DATA},
-        'patterns': {'model': models.Pattern, 'data': tests.test_data.patterns.BASE_DATA},
         'recipes': {'model': models.Recipe, 'data': tests.test_data.recipes.BASE_DATA},
         'shopping_sections': {'model': models.ShoppingSection, 'data': tests.test_data.shopping.SECTIONS},
         'shopping_purchases': {'model': models.ShoppingPurchase, 'data': tests.test_data.shopping.PURCHASES},

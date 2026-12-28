@@ -164,7 +164,7 @@ func NewRootCommand() *cobra.Command {
 	)...)
 	root.AddCommand(inGroup(groupTracking,
 		withAPIFlag(newHabitsCommand()),
-		withAPIFlag(newPatternsCommand()),
+		newPatternsCommand(),
 		withAPIFlag(newDurationsCommand()),
 		withAPIFlag(newMoneyWastedCommand()),
 	)...)

@@ -214,7 +214,6 @@ def create_api(settings: Settings) -> FastAPI:
         ('/box-packing', endpoints.box_packing.router),
         ('/countdowns', endpoints.countdowns.router),
         ('/durations', endpoints.durations.router),
-        ('/patterns', endpoints.patterns.router),
         ('/events', endpoints.events.router),
         ('/habits', endpoints.habits.router),
         ('/money-wasted', endpoints.money_wasted.router),
