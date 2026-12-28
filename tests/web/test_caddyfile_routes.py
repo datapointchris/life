@@ -47,13 +47,15 @@ def web(tmp_path_factory: pytest.TempPathFactory) -> Iterator[httpx2.Client]:
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(content)
 
+    # Copied in rather than bound, because a daemon in its own container resolves a bind's source in its own filesystem.
+    # A copied directory lands under its destination by its own name, so srv goes to /.
     container = (
         DockerContainer(web_image_base())
         .with_exposed_ports(8080)
         .with_env('LIFE_API_UPSTREAM', '127.0.0.1:9000')
-        .with_volume_mapping(REPO_ROOT / 'web/Caddyfile.docker', '/etc/caddy/Caddyfile.docker')
-        .with_volume_mapping(site / 'Caddyfile', '/etc/caddy/Caddyfile')
-        .with_volume_mapping(site / 'srv', '/srv')
+        .with_copy_into_container(REPO_ROOT / 'web/Caddyfile.docker', '/etc/caddy/Caddyfile.docker')
+        .with_copy_into_container(site / 'Caddyfile', '/etc/caddy/Caddyfile')
+        .with_copy_into_container(site / 'srv', '/')
         .with_command(['caddy', 'run', '--config', '/etc/caddy/Caddyfile', '--adapter', 'caddyfile'])
         .waiting_for(HttpWaitStrategy(8080))
     )
