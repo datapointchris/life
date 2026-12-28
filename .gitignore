@@ -90,3 +90,13 @@ bin/
 deploy-containers/traefik/dynamic/prod/services.yml
 
 coverage.xml
+/ios/.build
+/ios/Packages
+xcuserdata/
+DerivedData/
+.swiftpm/configuration/registries.json
+.swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
+.netrc
+/ios/*.xcodeproj
+# LifeKit is a package inside the app's directory, so its own swift build writes here.
+/ios/LifeKit/.build
