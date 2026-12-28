@@ -329,7 +329,9 @@ jobs:
       # branch's first push names none, so the newest app release stands in.
       # The checkout is shallow, so the base is fetched, and a failed fetch
       # fails the step rather than skipping the check. Only a base that holds
-      # no openapi.json has nothing to compare.
+      # no openapi.json has nothing to compare. The phone app's client names
+      # each request function after its operation id, so the severity levels
+      # raise a renamed operation id to an error.
       - name: Refuse a change to openapi.json that breaks an installed app
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -350,7 +352,8 @@ jobs:
             exit 0
           fi
           git show "$BASE:openapi.json" >"$RUNNER_TEMP/base-openapi.json"
-          go -C tools tool oasdiff breaking --fail-on ERR "$RUNNER_TEMP/base-openapi.json" "$GITHUB_WORKSPACE/openapi.json"
+          go -C tools tool oasdiff breaking --fail-on ERR --severity-levels "$GITHUB_WORKSPACE/tools/oasdiff-severity-levels" \
+            "$RUNNER_TEMP/base-openapi.json" "$GITHUB_WORKSPACE/openapi.json"
 
   # Dev and test bind-mount the source, so neither exercises the COPY in the
   # production stage. These two calls build both images as release.yml's calls
