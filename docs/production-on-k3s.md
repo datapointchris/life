@@ -46,4 +46,4 @@ The homelab repo declares the namespace, the ConfigMap, the routes and the Flux 
 The cluster's Postgres dumps every database each night, and publishes a night only once it restores
 into a fresh server. A migration that drops data has no downgrade, so undoing it means restoring
 database `life` from the newest night taken before it ran. The homelab repo's backup docs hold that
-restore, under "k3s-postgres".
+restore, under "bucket-postgres-dumps".
