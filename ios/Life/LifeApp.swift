@@ -1,4 +1,5 @@
 import LifeKit
+import SwiftAppKit
 import SwiftUI
 
 @main
@@ -7,7 +8,7 @@ struct LifeApp: App {
 
     init() {
         LookFonts.register(.webApp)
-        screens = LifeScreens(connection: .onThisPhone(api: Self.api))
+        screens = LifeScreens(connection: .onThisPhone(api: Self.api, product: LifeScreens.product))
     }
 
     /// The API's address, which `LIFE_API_URL` in `project.yml` writes into the Info.plist as `LifeAPIURL`.

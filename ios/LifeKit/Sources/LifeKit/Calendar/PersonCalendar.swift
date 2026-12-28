@@ -1,5 +1,6 @@
 import Foundation
 import LifeAPI
+import SwiftAppKit
 
 /// A calendar day as the API writes it, `YYYY-MM-DD`. Comparing two keys as text orders them by day.
 public typealias DayKey = String
@@ -55,6 +56,6 @@ public struct PersonCalendar: Sendable {
         }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = venue
-        return calendar.date(from: LifeDateTranscoder.wallClock(of: event.date))
+        return calendar.date(from: RFC3339DateTranscoder.wallClock(of: event.date))
     }
 }

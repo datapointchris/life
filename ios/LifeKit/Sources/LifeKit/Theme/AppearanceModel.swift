@@ -1,8 +1,8 @@
-import AppLogin
 import Foundation
 import LifeAPI
 import Observation
 import OpenAPIRuntime
+import SwiftAppKit
 
 /// The look and the calendar the person's preferences name, read from the API the web app reads them from.
 ///
@@ -52,10 +52,7 @@ public final class AppearanceModel {
             failure = nil
             lastReads.save(preferences, as: Self.lastReadName, at: now())
         } catch {
-            if AppLoginError.requiresSignIn(error) {
-                onSignInEnded()
-            }
-            failure = FailureText.of(error)
+            failure = FailureText.of(error, signInEnded: onSignInEnded)
         }
     }
 

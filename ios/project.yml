@@ -9,6 +9,10 @@ options:
 packages:
   LifeKit:
     path: LifeKit
+  # The screens name SwiftAppKit's types, so the app links it beside LifeKit, at the revision LifeKit's manifest names.
+  swiftappkit:
+    url: https://github.com/datapointchris/swiftappkit
+    revision: 5e896bdefb5378209cbf5b3bb429635d6ebc9cca
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -46,6 +50,8 @@ targets:
     dependencies:
       - package: LifeKit
         product: LifeKit
+      - package: swiftappkit
+        product: SwiftAppKit
 schemes:
   Life:
     build:

@@ -1,4 +1,5 @@
 import LifeKit
+import SwiftAppKit
 import SwiftUI
 
 /// What `life auth status` prints, and the sign-out that `life auth logout` does.

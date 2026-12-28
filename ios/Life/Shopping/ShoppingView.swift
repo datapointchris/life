@@ -1,4 +1,5 @@
 import LifeKit
+import SwiftAppKit
 import SwiftUI
 
 /// The shopping list as one list by section, each row checked off with a tap, and the add field at the bottom.

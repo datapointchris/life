@@ -1,6 +1,7 @@
 import Foundation
 import LifeAPI
 import OpenAPIRuntime
+import SwiftAppKit
 
 public typealias LifeTask = Components.Schemas.Task
 public typealias TaskCompleted = Components.Schemas.TaskCompleted

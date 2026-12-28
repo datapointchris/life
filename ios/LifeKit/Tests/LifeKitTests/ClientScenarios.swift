@@ -2,6 +2,7 @@ import Foundation
 import HTTPTypes
 import LifeAPI
 import OpenAPIRuntime
+import SwiftAppKit
 import Testing
 
 @testable import LifeKit
@@ -25,8 +26,9 @@ struct ClientScenarios {
     let choices = UserDefaults(suiteName: "lifekit-\(UUID().uuidString)")!
 
     func client(_ answer: @escaping @Sendable (HTTPRequest) throws -> (HTTPResponse, HTTPBody?)) -> any APIProtocol {
-        LifeConnection.client(
-            api: URL(string: "https://life.example.com")!, transport: AnsweringTransport(answer: answer), signedInBy: nil)
+        Client(
+            ClientSetup(
+                serverURL: URL(string: "https://life.example.com")!, transport: AnsweringTransport(answer: answer), signedInBy: nil))
     }
 
     @Test func aRefusalShowsTheReasonLifeGives() async throws {

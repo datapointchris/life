@@ -1,46 +1,27 @@
 import LifeKit
+import SwiftAppKit
 import SwiftUI
 
-/// The sign-in while signed out, and the two tabs once signed in, all drawn in the person's look.
+/// The sign-in while signed out, and the two tabs once signed in, all drawn in the person's look. The gate reads
+/// both tabs again when the app comes to the front, and when the day turns.
 struct RootView: View {
-    @Environment(\.scenePhase) private var scenePhase
     let screens: LifeScreens
 
     var body: some View {
         let look = screens.appearance.look
-        Group {
-            switch screens.session.state {
-            case .signedIn:
-                LifeTabs(screens: screens)
-            case .signedOut, .waitingForApproval:
-                SignInView(session: screens.session)
-            case .checking:
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(look[.primaryDarker]))
-            }
+        SignInGate(session: screens.session, refresh: { [screens] in await screens.refresh() }) {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(look[.primaryDarker]))
+        } signIn: {
+            SignInView(session: screens.session)
+        } signedIn: {
+            LifeTabs(screens: screens)
         }
         .environment(\.look, look)
         .font(look.text(TypeSize.row))
         .tint(Color(look[.accent]))
         .preferredColorScheme(look.isDark ? .dark : .light)
-        .task { [screens] in await screens.session.check() }
-        .task(id: screens.session.state) { [screens] in
-            if case .signedIn = screens.session.state {
-                await screens.refresh()
-            }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active, case .signedIn = screens.session.state {
-                Task { await screens.refresh() }
-            }
-        }
-        // Today's blocks belong to one day, so a screen left open past midnight reads the new one.
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-            if case .signedIn = screens.session.state {
-                Task { await screens.refresh() }
-            }
-        }
     }
 }
 

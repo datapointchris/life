@@ -1,4 +1,5 @@
 import LifeKit
+import SwiftAppKit
 import SwiftUI
 
 /// One row a tap checks off: the circle and the whole row take the tap, at life's touch target.

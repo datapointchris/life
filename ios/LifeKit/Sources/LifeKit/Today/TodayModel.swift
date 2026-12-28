@@ -1,7 +1,7 @@
-import AppLogin
 import Foundation
 import LifeAPI
 import Observation
+import SwiftAppKit
 
 /// The Today screen, carrying the web page's add box and its four blocks: tasks, habits, the shopping count and
 /// what is coming up. The shopping count reads the list ``ShoppingModel`` owns, so both tabs show one list.
@@ -329,10 +329,7 @@ public final class TodayModel {
     }
 
     private func describe(_ error: any Error) -> String {
-        if AppLoginError.requiresSignIn(error) {
-            onSignInEnded()
-        }
-        return FailureText.of(error)
+        FailureText.of(error, signInEnded: onSignInEnded)
     }
 }
 

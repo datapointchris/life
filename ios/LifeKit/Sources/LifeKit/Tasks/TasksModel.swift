@@ -1,7 +1,7 @@
-import AppLogin
 import Foundation
 import LifeAPI
 import Observation
+import SwiftAppKit
 
 /// Every open task, in the queue order `life tasks list` prints, each completed with a tap.
 @MainActor
@@ -76,9 +76,6 @@ public final class TasksModel {
     }
 
     private func describe(_ error: any Error) -> String {
-        if AppLoginError.requiresSignIn(error) {
-            onSignInEnded()
-        }
-        return FailureText.of(error)
+        FailureText.of(error, signInEnded: onSignInEnded)
     }
 }

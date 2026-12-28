@@ -1,7 +1,7 @@
-import AppLogin
 import Foundation
 import LifeAPI
 import Observation
+import SwiftAppKit
 
 /// The shopping list as sketch A draws it: every section in one list, a tap on a row checking its item off, and an
 /// add field at the bottom.
@@ -181,9 +181,6 @@ public final class ShoppingModel {
     }
 
     private func describe(_ error: any Error) -> String {
-        if AppLoginError.requiresSignIn(error) {
-            onSignInEnded()
-        }
-        return FailureText.of(error)
+        FailureText.of(error, signInEnded: onSignInEnded)
     }
 }

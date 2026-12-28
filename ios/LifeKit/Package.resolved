@@ -1,5 +1,5 @@
 {
-  "originHash" : "1663d4e304930a07c6172e2074fbf8e34693499b38ccc53e96dc9d09b2092eb3",
+  "originHash" : "9e44bb3cd1c7b416107701260e222b960ab96f862a058bdaa663a898ff39fd2b",
   "pins" : [
     {
       "identity" : "openapikit",
@@ -80,6 +80,14 @@
       "state" : {
         "revision" : "c97e0f0187d95542b4a254f5bb4dc67f43bf73c9",
         "version" : "1.4.0"
+      }
+    },
+    {
+      "identity" : "swiftappkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/datapointchris/swiftappkit",
+      "state" : {
+        "revision" : "5e896bdefb5378209cbf5b3bb429635d6ebc9cca"
       }
     },
     {

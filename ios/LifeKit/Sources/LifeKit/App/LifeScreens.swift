@@ -2,6 +2,7 @@ import AppLogin
 import Foundation
 import LifeAPI
 import Observation
+import SwiftAppKit
 
 /// Every screen's model over one sign-in, sharing one undo bar, and the reads that refresh them together.
 @MainActor
@@ -14,8 +15,11 @@ public final class LifeScreens {
     public let tasks: TasksModel
     public let undo: UndoSlot
 
-    public convenience init(connection: LifeConnection, lastReads: LastReads = .inApplicationSupport(), choices: UserDefaults = .standard) {
-        self.init(login: connection.login, api: connection.api, lastReads: lastReads, choices: choices)
+    /// The product name the sign-in derives its client id from, so the app signs in as `life-cli-iphone`.
+    public static let product = "life"
+
+    public convenience init(connection: APIConnection, lastReads: LastReads = .inApplicationSupport(), choices: UserDefaults = .standard) {
+        self.init(login: connection.login, api: Client(connection.client), lastReads: lastReads, choices: choices)
     }
 
     public init(login: Login, api: any APIProtocol, lastReads: LastReads, choices: UserDefaults) {

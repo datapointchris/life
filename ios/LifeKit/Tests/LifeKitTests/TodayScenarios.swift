@@ -1,6 +1,7 @@
 import Foundation
 import LifeAPI
 import LifeKit
+import SwiftAppKit
 import Testing
 
 @MainActor
@@ -107,7 +108,7 @@ struct TodayScenarios {
     }
 
     @Test func comingUpMergesCountdownsAndEventsByWhenTheyFall() async throws {
-        let transcoder = LifeDateTranscoder()
+        let transcoder = RFC3339DateTranscoder()
         await api.set(
             countdowns: [
                 Countdown(dueDate: "2026-12-30", id: 1, name: "Renew passport"),

@@ -3,6 +3,7 @@ import HTTPTypes
 import LifeAPI
 import LifeKit
 import OpenAPIRuntime
+import SwiftAppKit
 
 /// life's API as the scenarios need it: its lists held in memory, each operation answering as the document says.
 actor FakeLifeAPI: APIProtocol {

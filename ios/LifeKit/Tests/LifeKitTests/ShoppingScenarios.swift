@@ -1,5 +1,6 @@
 import Foundation
 import LifeKit
+import SwiftAppKit
 import Testing
 
 @MainActor
