@@ -98,5 +98,5 @@ DerivedData/
 .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
 .netrc
 /ios/*.xcodeproj
-# LifeKit is a package inside the app's directory, so its own swift build writes here.
 /ios/LifeKit/.build
+/ios/LifeKit/Packages
