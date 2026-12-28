@@ -309,9 +309,9 @@ Every new API endpoint group **must** include a seeder script. No exceptions.
    a handler that awaits and then blocks.
 11. **Run `task api-spec-write` and commit `openapi.json`.** The phone app's
    client is generated from that file. CI's `OpenAPI document` job fails where
-   the file is stale. It also fails where oasdiff reads a breaking change
-   against the base, because an installed app keeps calling the routes it was
-   built with. `tools/go.mod` pins oasdiff, apart from the CLI's module.
+   the file is stale. forge's `openapi-breaking` hook fails where oasdiff reads
+   a breaking change against the base, at each commit and in CI's hooks job.
+   Each installed app keeps calling the routes that it was built to call.
 
 ### Adding a Vue Page
 

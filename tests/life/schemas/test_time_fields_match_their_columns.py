@@ -72,7 +72,7 @@ def cases_of(kind: str) -> list[tuple[str, str]]:
 
 
 def test_the_walk_reaches_every_kind():
-    assert len(cases_of('moment')) >= 5, 'too few moment fields to be reading the schemas'
+    assert len(cases_of('moment')) >= 4, 'too few moment fields to be reading the schemas'
     assert len(cases_of('day')) >= 20, 'too few day fields to be reading the schemas'
     assert len(cases_of('wall_clock')) >= 2, 'the event date is missing from the walk'
 

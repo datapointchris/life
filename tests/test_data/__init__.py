@@ -10,7 +10,6 @@ from tests.test_data import durations
 from tests.test_data import events
 from tests.test_data import habitcategories
 from tests.test_data import money_wasted
-from tests.test_data import patterns
 from tests.test_data import recipes
 from tests.test_data import shopping
 from tests.test_data import strains
@@ -27,7 +26,6 @@ __all__ = [
     # 'boxitems' - now inserted via Box.items relationship
     'cooking_techniques',
     'countdowns',
-    'patterns',
     'durations',
     # 'duration_notes' - inserted via Duration.duration_notes relationship
     'events',

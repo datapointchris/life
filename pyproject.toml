@@ -92,7 +92,6 @@ diagrams = "mkdocs_plugins.diagrams:DiagramGeneratorPlugin"
 [dependency-groups]
 dev = [
   # Development tools and linting
-  "bandit>=1.7.8",
   "coverage>=7.5.0",
   "deptry>=0.16.1",
   "djlint>=1.36.4",
@@ -148,20 +147,6 @@ test = [
 
 
 # ---------- Configurations ---------- #
-
-
-[tool.bandit]
-exclude_dirs = [
-  ".git",
-  ".gitsecret",
-  ".mypy_cache",
-  ".pytest_cache",
-  ".ruff_cache",
-  ".venv",
-  "tests",
-  "scripts",
-]
-skips = ["B113", "B311", "B404", "B603"]
 
 
 [tool.codespell]
@@ -314,7 +299,7 @@ project = "life"
 [tool.devstats.capture]
 hooks = [
     # Python
-    "ruff_check", "ruff_format", "mypy", "bandit", "codespell", "refurb", "pyupgrade",
+    "ruff_check", "ruff_format", "mypy", "codespell", "refurb", "pyupgrade",
     # Shell
     "shellcheck",
     # Markup & templates

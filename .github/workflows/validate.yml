@@ -1,4 +1,4 @@
-# forge-toolchain: 82
+# forge-toolchain: 84
 name: CI
 
 # A pull request's run tests the pull request merged into its base. Its
@@ -28,7 +28,7 @@ jobs:
   # The shared workflow runs forge's CI blocks for the stacks and components
   # named here, at the release the toolchain declaration pins.
   validate:
-    uses: datapointchris/reusable-workflows/.github/workflows/validate-stacks.yml@v1.16.0
+    uses: datapointchris/reusable-workflows/.github/workflows/validate-stacks.yml@v1.18.0
     permissions:
       actions: write
       contents: read
@@ -36,7 +36,7 @@ jobs:
     with:
       stacks: '["python","go","vue","swift","docker","terraform"]'
       components: '{"docker":[{"dir":"."}],"go":[{"dir":"cli"}],"python":[{"dir":"."}],"swift":[{"dir":"ios","runs-on":["xcode-27"]},{"dir":"ios/LifeKit","runs-on":["xcode-27"]},{"dir":"ios/LifeKit"}],"terraform":[{"dir":"."}],"vue":[{"dir":"web"}]}'
-      hooks: '["check-yaml","check-toml","check-json","end-of-file-fixer","trailing-whitespace","check-executables-have-shebangs","check-shebang-scripts-are-executable","check-added-large-files","check-merge-conflict","mixed-line-ending","check-case-conflict","detect-private-key","gitleaks","check-json5","markdownlint","shellcheck","shfmt","bats","codespell","uv-lock","ruff-format","ruff-check","mypy","gofumpt","golangci-lint","go-vet-repo-mod","go-build-repo-mod","go-mod-tidy-repo","swift-format","vue-eslint","vue-prettier","vue-typecheck","hadolint","docker-compose-config","docker-compose-projects","jactionlint","terraform_validate","terraform_fmt","tflint","terraform-docs","sqlfluff-lint","kubernetes-manifests","code-sync","validate-html","validate-markdown-links"]'
+      hooks: '["check-yaml","check-toml","check-json","end-of-file-fixer","trailing-whitespace","check-executables-have-shebangs","check-shebang-scripts-are-executable","check-added-large-files","check-merge-conflict","mixed-line-ending","check-case-conflict","detect-private-key","gitleaks","check-json5","markdownlint","shellcheck","shfmt","bats","codespell","uv-lock","ruff-format","ruff-check","mypy","gofumpt","golangci-lint","go-vet-repo-mod","go-build-repo-mod","go-mod-tidy-repo","swift-format","vue-eslint","vue-prettier","vue-typecheck","hadolint","docker-compose-config","docker-compose-projects","jactionlint","terraform_validate","terraform_fmt","tflint","terraform-docs","sqlfluff-lint","kubernetes-manifests","openapi-breaking","code-sync","validate-html","validate-markdown-links"]'
       uv-python: "3.14"
       runs-on: '["ubuntu-26.04"]'
 
@@ -297,10 +297,10 @@ jobs:
         if: always()
         run: ./ops/lifeops testing stop
 
-  # Each phone app's client is generated from openapi.json, and an installed
-  # app keeps calling the routes it was built with. So this job fails where the
-  # committed document is stale, and where the document breaks a route that the
-  # base served.
+  # Each phone app's client is generated from openapi.json. So this job fails
+  # where the committed document is stale. An installed app keeps calling the
+  # routes it was built with, so forge's openapi-breaking hook refuses a
+  # document that breaks a route the base served.
   openapi-document:
     # forge guard: the job's own condition is the last term
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-passed.outputs.passed != 'true' }}
@@ -318,42 +318,6 @@ jobs:
 
       - name: Refuse a stale openapi.json
         run: uv run python -m scripts.write_openapi_document --check
-
-      - name: Install the Go tools/go.mod names
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: tools/go.mod
-          cache-dependency-path: tools/go.sum
-
-      # BASE is the base of the pull request, or the commit before the push. A
-      # branch's first push names none, so the newest app release stands in.
-      # The checkout is shallow, so the base is fetched, and a failed fetch
-      # fails the step rather than skipping the check. Only a base that holds
-      # no openapi.json has nothing to compare. The phone app's client names
-      # each request function after its operation id, so the severity levels
-      # raise a renamed operation id to an error.
-      - name: Refuse a change to openapi.json that breaks an installed app
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          set -o pipefail
-          if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then
-            BASE=$(git ls-remote --tags --refs origin 'refs/tags/v*' | cut -f2 | sort -V | sed -n '$s|^refs/tags/||p')
-            if [ -z "$BASE" ]; then
-              echo "::notice::no release exists yet, so no breaking change is checked"
-              exit 0
-            fi
-            git fetch --quiet --no-tags --depth=1 origin "refs/tags/$BASE:refs/tags/$BASE"
-          else
-            git fetch --quiet --no-tags --depth=1 origin "$BASE"
-          fi
-          if ! git cat-file -e "$BASE:openapi.json" 2>/dev/null; then
-            echo "::notice::$BASE holds no openapi.json, so no breaking change is checked"
-            exit 0
-          fi
-          git show "$BASE:openapi.json" >"$RUNNER_TEMP/base-openapi.json"
-          go -C tools tool oasdiff breaking --fail-on ERR --severity-levels "$GITHUB_WORKSPACE/tools/oasdiff-severity-levels" \
-            "$RUNNER_TEMP/base-openapi.json" "$GITHUB_WORKSPACE/openapi.json"
 
   # Dev and test bind-mount the source, so neither exercises the COPY in the
   # production stage. These two calls build both images as release.yml's calls

@@ -39,7 +39,6 @@ LIMITED_READS = [
     ('/habits', 'habitcategories'),
     ('/habits/categories', 'habitcategories'),
     ('/habits/completed', 'habitcategories'),
-    ('/patterns', 'patterns'),
     ('/recipes', 'recipes'),
     ('/recipes/cooking-techniques', 'cooking_techniques'),
     ('/shopping/items', 'shopping_sections'),

@@ -12,7 +12,6 @@ from life.api.endpoints import habits
 from life.api.endpoints import home
 from life.api.endpoints import money_wasted
 from life.api.endpoints import overview
-from life.api.endpoints import patterns
 from life.api.endpoints import recipes
 from life.api.endpoints import shopping
 from life.api.endpoints import strains
@@ -34,7 +33,6 @@ __all__ = [
     'home',
     'money_wasted',
     'overview',
-    'patterns',
     'recipes',
     'shopping',
     'strains',

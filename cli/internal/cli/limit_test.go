@@ -56,7 +56,6 @@ func TestEveryListCommandTakesLimit(t *testing.T) {
 		{"countdowns", "list"},
 		{"events", "list"},
 		{"habits", "list"},
-		{"patterns", "list"},
 		{"recipes", "list"},
 		{"shopping", "list"},
 		{"shopping", "history"},
