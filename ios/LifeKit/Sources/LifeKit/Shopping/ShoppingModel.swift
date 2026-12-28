@@ -86,6 +86,11 @@ public final class ShoppingModel {
         !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !adding
     }
 
+    /// Drops the list this model holds, once the session has cleared the kept lists.
+    public func forgetKeptLists() {
+        list = ShownList()
+    }
+
     public func read() async {
         do {
             async let sections = api.shoppingSections()

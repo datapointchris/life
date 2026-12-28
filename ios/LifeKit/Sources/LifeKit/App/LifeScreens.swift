@@ -40,6 +40,12 @@ public final class LifeScreens {
         today.onSignInEnded = ended
         shopping.onSignInEnded = ended
         tasks.onSignInEnded = ended
+        session.onKeptListsCleared = { [appearance, shopping, today = self.today, tasks = self.tasks] in
+            appearance.forgetKeptLists()
+            today.forgetKeptLists()
+            shopping.forgetKeptLists()
+            tasks.forgetKeptLists()
+        }
     }
 
     /// Reads the preferences first, because Today reads its day in the zone they name, then both tabs at once.

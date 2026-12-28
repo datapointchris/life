@@ -12,7 +12,7 @@ packages:
   # The screens name SwiftAppKit's types, so the app links it beside LifeKit, at the revision LifeKit's manifest names.
   swiftappkit:
     url: https://github.com/datapointchris/swiftappkit
-    revision: 5e896bdefb5378209cbf5b3bb429635d6ebc9cca
+    revision: cc115a90072089981f565d9fb1db85dc5082050a
 settings:
   base:
     SWIFT_VERSION: "6.0"

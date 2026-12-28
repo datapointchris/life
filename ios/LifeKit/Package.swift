@@ -19,7 +19,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
         .package(url: "https://github.com/datapointchris/swiftapplogin", exact: "0.1.0"),
         // project.yml names the same revision, because the app target imports SwiftAppKit too.
-        .package(url: "https://github.com/datapointchris/swiftappkit", revision: "5e896bdefb5378209cbf5b3bb429635d6ebc9cca"),
+        .package(url: "https://github.com/datapointchris/swiftappkit", revision: "cc115a90072089981f565d9fb1db85dc5082050a"),
     ],
     targets: [
         // The client generates from openapi.json, a link to the one at the repo's root, and the config beside it.

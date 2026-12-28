@@ -44,6 +44,13 @@ public final class AppearanceModel {
         calendar = PersonCalendar(zone: kept?.timezone.flatMap(TimeZone.init(identifier:)) ?? .current)
     }
 
+    /// Goes back to the default look and the phone's zone, once the session has cleared the kept preferences.
+    public func forgetKeptLists() {
+        look = catalog.look(for: LookPreferences())
+        calendar = PersonCalendar(zone: .current)
+        failure = nil
+    }
+
     public func read() async {
         do {
             let preferences = try Self.preferences(in: try await api.person().preferences)

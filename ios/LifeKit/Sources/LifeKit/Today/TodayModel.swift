@@ -153,6 +153,14 @@ public final class TodayModel {
 
     // MARK: Reading
 
+    /// Drops every block's list and the categories, once the session has cleared the kept lists.
+    public func forgetKeptLists() {
+        tasks = ShownList()
+        habits = ShownList()
+        comingUp = ShownList()
+        categories = []
+    }
+
     /// Reads every block but shopping at once, whose list ``LifeScreens/refresh()`` reads beside it. A block whose
     /// read fails keeps the list it read last, with the failure beside it.
     public func read() async {

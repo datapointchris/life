@@ -30,6 +30,11 @@ public final class TasksModel {
 
     public var tasks: [LifeTask] { list.value ?? [] }
 
+    /// Drops the list this model holds, once the session has cleared the kept lists.
+    public func forgetKeptLists() {
+        list = ShownList()
+    }
+
     public func read() async {
         do {
             list.last = LastRead(value: try await api.openTasks(), readAt: now())
