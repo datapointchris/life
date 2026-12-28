@@ -14,8 +14,8 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
-    # The API the app signs in to and calls. Point it at a dev stack with LIFE_API_URL=http://127.0.0.1:5173 on the
-    # xcodebuild command line.
+    # The API the app signs in to and calls. The sign-in finds its issuer in the API's
+    # /.well-known/oauth-protected-resource, so another address works only where that deployment serves the metadata.
     LIFE_API_URL: https://life.ichrisbirch.com
 targets:
   Life:
