@@ -97,9 +97,11 @@ How the two streams behave:
   `cli/internal/cli/update.go` for `life update`, and `release_tag_prefix` on
   dotfiles' `life` entry in `install/packages.yml`.
 
-## Deploy MkDocs Workflow
+## Deploy Docs Workflow
 
-Builds and deploys documentation to GitHub Pages.
+Builds the documentation and uploads it as the `site` artifact. On `main`, the
+docs hub pulls that artifact and serves it at `https://docs.ichrisbirch.com/life/`.
+Nothing publishes to GitHub Pages.
 
 ### Trigger Conditions
 
