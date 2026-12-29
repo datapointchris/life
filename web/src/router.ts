@@ -1,5 +1,6 @@
 import { START_LOCATION, createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { isPhoneViewport } from '@/composables/usePhoneViewport'
+import { recoverFromMissingChunk } from '@/utils/missingChunk'
 import { traceNavigations } from '@/utils/telemetry'
 
 const routes: RouteRecordRaw[] = [
@@ -282,6 +283,12 @@ router.beforeEach((to, from) => {
 router.beforeEach((to) => {
   const title = to.meta.title as string
   document.title = title ? `${title} | Life` : 'Life'
+})
+
+// A deploy removes the chunks an open tab's release names, so a page that tab
+// has not loaded yet fails to import until the tab loads the new release.
+router.onError((error, to) => {
+  recoverFromMissingChunk(error, to)
 })
 
 export default router
