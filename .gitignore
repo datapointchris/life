@@ -18,7 +18,11 @@ venv/
 .coverage
 .coverage.*
 htmlcov/
-.test-reports/
+# The test stack bind-mounts .test-reports, so every checkout holds it. Docker
+# would otherwise create it as root, and the suite run as the caller could not
+# write its report there.
+.test-reports/*
+!.test-reports/.gitkeep
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
