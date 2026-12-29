@@ -259,6 +259,22 @@ select = [
 ignore = [
     "SIM108",  # ternary operator — often less readable
 ]
+# A third-party page is fetched only through get_page in
+# life/services/outbound_http.py, because sites behind bot protection refuse a
+# plain HTTP client. banned-api below refuses an HTTP client imported anywhere
+# else, and per-file-ignores names each file allowed one, each by itself.
+extend-select = ["TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"aiohttp".msg = "Fetch a page through life.services.outbound_http.get_page."
+"curl_cffi".msg = "Fetch a page through life.services.outbound_http.get_page."
+"http.client".msg = "Fetch a page through life.services.outbound_http.get_page."
+"httpx".msg = "Fetch a page through life.services.outbound_http.get_page."
+"httpx2".msg = "Fetch a page through life.services.outbound_http.get_page."
+"pycurl".msg = "Fetch a page through life.services.outbound_http.get_page."
+"requests".msg = "Fetch a page through life.services.outbound_http.get_page."
+"urllib.request".msg = "Fetch a page through life.services.outbound_http.get_page."
+"urllib3".msg = "Fetch a page through life.services.outbound_http.get_page."
 
 # B008 flags call-in-default-argument, which is how FastAPI declares dependencies
 [tool.ruff.lint.flake8-bugbear]
@@ -275,6 +291,14 @@ force-single-line = true
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
 "env.py" = ["F401"]
+"life/services/outbound_http.py" = ["TID251"]  # the door itself
+"life/services/ypl_client.py" = ["TID251"]  # the deployment's own ypl service, not a third-party page
+"scripts/pre_commit_validations/validate_html.py" = ["TID251"]  # reads the local dev server's pages
+"tests/util.py" = ["TID251"]  # reads a test client's response
+"tests/utils/fake_ypl.py" = ["TID251"]  # a mock transport standing in for ypl
+"tests/utils/test_show_status_and_response.py" = ["TID251"]  # builds responses for the helper under test
+"tests/web/test_caddyfile_routes.py" = ["TID251"]  # requests the web container's Caddy started by the test
+"tests/life/api/test_blocking_calls_stay_off_the_event_loop.py" = ["TID251"]  # calls the app through an ASGI transport
 
 [tool.ruff.lint.flake8-import-conventions]
 banned-from = ["datetime", "pyspark.sql.functions", "pyspark.sql.types"]

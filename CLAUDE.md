@@ -90,9 +90,10 @@ Two callers are deliberately outside `get_page`, because neither fetches a
 third-party page. pyapiauth, outside `life/`, reads the identity provider's
 discovery document and keys with its own client. The ypl client
 talks to the deployment's own service as a client of its own.
-`tests/life/services/test_outbound_http_is_the_only_http_client.py`
-fails on an HTTP client imported anywhere else in `life/`, naming the file and
-line; a new exception goes in its `ALLOWED` with the reason.
+ruff's `TID251` refuses an HTTP client imported anywhere else in the repo,
+naming the file and line. `pyproject.toml` lists the clients under
+`flake8-tidy-imports.banned-api`. A new exception goes under `per-file-ignores`
+as its own file, with the reason beside it.
 
 One subprocess is sanctioned: the Claude Code CLI that `claude-agent-sdk`
 starts for each call from `ai/assistants/anthropic.py`.
