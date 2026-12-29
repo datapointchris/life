@@ -76,7 +76,7 @@
       <section class="cooking-technique-detail__section">
         <h2>Technique</h2>
         <div
-          class="cooking-technique-detail__body markdown-body"
+          class="cooking-technique-detail__body prose"
           data-testid="cooking-technique-detail-body"
           v-html="renderedBody"
         ></div>
@@ -88,7 +88,7 @@
       >
         <h2>Why It Works</h2>
         <div
-          class="markdown-body"
+          class="prose"
           v-html="renderedWhy"
         ></div>
       </section>
@@ -99,7 +99,7 @@
       >
         <h2>Common Pitfalls</h2>
         <div
-          class="markdown-body"
+          class="prose"
           v-html="renderedPitfalls"
         ></div>
       </section>

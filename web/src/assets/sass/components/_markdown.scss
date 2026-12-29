@@ -1,7 +1,12 @@
 // Rendered markdown, from `renderMarkdown` through `v-html`. Global because
 // v-html content carries no scoped attribute, and here rather than in a view so
 // it exists on every page that renders markdown, not only after one has loaded.
-.markdown-body {
+// A line of about 68 characters with 1.7 leading is the readable measure for
+// long text, while the rest of the page keeps body copy's leading.
+.prose {
+  max-width: 68ch;
+  line-height: 1.7;
+
   h2 {
     margin-top: var(--space-m);
     margin-bottom: var(--space-xs);
@@ -14,7 +19,6 @@
 
   p {
     margin-bottom: var(--space-s);
-    line-height: 1.6;
   }
 
   p:last-child {
@@ -29,7 +33,6 @@
 
   li {
     margin-bottom: var(--space-3xs);
-    line-height: 1.6;
   }
 
   code {
