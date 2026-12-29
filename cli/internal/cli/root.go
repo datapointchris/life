@@ -13,9 +13,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// version is overridden at build time via -ldflags.
-var version = "dev"
-
 // noInput is bound to the persistent --no-input flag, which forces the
 // non-interactive path from a terminal. Package-level because every destructive
 // verb consults it through confirm; pflag rewrites it to the default on each
@@ -113,7 +110,7 @@ func NewRootCommand() *cobra.Command {
 			"  life tasks list --limit 5\n" +
 			"  life habits complete 5\n" +
 			"  life tasks create --name \"Renew registration\" --category chore --window-days 14",
-		Version:       version,
+		Version:       buildVersion(),
 		SilenceUsage:  true, // usage is shown deliberately, not on every runtime error
 		SilenceErrors: true, // Execute prints errors itself, to stderr
 		// ArbitraryArgs lets an unknown top-level command (`life nope`) reach the

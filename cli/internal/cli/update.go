@@ -34,7 +34,7 @@ func updateConfig() goselfupdate.Config {
 		Owner:     owner,
 		Repo:      repo,
 		Binary:    "life",
-		Version:   version,
+		Version:   buildVersion(),
 		TagPrefix: "cli/",
 		// Lazy: Execute builds this config on every invocation, and an eager
 		// githubToken() would run `gh auth token` before every command, even
