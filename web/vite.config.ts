@@ -18,9 +18,14 @@ const toTheApi: ProxyOptions = {
 export default defineConfig({
   plugins: [vue()],
   resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-    },
+    alias: [
+      { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      // vuedraggable's package entry is a prebuilt UMD bundle with its own copy of
+      // SortableJS and polyfills, which the build can neither split nor trim. Its
+      // ES source imports sortablejs and vue as modules instead. The pattern matches
+      // the bare name only, so the replacement path is not aliased again.
+      { find: /^vuedraggable$/, replacement: 'vuedraggable/src/vuedraggable.js' },
+    ],
   },
   css: {
     preprocessorOptions: {
