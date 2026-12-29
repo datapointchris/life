@@ -51,7 +51,7 @@ class TestRadonRunner:
                     MagicMock(returncode=0, communicate=MagicMock(return_value=(mi_output, ''))),
                 ]
 
-                event = run('master', 'life', tmpdir)
+                event = run('master', 'life', tmpdir, cache_path=Path(tmpdir) / 'radon-cache.json')
 
                 assert event is not None
                 assert isinstance(event, RadonCollectEvent)

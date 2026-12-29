@@ -3,24 +3,61 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
+import os
 import subprocess  # nosec B404
 import time
 from contextlib import suppress
+from importlib.metadata import version
+from pathlib import Path
 
 from stats.collectors.walk import iter_files
+from stats.config import load_config
 from stats.schemas.collectors.radon import FileComplexity
 from stats.schemas.collectors.radon import FunctionComplexity
 from stats.schemas.collectors.radon import RadonCollectEvent
 
+RADON_FLAGS = ('-j',)
+CACHE_FILE = 'radon-cache.json'
+
 
 def start_radon(subcommand: str, python_files: list[str]) -> subprocess.Popen[str]:
     return subprocess.Popen(  # nosec B603 B607
-        ['uv', 'run', 'radon', subcommand, '-j', *python_files],
+        ['uv', 'run', 'radon', subcommand, *RADON_FLAGS, *python_files],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
     )
+
+
+def cache_key(content: bytes, radon_version: str) -> str:
+    """Key a file's radon result by everything radon's answer depends on.
+
+    Radon reads the working-tree file, so the key is the file's bytes rather
+    than its path or its committed blob. The radon version and its flags are in
+    the key too, because either can change the answer for the same bytes.
+    """
+    digest = hashlib.sha256()
+    digest.update(f'{radon_version}\0{" ".join(RADON_FLAGS)}\0'.encode())
+    digest.update(content)
+    return digest.hexdigest()
+
+
+def read_cache(path: Path) -> dict[str, dict]:
+    with suppress(OSError, json.JSONDecodeError):
+        cached = json.loads(path.read_text())
+        if isinstance(cached, dict):
+            return cached
+    return {}
+
+
+def write_cache(path: Path, entries: dict[str, dict]) -> None:
+    """Replace the cache in one rename, so a killed collect leaves the previous cache whole."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(f'{path.name}.{os.getpid()}.tmp')
+    partial.write_text(json.dumps(entries))
+    partial.replace(path)
 
 
 def read_json(process: subprocess.Popen[str]) -> dict:
@@ -32,13 +69,18 @@ def read_json(process: subprocess.Popen[str]) -> dict:
     return {}
 
 
-def run(branch: str, project: str, root_path: str = '.') -> RadonCollectEvent | None:
+def run(branch: str, project: str, root_path: str = '.', cache_path: Path | None = None) -> RadonCollectEvent | None:
     """Collect code complexity metrics using radon.
+
+    Radon runs only on the files whose key the cache does not hold, so a commit
+    pays for the files it changed rather than for the whole tree.
 
     Args:
         branch: Current git branch
         project: Project name
         root_path: Root path to analyze (default: current directory)
+        cache_path: File holding each file's radon result by its key (default:
+            radon-cache.json in the devstats data dir)
 
     Returns:
         RadonCollectEvent with complexity metrics, or None if radon fails
@@ -52,12 +94,34 @@ def run(branch: str, project: str, root_path: str = '.') -> RadonCollectEvent | 
     if not python_files:
         return None
 
-    # Both passes parse the same files and neither needs the other's output, so
-    # they run concurrently — radon's own parse is the whole cost here.
-    cc_process = start_radon('cc', python_files)
-    mi_process = start_radon('mi', python_files)
-    cc_data = read_json(cc_process)
-    mi_data = read_json(mi_process)
+    if cache_path is None:
+        cache_path = Path(load_config()['data_dir']) / CACHE_FILE
+    radon_version = version('radon')
+    keys = {filepath: cache_key(Path(filepath).read_bytes(), radon_version) for filepath in python_files}
+    cached = read_cache(cache_path)
+    misses = [filepath for filepath in python_files if keys[filepath] not in cached]
+
+    if misses:
+        # Both passes parse the same files and neither needs the other's output,
+        # so they run concurrently — radon's own parse is the whole cost here.
+        cc_process = start_radon('cc', misses)
+        mi_process = start_radon('mi', misses)
+        cc_fresh = read_json(cc_process)
+        mi_fresh = read_json(mi_process)
+        # Radon's JSON leaves out a file it found nothing in, so after both
+        # passes answered, a missing file's result is the empty one. A pass
+        # that failed answered nothing, and its files are read again next time.
+        if cc_fresh and mi_fresh:
+            for filepath in misses:
+                cached[keys[filepath]] = {'cc': cc_fresh.get(filepath, []), 'mi': mi_fresh.get(filepath, {})}
+
+    current_keys = set(keys.values())
+    kept = {key: entry for key, entry in cached.items() if key in current_keys}
+    if misses or len(kept) != len(cached):
+        write_cache(cache_path, kept)
+
+    cc_data = {filepath: kept[keys[filepath]]['cc'] for filepath in python_files if keys[filepath] in kept}
+    mi_data = {filepath: kept[keys[filepath]]['mi'] for filepath in python_files if keys[filepath] in kept}
 
     # Combine into file complexity records
     files: list[FileComplexity] = []
