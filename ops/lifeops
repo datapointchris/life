@@ -34,8 +34,11 @@ PROD_APP_URL="$(life_service_url prod app)"
 # Each checkout runs its own test stack, named for the checkout's path.
 source "$LIFE_HOME/ops/lib/test-project-name.sh"
 
+# A caller that started this checkout's test stack under a project name of its
+# own, with `docker compose up` run directly, names it here. Every verb then
+# drives that stack.
 # Exported for ops/health-check.sh and ops/log_viewer.py.
-LIFE_TEST_PROJECT="$(life_test_project_name "$LIFE_HOME")"
+LIFE_TEST_PROJECT="${LIFE_TEST_PROJECT:-$(life_test_project_name "$LIFE_HOME")}"
 export LIFE_TEST_PROJECT
 
 # Docker compose commands. The dev and test stacks each stand alone in their
