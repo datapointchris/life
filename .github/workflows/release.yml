@@ -102,8 +102,9 @@ jobs:
   # names one image. publish-manifests reads each image back by that tag, and
   # tags it with the app's version as well.
   #
-  # validate.yml's production-build calls image-build.yml for the same two
-  # images, and fails until its calls match the two here.
+  # validate.yml builds the same two images through image-build.yml: the API
+  # image in production-build's own call, and the web image in the shared
+  # image-build job. Its production-build fails until it builds the two here.
   images-published:
     name: Find which images are already published
     runs-on: ubuntu-26.04

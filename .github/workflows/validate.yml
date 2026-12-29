@@ -1,4 +1,4 @@
-# forge-toolchain: 84
+# forge-toolchain: 85
 name: CI
 
 # A pull request's run tests the pull request merged into its base. Its
@@ -28,15 +28,18 @@ jobs:
   # The shared workflow runs forge's CI blocks for the stacks and components
   # named here, at the release the toolchain declaration pins.
   validate:
-    uses: datapointchris/reusable-workflows/.github/workflows/validate-stacks.yml@v1.18.0
+    uses: datapointchris/reusable-workflows/.github/workflows/validate-stacks.yml@v1.19.0
     permissions:
       actions: write
       contents: read
       id-token: write
+      packages: read
     with:
       stacks: '["python","go","vue","swift","docker","terraform"]'
       components: '{"docker":[{"dir":"."}],"go":[{"dir":"cli"}],"python":[{"dir":"."}],"swift":[{"dir":"ios","runs-on":["xcode-27"]},{"dir":"ios/LifeKit","runs-on":["xcode-27"]},{"dir":"ios/LifeKit"}],"terraform":[{"dir":"."}],"vue":[{"dir":"web"}]}'
       hooks: '["check-yaml","check-toml","check-json","end-of-file-fixer","trailing-whitespace","check-executables-have-shebangs","check-shebang-scripts-are-executable","check-added-large-files","check-merge-conflict","mixed-line-ending","check-case-conflict","detect-private-key","gitleaks","check-json5","markdownlint","shellcheck","shfmt","bats","codespell","uv-lock","ruff-format","ruff-check","mypy","gofumpt","golangci-lint","go-vet-repo-mod","go-build-repo-mod","go-mod-tidy-repo","swift-format","vue-eslint","vue-prettier","vue-typecheck","hadolint","docker-compose-config","docker-compose-projects","jactionlint","terraform_validate","terraform_fmt","tflint","terraform-docs","sqlfluff-lint","kubernetes-manifests","openapi-breaking","code-sync","validate-html","validate-markdown-links"]'
+      stack-smoke: '{"compose-file":"docker-compose.test.yml","env-files":"tests/testing.env","command":"LIFE_TEST_PROJECT=$(docker compose config --format json | jq -er .name) && export LIFE_TEST_PROJECT && ./ops/lifeops testing db init && ./ops/lifeops test e2e"}'
+      image-builds: '[{"image":"ghcr.io/${{ github.repository_owner }}/life-web","context":"web","file":"web/Dockerfile"}]'
       uv-python: "3.14"
       runs-on: '["ubuntu-26.04"]'
 
@@ -235,67 +238,17 @@ jobs:
 
 # > custom:after:all - Stack-level gates
 #
-# Two gates no generated block covers: the E2E suite and the production
-# images, whose builds are jobs of their own. The generated vue job runs eslint,
-# `npm run build` (`vue-tsc -b && vite build`) and the vitest suite through
-# `npm run test:unit`, and nothing here repeats them.
+# Two gates no generated block covers: the committed OpenAPI document, and the
+# production API image started as its pod starts. The generated vue job runs
+# eslint, `npm run build` (`vue-tsc -b && vite build`) and the vitest suite
+# through `npm run test:unit`, and nothing here repeats them. The shared
+# stack-smoke job runs the E2E suite in the test stack, and the shared
+# image-build job builds the web image.
 #
 # These are jobs rather than steps appended to a component's own job. A
 # custom:after:<component> section is read as far as the next `# generated:`
 # marker, which sits below the following job's header — so an after: block on
 # any component but the last swallows that header and forge emits it twice.
-
-  e2e:
-    # forge guard: the job's own condition is the last term
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-passed.outputs.passed != 'true' }}
-    needs: already-passed
-    name: Playwright E2E
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
-        with:
-          version: "latest"
-
-      # The same commands as a workstation: the stack builds, starts and
-      # initializes its database, and the browser runs inside the stack's web
-      # container, whose image carries Node and Chromium.
-      - name: Start test stack
-        run: ./ops/lifeops testing start
-
-      - name: Run the E2E suite
-        run: ./ops/lifeops test e2e
-
-      # This and the upload run on a pass too. A test that fails and then passes
-      # on retry leaves the job green, and its retry trace is the only record of
-      # what the first attempt waited on.
-      - name: Save the stack's logs
-        if: always()
-        run: |
-          mkdir -p web/test-results
-          source ops/lib/test-project-name.sh
-          docker compose --env-file tests/testing.env -f docker-compose.test.yml \
-            --project-name "$(life_test_project_name "$PWD")" logs --no-color --timestamps > web/test-results/stack.log
-
-      # The reporters are list and JSON, so no HTML report exists. The evidence
-      # is test-results/ (first-retry traces, screenshots, page snapshots, the
-      # stack's logs) and the JSON report, which sits in a dot-directory the
-      # action skips unless told otherwise.
-      - name: Upload Playwright evidence
-        uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: playwright-evidence
-          path: |
-            web/test-results/
-            .test-reports/playwright-report.json
-          include-hidden-files: true
-          retention-days: 7
-
-      - name: Stop test stack
-        if: always()
-        run: ./ops/lifeops testing stop
 
   # Each phone app's client is generated from openapi.json. So this job fails
   # where the committed document is stale. An installed app keeps calling the
@@ -320,11 +273,12 @@ jobs:
         run: uv run python -m scripts.write_openapi_document --check
 
   # Dev and test bind-mount the source, so neither exercises the COPY in the
-  # production stage. These two calls build both images as release.yml's calls
-  # do, reading the layers its pushes cached in ghcr.io. production-build then
+  # production stage. This call builds the API image as release.yml's call
+  # does, reading the layers its pushes cached in ghcr.io. production-build then
   # starts the API on deploy/app/api.yaml's command, read-only root and
   # writable directories. So a build that only breaks there fails here rather
-  # than in Flux's rollout.
+  # than in Flux's rollout. The shared image-build job builds the web image,
+  # which no job here loads.
   #
   # The API image is built on a runner of its own, so it reaches
   # production-build as the artifact image-build.yml uploads.
@@ -346,28 +300,10 @@ jobs:
       upload-image: true
       runs-on: '"ubuntu-26.04"'
 
-  # Telemetry build args change what the bundle posts to, never whether it
-  # builds. So this build passes none, and keeps no image.
-  production-build-web-image:
-    # forge guard: the job's own condition is the last term
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-passed.outputs.passed != 'true' }}
-    needs: already-passed
-    name: Build the production web image
-    uses: datapointchris/reusable-workflows/.github/workflows/image-build.yml@v1
-    permissions:
-      contents: read
-      packages: read
-    with:
-      image: ghcr.io/${{ github.repository_owner }}/life-web
-      tags: type=raw,value=production-build
-      context: web
-      file: web/Dockerfile
-      runs-on: '"ubuntu-26.04"'
-
   production-build:
     # forge guard: the job's own condition is the last term
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-passed.outputs.passed != 'true' && needs.production-build-api-image.result == 'success' && needs.production-build-web-image.result == 'success' }}
-    needs: [production-build-api-image, production-build-web-image, already-passed]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-passed.outputs.passed != 'true' && needs.production-build-api-image.result == 'success' }}
+    needs: [production-build-api-image, already-passed]
     name: Production image build
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -385,23 +321,24 @@ jobs:
       - name: Load the API image
         run: docker load -i "$RUNNER_TEMP/api-image/image.tar"
 
-      # release.yml's image-build calls own the image list. An image added
-      # there, or a call moved to another ref there alone, fails here until
-      # this workflow's calls match it.
+      # release.yml's image-build calls own the image list. This workflow
+      # builds each one in a call of its own, or as an entry of the image-builds
+      # input that the shared image-build job builds through image-build.yml@v1.
+      # An image added there, or a call moved to another ref there alone, fails
+      # here until this workflow builds it the same way.
       - name: Check that this workflow builds what release.yml builds
         run: |
           docker run --rm -v "$PWD/.github/workflows:/workflows:ro" "$API_IMAGE" python -c '
-          import yaml
+          import json, yaml
           call = "datapointchris/reusable-workflows/.github/workflows/image-build.yml@"
-          def builds(path):
-              jobs = yaml.safe_load(open(path))["jobs"].values()
-              return {
-                  (j["uses"], j["with"]["image"], j["with"].get("context", "."), j["with"].get("file", ""), j["with"].get("target", ""))
-                  for j in jobs
-                  if j.get("uses", "").startswith(call)
-              }
-          wanted = builds("/workflows/release.yml")
-          built = builds("/workflows/validate.yml")
+          def build(uses, inputs):
+              return (uses, inputs["image"], inputs.get("context", "."), inputs.get("file", ""), inputs.get("target", ""))
+          def calls(jobs):
+              return {build(j["uses"], j["with"]) for j in jobs.values() if j.get("uses", "").startswith(call)}
+          wanted = calls(yaml.safe_load(open("/workflows/release.yml"))["jobs"])
+          jobs = yaml.safe_load(open("/workflows/validate.yml"))["jobs"]
+          shared = json.loads(jobs["validate"]["with"].get("image-builds", "[]"))
+          built = calls(jobs) | {build(call + "v1", entry) for entry in shared}
           if not wanted or wanted != built:
               print("release.yml builds", sorted(wanted))
               print("this workflow builds", sorted(built))
