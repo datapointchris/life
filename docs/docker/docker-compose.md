@@ -88,8 +88,10 @@ computes from the checkout's path. `docker-compose.test.yml` scopes everything
 else to that name:
 
 - **Container names** are `${COMPOSE_PROJECT_NAME}-<service>`.
-- **Volumes and networks** carry no `name:`, so compose prefixes them with the
-  project.
+- **The network** is compose's default, which carries no `name:`, so compose
+  prefixes it with the project.
+- **The node_modules volume** names itself
+  `${COMPOSE_PROJECT_NAME}-web-node-modules`.
 - **Docker picks each published port.** The web and api ports publish on
   127.0.0.1 with no host port named, so any number of stacks and the dev stack
   run side by side. `lifeops testing status` prints them.
