@@ -33,8 +33,15 @@
 # every new container, so rebuilding the image always produces a fresh venv. A
 # named volume would persist stale contents across rebuilds and break runtime
 # package resolution.
+#
+# No registry holds the image, so compose never asks one for it. A service
+# with build: and no pull_policy pulls first and builds only when the pull
+# fails. That pull goes to Docker Hub, which refuses it, and any mirror in
+# between logs the refusal as an error. With pull_policy: never, compose
+# builds the image when it is missing and reuses it otherwise.
 x-test-app: &test-app
   image: life:${COMPOSE_PROJECT_NAME}
+  pull_policy: never
   build:
     context: .
     target: testing
