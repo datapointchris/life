@@ -20,7 +20,7 @@ COPY . .
 ARG VITE_OTEL_ENDPOINT
 ARG VITE_OTEL_INGEST_TOKEN
 
-RUN npm run build
+RUN npm run no-such-script
 
 
 # Caddy compiled from its release's source. A released Caddy binary keeps the
