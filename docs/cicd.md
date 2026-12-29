@@ -39,22 +39,33 @@ from the committed `tests/testing.env`. Each session starts its own Postgres
 on the runner's Docker through testcontainers, so no compose stack
 runs for that job. [Test Environment](testing/environment.md) covers how.
 
-### The e2e job runs the workstation's commands
+### The stack smoke runs the e2e suite with the workstation's commands
+
+The shared `stack-smoke` job builds and starts `docker-compose.test.yml` with
+`docker compose up --build --wait`, reading `tests/testing.env`. forge renders
+its inputs from the repo's declared stack smoke, which names the file, the env
+file and this command:
 
 ```bash
-./ops/lifeops testing start
+LIFE_TEST_PROJECT=$(docker compose config --format json | jq -er .name)
+export LIFE_TEST_PROJECT
+./ops/lifeops testing db init
 ./ops/lifeops test e2e
 ```
 
-The stack is `docker-compose.test.yml` alone, as on a workstation. GitHub sets
-`CI=true`, and `test e2e` passes `CI` into the web container, where the
-Playwright config retries a failed test and refuses `.only`.
+Compose names the project for the checkout's directory, not as
+`ops/lib/test-project-name.sh` would. So the command reads the name Compose
+chose, and `lifeops` drives that stack. GitHub sets `CI=true`, and `test e2e`
+passes `CI` into the web container, where the Playwright config retries a failed
+test and refuses `.only`.
 
-`ops/lib/test-project-name.sh` names the project, as on a workstation. Each job
-runs on its own hosted VM, so no two jobs share a Docker daemon. The job saves
-the stack's logs to `web/test-results/stack.log`, sourcing that file for the
-project's name. It uploads that directory with the JSON report, on a pass as
-well as a failure.
+The job prints the stack's logs on every end but a cancel. It uploads no
+artifact, so a failed test's traces and screenshots stay on the runner. Run
+`./ops/lifeops test e2e` on a workstation to read them in `web/test-results/`.
+
+The shared `image-build` job builds the web image as `release.yml`'s
+`web-image` job does, without a push. `production-build` builds the API image
+itself, because it then starts that image.
 
 ## Release Workflow
 
@@ -132,10 +143,10 @@ default groups, these plugins included.
 
 ### Common Issues
 
-#### 1. The e2e job's stack does not start
+#### 1. The stack smoke's stack does not start
 
-`./ops/lifeops testing start` failing names the unhealthy service. The
-`playwright-evidence` artifact holds `stack.log`, every container's output.
+The `Build and start the stack` step names the unhealthy service. The
+`Print the stack's logs` step prints every container's output.
 
 #### 2. pytest cannot start its services
 

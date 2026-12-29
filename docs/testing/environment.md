@@ -50,7 +50,7 @@ checkout A                              checkout B
   web, api on 127.0.0.1:<Docker-picked>   web, api on 127.0.0.1:<Docker-picked>
 ```
 
-`ops/lifeops` names the project `life-test-<checkout directory>-<hash of its path>`, lowercased to what compose accepts, and runs `docker-compose.test.yml` alone. The hash keeps apart checkouts that share a directory name, as every fleet worker's `tree` does. `ops/lib/test-project-name.sh` computes the name, and CI's save-logs step sources it too. Compose scopes the containers (`<project>-api`), the network and the node_modules volume to it. The web and api ports publish on 127.0.0.1 at host ports Docker picks, so any number of stacks run side by side. `testing start`, `restart`, `rebuild` and `status` print them, read from `docker compose port`.
+`ops/lifeops` names the project `life-test-<checkout directory>-<hash of its path>`, lowercased to what compose accepts, and runs `docker-compose.test.yml` alone. The hash keeps apart checkouts that share a directory name, as every fleet worker's `tree` does. `ops/lib/test-project-name.sh` computes the name. When a caller started the stack under a project name of its own, as CI's stack smoke does, it names that project in `LIFE_TEST_PROJECT`, and every verb drives that stack. Compose scopes the containers (`<project>-api`), the network and the node_modules volume to it. The web and api ports publish on 127.0.0.1 at host ports Docker picks, so any number of stacks run side by side. `testing start`, `restart`, `rebuild` and `status` print them, read from `docker compose port`.
 
 The page and the API share one origin, as they do in production. The web container's Vite dev server serves the page. `server.proxy` in `web/vite.config.ts` sends `/api/*`, `/.well-known/*` and `/health` to `LIFE_API_UPSTREAM`, the same paths production's Caddyfile sends. The proxy adds `Life-Edge-Secret` from the container's `LIFE_EDGE_SECRET`, which compose fills from `tests/testing.env`, so each request runs as the person, as it does behind production's edge. The api port answers without the secret, so only a bearer token gets in there.
 
@@ -122,7 +122,7 @@ The migrations create every schema they write into, so a database needs nothing 
 
 The Python job runs pytest on the runner, which starts its own Postgres exactly as a workstation does. It needs nothing but Docker: its configuration is the committed `tests/testing.env`.
 
-The e2e job runs `./ops/lifeops testing start` and then `./ops/lifeops test e2e`, the same commands as a workstation. Under `CI=true`, `lifeops` passes `CI` into the web container, where the Playwright config turns on retries and forbids `.only`.
+The shared stack-smoke job starts `docker-compose.test.yml` with `docker compose up --build --wait`, reading `tests/testing.env`. Its command then runs `./ops/lifeops testing db init` and `./ops/lifeops test e2e` on that stack, with `LIFE_TEST_PROJECT` naming the project Compose chose. Under `CI=true`, `lifeops` passes `CI` into the web container, where the Playwright config turns on retries and forbids `.only`.
 
 ## Troubleshooting
 

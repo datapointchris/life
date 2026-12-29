@@ -119,9 +119,11 @@ containers:
 
 ## CI
 
-CI runs `docker-compose.test.yml` alone, as a workstation does. The e2e job
-runs `./ops/lifeops testing start` and `./ops/lifeops test e2e`, the same
-commands a workstation runs, so the project is named the same way.
+CI runs `docker-compose.test.yml` alone, as a workstation does. The
+stack-smoke job starts it with `docker compose up`, under the project name
+Compose gives the checkout's directory. Its command names that project in
+`LIFE_TEST_PROJECT`, then runs `./ops/lifeops testing db init` and
+`./ops/lifeops test e2e`, the commands a workstation runs.
 
 Do not add a named volume for `.venv` or the uv cache to any of these files.
 Named volumes survive rebuilds, so a stale virtualenv outlives the image meant

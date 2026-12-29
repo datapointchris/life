@@ -173,8 +173,9 @@ pytest runs the same way in CI as on a workstation. Each session starts its own
 Postgres on the runner's Docker, so a CI-only pytest failure is rarely
 about the container.
 
-The e2e job runs `./ops/lifeops testing start` and `./ops/lifeops test e2e`, the
-commands a workstation runs, on the same `docker-compose.test.yml`. Under
+The stack-smoke job starts the same `docker-compose.test.yml` with
+`docker compose up`. It then runs `./ops/lifeops testing db init` and
+`./ops/lifeops test e2e`, the commands a workstation runs, on that stack. Under
 `CI=true` the Playwright config retries a failed test and refuses `.only`.
 
 Read `./ops/lifeops testing docker` before blaming a line in

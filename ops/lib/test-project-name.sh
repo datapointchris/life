@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 #
 # The compose project name of a checkout's own test stack, sourced by
-# ops/lifeops, by CI's e2e job and by tests/lifeops-test-stack.bats.
+# ops/lifeops and by tests/lifeops-test-stack.bats.
 #
 # No `set` options: this is sourced into the caller's shell and the caller owns
 # its own error strategy.
