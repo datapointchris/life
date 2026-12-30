@@ -113,9 +113,11 @@ How the two streams behave:
 On `main`, releases the documentation through reusable-workflows'
 `static-site-release.yml`. The release builds the site, indexes it with
 Pagefind, and packs it into an image that serves it under `/life/`. It pushes
-that image and its manifests to `ghcr.io/datapointchris/life/docs` and signs the
-manifests keylessly. k3s's Flux applies each new version, which serves at
-`https://docs.ichrisbirch.com/life/`. Each release tags its commit
+that image and its manifests to `ghcr.io/datapointchris/life/docs`. The
+workflow's `sign` job then signs the manifests keylessly as `deploy-docs.yml` on
+`main`. k3s's Flux applies each new version that this signature covers, and it
+serves at `https://docs.ichrisbirch.com/life/`. The shared workflow signs too,
+but as the shared file, which a run on any branch of any caller can claim. Each release tags its commit
 `docs/v1.<n>.0`, beside the app's `v` tags and the CLI's `cli/v` tags.
 
 A pull request runs the same strict build in a job of its own and releases
