@@ -1,9 +1,10 @@
 name: Deploy Docs
 
-# Builds the MkDocs site and uploads it as the `site` artifact. On main, the
-# docs.ichrisbirch.com/life/ hub subsite pulls it from the run, through the
-# app-ops webhook. Nothing publishes to GitHub Pages. The hook matches this
-# file's path, so renaming or moving it stops the deploy without failing anything.
+# On main, releases the MkDocs site as an image that serves it at
+# docs.ichrisbirch.com/life/, and as the manifests that k3s's Flux follows. The
+# release tags each commit it releases docs/v1.<n>.0, apart from the app's v
+# tags and the CLI's cli/v tags. A pull request builds the site strict and
+# releases nothing. Nothing publishes to GitHub Pages.
 
 on:
   push:
@@ -12,20 +13,61 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "mkdocs_plugins/**"
+      - ".github/workflows/deploy-docs.yml"
   pull_request:
     branches: [main]
     paths:
       - "docs/**"
       - "mkdocs.yml"
       - "mkdocs_plugins/**"
+      - ".github/workflows/deploy-docs.yml"
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
+
+# A release that is canceled can stop between its push and its tag, so a newer
+# push waits for the running one. Each pull request builds in a group of its own.
+concurrency:
+  group: deploy-docs-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  deploy-docs:
-    uses: datapointchris/reusable-workflows/.github/workflows/docs-deploy.yml@v1
+  # The release refuses any ref but main, so a pull request runs the same build
+  # here instead.
+  build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      UV_PYTHON: "3.14" # .python-version
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: "0.12.24"
+
+      - name: Build the site
+        run: uv run --frozen mkdocs build --strict
+
+  release:
+    if: github.event_name != 'pull_request'
+    uses: datapointchris/reusable-workflows/.github/workflows/static-site-release.yml@v1
+    permissions:
+      contents: write # the docs/v tag on the released commit
+      id-token: write # the keyless signature on the manifests
+      packages: write # the image and the manifests on ghcr.io
     with:
-      deploy-target: artifact
+      # life's app releases its own manifests at ghcr.io/datapointchris/life/manifests,
+      # so the docs site's sit one level down.
+      registry-path: ghcr.io/datapointchris/life/docs
+      prefix: /life/
+      tag-prefix: docs/
+      # The docs namespace's account on k3s, which every docs site runs as.
+      run-as-user: 10056
       python: "3.14" # .python-version

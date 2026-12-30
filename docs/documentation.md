@@ -6,13 +6,10 @@ Config file: `mkdocs.yml`
 Directory: `docs/`
 Docs build pipeline: `.github/workflows/deploy-docs.yml`
 
-The pipeline builds the site with `mkdocs build --strict` and uploads it as the `site` artifact.
-On `main`, the docs hub pulls that artifact and serves it at `https://docs.ichrisbirch.com/life/`,
-behind the login. On a pull request, the run builds and uploads the site for a check alone.
-Nothing publishes to GitHub Pages.
-
-The hub finds the run by the workflow's path. Renaming or moving the file stops publishing
-without failing anything.
+The pipeline builds the site with `mkdocs build --strict`. On `main`, it releases the site as an
+image that serves it at `https://docs.ichrisbirch.com/life/`, behind the login, and the docs hub's
+search covers its pages. On a pull request, the run builds the site for a check alone. Nothing
+publishes to GitHub Pages.
 
 Refer to [CICD](cicd.md) for a description of the pipeline.
 

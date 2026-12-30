@@ -110,9 +110,17 @@ How the two streams behave:
 
 ## Deploy Docs Workflow
 
-Builds the documentation and uploads it as the `site` artifact. On `main`, the
-docs hub pulls that artifact and serves it at `https://docs.ichrisbirch.com/life/`.
-Nothing publishes to GitHub Pages.
+On `main`, releases the documentation through reusable-workflows'
+`static-site-release.yml`. The release builds the site, indexes it with
+Pagefind, and packs it into an image that serves it under `/life/`. It pushes
+that image and its manifests to `ghcr.io/datapointchris/life/docs` and signs the
+manifests keylessly. k3s's Flux applies each new version, which serves at
+`https://docs.ichrisbirch.com/life/`. Each release tags its commit
+`docs/v1.<n>.0`, beside the app's `v` tags and the CLI's `cli/v` tags.
+
+A pull request runs the same strict build in a job of its own and releases
+nothing, because the release refuses every ref but `main`. Nothing publishes to
+GitHub Pages.
 
 ### Trigger Conditions
 
@@ -135,9 +143,8 @@ code_sync = "mkdocs_plugins.code_sync.plugin:CodeSyncPlugin"
 diagrams = "mkdocs_plugins.diagrams:DiagramGeneratorPlugin"
 ```
 
-The workflow calls reusable-workflows' `docs-deploy.yml`, whose default build
-command, `uv run --frozen mkdocs build --strict`, installs the project with its
-default groups, these plugins included.
+Both jobs build with `uv run --frozen mkdocs build --strict` on Python 3.14,
+which installs the project with its default groups, these plugins included.
 
 ## Troubleshooting CI Failures
 
