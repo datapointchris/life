@@ -115,7 +115,7 @@ The pre-commit hook runs automatically before each commit:
 # In .pre-commit-config.yaml
 - id: code-sync
   name: Code Sync
-  entry: python -m mkdocs_plugins.code_sync
+  entry: uv run python -m mkdocs_plugins.code_sync
   args: ["docs", "--base-path", "."]
 ```
 
@@ -132,13 +132,12 @@ plugins:
 
 #### GitHub Actions
 
-The CI workflow verifies docs are in sync:
-
-```yaml
-# In .github/workflows/sync-docs-code.yml
-- name: Run Code Sync Check
-  run: python -m mkdocs_plugins.code_sync docs --base-path . --check
-```
+CI runs the same hook. The `hooks` job in `.github/workflows/validate.yml`
+runs every pre-commit hook, `code-sync` among them. That workflow runs on each
+pull request, and `release.yml` calls it on each push to main. The hook sets
+`always_run`, so it checks every page whatever the change touched. It rewrites
+any snippet that is out of date. Pre-commit fails a
+hook that changes a file, so a stale snippet fails the job.
 
 ### Best Practices
 
