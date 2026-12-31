@@ -190,6 +190,14 @@ Every path on life's hosts reaches the web container, whose Caddyfile sets the r
 **`release.yml` publishes the app and the CLI from one push.** It builds `life` and `life-web` each through reusable-workflows' `image-build.yml`, tagged `sha-<7>` and `sha-<12>`. Beside it, `release` cuts the app's `vX.Y.Z` through go-semantic-release, with the major held at 0. When it cuts one, `publish-manifests` pushes `ghcr.io/datapointchris/life/manifests:<X.Y.Z>` for k3s's Flux to follow by semver. It signs both images and the manifests with cosign. A push that cuts no version publishes no manifests. A re-run on a released commit publishes that version again, because `app-version` reads the `v*` tag on the commit. The CLI keeps its own `cli/vX.Y.Z` stream through svu.
 `deploy/` holds the kustomize paths that k3s applies: `migrate/` runs `alembic upgrade head` as a Job as the schema's owner, then `app/` rolls out `life-api` and `life-web`. `release/pin-manifests` pins each image by digest and labels the version, and validate's `kubernetes-manifests` hook builds each path and checks it with kubeconform and kube-linter. `life-api` keeps a read-only root, so whatever writes files writes under its home or `/tmp`, each an `emptyDir`. The Claude Code CLI writes under its home. life-api's memory request equals its limit: the workers' measured use, plus headroom for the Claude Code process each AI call starts. `deploy/app/api.yaml` gives the readings. A change to `--workers` or to what each worker loads moves that number.
 
+## Never write the breaking-change trailer in a commit message
+
+The `release` job's commit analyzer reads that trailer anywhere in a message, in either number, with or without a colon, in the subject or the body. It matches unanchored against the raw message, so no `.semrelrc` rule can stop it. It marks even a `fix:` commit as a major. `allow-initial-development-versions` in `release.yml` is the only thing that holds the app's major at 0 and cuts such a commit as a minor. The day that input drops, one such commit cuts the app's 1.0.0. The `no-major-release-marker` hook refuses a message that holds the marker.
+
+**The ban covers a commit that merely discusses the trailer.** Name it some other way, such as "the breaking-change trailer" or "that marker", and never quote it.
+
+`fleet how-to show reset-a-go-repo-that-crossed-a-major` prints the steps that undo an accidental major.
+
 ## Conventions
 
 ### `life` CLI — dev vs prod (data access)
